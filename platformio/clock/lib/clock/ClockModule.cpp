@@ -23,14 +23,33 @@ void ClockModule::loop() {
     _hour = (totalSeconds / 3600) % 24;
     _minute = (totalSeconds / 60) % 60;
     _second = totalSeconds % 60;
-    _display.printTime(_hour, _minute, false);
-    // _display.printTime(_minute, _second, false);
-    _lastDisplayLoop = now;
+    if (_prevHour != _hour || _prevMinute != _minute) {
+      _display.printTime(_hour, _minute, false);
+      _prevHour = _hour;
+      _prevMinute = _minute;
+      if (_eventListener) {
+        _eventListener->onDisplayChanged();
+      }
+    }
+
+    // if (_prevMinute != _minute || _prevSecond != _second) {
+    //   _display.printTime(_minute, _second, false);
+    //   _prevMinute = _minute;
+    //   _prevSecond = _second;
+    //   if (_eventListener) {
+    //     _eventListener->onDisplayChanged();
+    //   }
+    // }
 
     if (_brightnessChanged) {
       _display.setBacklight(_brightness);
+      if (_eventListener) {
+        _eventListener->onBrightnessChanged(_brightness);
+      }
       _brightnessChanged = false;
     }
+
+    _lastDisplayLoop = now;
   }
 }
 

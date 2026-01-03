@@ -1,14 +1,19 @@
 #pragma once
 
 #include "SevenSegmentExtended.h"
-#include <Arduino.h>
+#include <stdint.h>
 #include <SevenSegmentTM1637.h>
+
+#include "ClockEventListener.h"
 
 class ClockModule {
 public:
   ClockModule(int clkPin, int dioPin, unsigned long loopInterval);
   void setup();
   void loop();
+  void setEventListener(ClockEventListener* listener) {
+    _eventListener = listener;
+  }
   void setServerTime(unsigned long timestamp);
   void setServerTimeZone(unsigned long timeZone);
   void setBrightness(uint8_t brightness);
@@ -23,6 +28,7 @@ public:
   }
 
 private:
+  ClockEventListener* _eventListener = nullptr; 
   unsigned long _loopInterval;
   unsigned long _lastDisplayLoop = 0;
   unsigned long _unixTimestamp = 0;
@@ -35,6 +41,9 @@ private:
   int _minuteFromServer = 0;
   int _secondFromServer = 0;
   int _timeZoneOffsetFromServer = 0;
+  uint8_t _prevHour = 255;
+  uint8_t _prevMinute = 255;
+  uint8_t _prevSecond = 255;
 
   uint8_t _brightness = 50; // percentage
   bool _brightnessChanged = false;
