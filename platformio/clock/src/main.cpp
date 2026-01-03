@@ -1,9 +1,5 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
-#include <SevenSegmentTM1637.h>
-#include <SevenSegmentExtended.h>
-#include <SevenSegmentAsciiMap.h>
-#include <SevenSegmentFun.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
@@ -11,6 +7,7 @@
 
 #include "WifiModule.h"
 #include "MqttModule.h"
+#include "ClockModule.h"
 
 // #include "secrets-network.h"
 #include "secrets-network-iot.h"
@@ -49,8 +46,8 @@ char brightnessTopic[50];
 // const int redLedPin = 4;
 // const int yellowLedPin = 15;
 const int greenLedPin = 2;
-const int clockClk = 18;
-const int clockDio = 19;
+const int clockClkPin = 18;
+const int clockDioPin = 19;
 
 // buttons
 // const int rowCount = 1;
@@ -78,26 +75,7 @@ unsigned long statusUpdateFrequency = 120000; // ms. adjust this to status updat
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
-const unsigned long displayLoopInterval = 200;
-unsigned long lastDisplayLoop = 0;
-
-// time
-int hour = 0;
-int minute = 0;
-int second = 0;
-unsigned long lastTimeUpdateFromServer = 0;
-int hourFromServer = 0;
-int minuteFromServer = 0;
-int secondFromServer = 0;
-int timeZoneOffsetFromServer = 0;
-
-// display
-uint8_t brightness = 50;  // percentage
-bool brightnessReceivedFromServer = false;
-
-
-// SevenSegmentTM1637 display(clockClk, clockDio);
-SevenSegmentExtended display(clockClk, clockDio);
+const unsigned long clockLoopInterval = 200;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -107,6 +85,9 @@ WifiModule wifiModule(ssid, password, wifiLoopInterval);
 // MqttModule mqttModule(mqttConfig, espClient, mqttLoopInterval);
 WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
+
+// clock module
+ClockModule clockModule(clockClkPin, clockDioPin, clockLoopInterval);
 
 // function definitions
 void printDeviceData();
@@ -127,9 +108,7 @@ void setup() {
   printDeviceData();
 
   // display
-  display.begin();
-  display.setBacklight(brightness);
-  display.print("----");
+  clockModule.setup();
 
   digitalWrite(2, LOW);
 
@@ -189,6 +168,9 @@ void loop() {
   // mqtt connection loop + check
   mqttModule.loopMqtt(wifiModule);
 
+  // clock
+  clockModule.loop();
+
   // inputs
   // loopButtons();
 
@@ -199,26 +181,6 @@ void loop() {
 
   loopStatusUpdate();
 
-  unsigned long now = millis();
-  if (now - lastDisplayLoop > displayLoopInterval) {
-    unsigned long elapsedMs = now - lastTimeUpdateFromServer;
-
-    unsigned long elapsedSec = elapsedMs / 1000;
-
-    unsigned long totalSeconds = hourFromServer * 3600UL + minuteFromServer * 60UL + secondFromServer + elapsedSec + timeZoneOffsetFromServer;
-
-    hour = (totalSeconds / 3600) % 24;
-    minute = (totalSeconds / 60) % 60;
-    second = totalSeconds % 60;
-    display.printTime(hour, minute, false);
-    // display.printTime(minute, second, false);
-    lastDisplayLoop = now;
-
-    if (brightnessReceivedFromServer) {
-      display.setBacklight(brightness);
-      brightnessReceivedFromServer = false;
-    }
-  }
 }
 
 void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
@@ -261,29 +223,21 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     String msg = (char*)payload;
     if (msg.length() > 3) {
       unsigned long timestampFromServer = msg.toInt();
-      // TODO check if server should send millis or seconds and divide by 1000 if millis
-      hourFromServer = (timestampFromServer / 3600) % 24;
-      minuteFromServer = (timestampFromServer / 60) % 60;
-      secondFromServer = (timestampFromServer) % 60;
-      lastTimeUpdateFromServer = millis();
-      Serial.printf("Received time from server %d:%d:%d\n", hourFromServer, minuteFromServer, secondFromServer);
+      clockModule.setServerTime(timestampFromServer);
     }
   } else if (strcmp(topic, timeZoneTopic) == 0) {
     payload[length] = '\0';
     String msg = (char*)payload;
     if (msg.length() > 0) {
       unsigned long timeZoneFromServer = msg.toInt();
-      // TODO check if server should send millis or seconds and divide by 1000 if millis
-      timeZoneOffsetFromServer = timeZoneFromServer;
-      Serial.printf("Received timezone offset from server %d\n", timeZoneOffsetFromServer);
+      clockModule.setServerTimeZone(timeZoneFromServer);
     }
   } else if (strcmp(topic, brightnessTopic) == 0) {
     payload[length] = '\0';
     String msg = (char*)payload;
     if (msg.length() > 0) {
-      brightness = msg.toInt();
-      brightnessReceivedFromServer = true;
-      Serial.printf("Received brightness from server %d\n", brightness);
+      uint8_t brightness = msg.toInt();
+      clockModule.setBrightness(brightness);
     }
   }
 }

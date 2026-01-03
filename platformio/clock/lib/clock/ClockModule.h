@@ -1,0 +1,32 @@
+#pragma once
+
+#include "SevenSegmentExtended.h"
+#include <Arduino.h>
+#include <SevenSegmentTM1637.h>
+
+class ClockModule {
+public:
+  ClockModule(int clkPin, int dioPin, unsigned long loopInterval);
+  void setup();
+  void loop();
+  void setServerTime(unsigned long timestamp);
+  void setServerTimeZone(unsigned long timeZone);
+  void setBrightness(uint8_t brightness);
+
+private:
+  unsigned long _loopInterval;
+  unsigned long _lastDisplayLoop = 0;
+  int _hour = 0;
+  int _minute = 0;
+  int _second = 0;
+  unsigned long _lastTimeUpdateFromServer = 0;
+  int _hourFromServer = 0;
+  int _minuteFromServer = 0;
+  int _secondFromServer = 0;
+  int _timeZoneOffsetFromServer = 0;
+
+  uint8_t _brightness = 50; // percentage
+  bool _brightnessChanged = false;
+  // SevenSegmentTM1637 _display;
+  SevenSegmentExtended _display;
+};
