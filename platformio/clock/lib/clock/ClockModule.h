@@ -12,14 +12,25 @@ public:
   void setServerTime(unsigned long timestamp);
   void setServerTimeZone(unsigned long timeZone);
   void setBrightness(uint8_t brightness);
+  unsigned long getUnixTimestamp() const {
+    return _unixTimestamp;
+  }
+  unsigned long getTimeZone() const {
+    return _timeZoneOffsetFromServer;
+  }
+  uint8_t getBrightness() const {
+    return _brightness;
+  }
 
 private:
   unsigned long _loopInterval;
   unsigned long _lastDisplayLoop = 0;
+  unsigned long _unixTimestamp = 0;
   int _hour = 0;
   int _minute = 0;
   int _second = 0;
   unsigned long _lastTimeUpdateFromServer = 0;
+  unsigned long _unixTimestampFromServer = 0;
   int _hourFromServer = 0;
   int _minuteFromServer = 0;
   int _secondFromServer = 0;

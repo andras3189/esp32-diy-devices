@@ -7,6 +7,7 @@
 
 #include "ClockModule.h"
 #include "ClockMqttSubscriber.h"
+#include "ClockStatusCollector.h"
 #include "MqttModule.h"
 #include "WifiModule.h"
 
@@ -35,7 +36,7 @@ MqttConfig mqttConfig{
     .password = MQTT_PASSWORD,
     .keepAliveSeconds = 30,
     .deactivated = false};
-
+char statusTopic[50];
 // pins
 // const int redLedPin = 4;
 // const int yellowLedPin = 15;
@@ -82,7 +83,8 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 
 // clock module
 ClockModule clockModule(clockClkPin, clockDioPin, clockLoopInterval);
-ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule);
+ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
+ClockStatusCollector clockStatusCollector(clockModule);
 
 // function definitions
 void printDeviceData();
@@ -206,10 +208,28 @@ void setupMqttTopics() {
   size_t clockTopicCount;
   clockMqttSubscriber.getTopics(&clockTopics, &clockTopicCount);
   mqttModule.addTopics(clockTopics, clockTopicCount);
+
+  static const char* statusTopics[1];
+  snprintf(statusTopic, sizeof(statusTopic), "%s/%s", MQTT_TOPIC, "command");
+  statusTopics[0] = statusTopic;
+
+  mqttModule.addTopics(statusTopics, 1);
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   clockMqttSubscriber.mqttCallback(topic, payload, length);
+  if (strcmp(topic, statusTopic) == 0) {
+    payload[length] = '\0';
+    if (strcmp((char*)payload, "status_update") == 0) {
+      JsonDocument doc;
+
+      clockStatusCollector.getStatus(doc);
+
+      char statusPayload[256];
+      serializeJson(doc, statusPayload);
+      mqttModule.sendMqttMessageSilent("status", statusPayload);
+    }
+  }
 }
 
 // void loopButtons() {
@@ -289,7 +309,7 @@ void sendStatusUpdate() {
 
   char payload[256];
   serializeJson(doc, payload);
-  mqttModule.sendMqttMessageSilent("status", payload);
+  mqttModule.sendMqttMessageSilent("telemetry", payload);
 }
 
 void printDeviceData() {

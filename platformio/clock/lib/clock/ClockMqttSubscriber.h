@@ -6,7 +6,7 @@
 
 class ClockMqttSubscriber : public MqttSubscriber {
 public:
-  explicit ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule);
+  explicit ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, const char* baseTopic);
 
   void getTopics(const char*** topics, size_t* count) override;
 
@@ -15,6 +15,7 @@ public:
 private:
   MqttModule& _mqttModule;
   ClockModule& _clockModule;
+  const char* _baseTopic;
 
   static constexpr size_t MAX_TOPICS = 3; // change this when adding new topics
   const char* _topics[MAX_TOPICS];

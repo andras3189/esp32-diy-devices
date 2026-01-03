@@ -1,10 +1,10 @@
 #include "ClockMqttSubscriber.h"
 
-ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule)
-    : _mqttModule(mqttModule), _clockModule(clockModule) {
-  mqttModule.getMqttTopic(_timeTopic, sizeof(_timeTopic), "command/time");
-  mqttModule.getMqttTopic(_timeZoneTopic, sizeof(_timeZoneTopic), "command/timezone");
-  mqttModule.getMqttTopic(_brightnessTopic, sizeof(_brightnessTopic), "command/brightness");
+ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, const char* baseTopic)
+    : _mqttModule(mqttModule), _clockModule(clockModule), _baseTopic(baseTopic) {
+  snprintf(_timeTopic, sizeof(_timeTopic), "%s/%s", _baseTopic, "command/time");
+  snprintf(_timeZoneTopic, sizeof(_timeZoneTopic), "%s/%s", _baseTopic, "command/timezone");
+  snprintf(_brightnessTopic, sizeof(_brightnessTopic), "%s/%s", _baseTopic, "command/brightness");
 
   _topics[_topicCount++] = _timeTopic;
   _topics[_topicCount++] = _timeZoneTopic;

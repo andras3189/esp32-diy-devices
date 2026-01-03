@@ -18,6 +18,8 @@ void ClockModule::loop() {
 
     unsigned long totalSeconds = _hourFromServer * 3600UL + _minuteFromServer * 60UL + _secondFromServer + elapsedSec + _timeZoneOffsetFromServer;
 
+    // TODO check if needs seconds or millis
+    _unixTimestamp = _unixTimestampFromServer + elapsedSec;
     _hour = (totalSeconds / 3600) % 24;
     _minute = (totalSeconds / 60) % 60;
     _second = totalSeconds % 60;
@@ -34,6 +36,7 @@ void ClockModule::loop() {
 
 void ClockModule::setServerTime(unsigned long timestamp) {
   // TODO check if server should send millis or seconds and divide by 1000 if millis
+  _unixTimestampFromServer = timestamp;
   _hourFromServer = (timestamp / 3600) % 24;
   _minuteFromServer = (timestamp / 60) % 60;
   _secondFromServer = (timestamp) % 60;
