@@ -5,17 +5,18 @@
 
 #include <SPIFFS.h> // TODO remove
 
-#include "WifiModule.h"
-#include "MqttModule.h"
 #include "ClockModule.h"
+#include "ClockMqttSubscriber.h"
+#include "MqttModule.h"
+#include "WifiModule.h"
 
-// #include "secrets-network.h"
-#include "secrets-network-iot.h"
-// #include "secrets-mqtt-server-prod.h"
-#include "secrets-mqtt-server-prod-ssl.h"
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
 // #include "secrets-mqtt-client-prod-04.h"
+#include "secrets-mqtt-server-prod-ssl.h"
+// #include "secrets-mqtt-server-prod.h"
+#include "secrets-network-iot.h"
+// #include "secrets-network.h"
 
 const bool debug = true;
 // const bool sendOffEvent = false;
@@ -25,22 +26,15 @@ const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
 // mqtt
-constexpr size_t MAX_MQTT_TOPICS = 20; // change this when subscribing to new topics in setupMqttTopics
 MqttConfig mqttConfig{
-  .broker = MQTT_BROKER,
-  .port = MQTT_PORT,
-  .baseTopic = MQTT_TOPIC,
-  .clientId = MQTT_CLIENT_ID,
-  .user = MQTT_USER,
-  .password = MQTT_PASSWORD,
-  .keepAliveSeconds = 30,
-  .deactivated = true
-};
-const char* topics[MAX_MQTT_TOPICS];
-size_t topicCount = 0;
-char timeTopic[50];
-char timeZoneTopic[50];
-char brightnessTopic[50];
+    .broker = MQTT_BROKER,
+    .port = MQTT_PORT,
+    .baseTopic = MQTT_TOPIC,
+    .clientId = MQTT_CLIENT_ID,
+    .user = MQTT_USER,
+    .password = MQTT_PASSWORD,
+    .keepAliveSeconds = 30,
+    .deactivated = false};
 
 // pins
 // const int redLedPin = 4;
@@ -88,6 +82,7 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 
 // clock module
 ClockModule clockModule(clockClkPin, clockDioPin, clockLoopInterval);
+ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule);
 
 // function definitions
 void printDeviceData();
@@ -137,9 +132,9 @@ void setup() {
   // mqtt
   espClientSsl.setCACert(MQTT_CA_CERT);
   espClientSsl.setInsecure();
-  setupMqttTopics();
   mqttModule.setup();
-  mqttModule.addTopics(topics, topicCount);
+  setupMqttTopics();
+
   mqttModule.setConnectionCallback(mqttConnectionCallback);
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
@@ -149,16 +144,6 @@ void setup() {
   delay(200);
 
   sendStatusUpdate();
-}
-
-void setupMqttTopics() {
-  mqttModule.getMqttTopic(timeTopic, sizeof(timeTopic), "command/time");
-  mqttModule.getMqttTopic(timeZoneTopic, sizeof(timeZoneTopic), "command/timezone");
-  mqttModule.getMqttTopic(brightnessTopic, sizeof(brightnessTopic), "command/brightness");
-
-  topics[topicCount++] = timeTopic;
-  topics[topicCount++] = timeZoneTopic;
-  topics[topicCount++] = brightnessTopic;
 }
 
 void loop() {
@@ -180,28 +165,27 @@ void loop() {
   }
 
   loopStatusUpdate();
-
 }
 
 void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
-    case WifiModule::ConnectionResult::CONNECTED:
-      Serial.println("red off");
-      break;
-    case WifiModule::ConnectionResult::NOT_CONNECTED:
-      Serial.println("red on");
-      break;
+  case WifiModule::ConnectionResult::CONNECTED:
+    Serial.println("red off");
+    break;
+  case WifiModule::ConnectionResult::NOT_CONNECTED:
+    Serial.println("red on");
+    break;
   }
 }
 
 void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
-    case MqttModule::ConnectionResult::CONNECTED:
-      Serial.println("yellow off");
-      break;
-    case MqttModule::ConnectionResult::NOT_CONNECTED:
-      Serial.println("yellow on");
-      break;
+  case MqttModule::ConnectionResult::CONNECTED:
+    Serial.println("yellow off");
+    break;
+  case MqttModule::ConnectionResult::NOT_CONNECTED:
+    Serial.println("yellow on");
+    break;
   }
 }
 
@@ -217,29 +201,15 @@ void mqttMessageSendCallback(bool success) {
   }
 }
 
+void setupMqttTopics() {
+  const char** clockTopics;
+  size_t clockTopicCount;
+  clockMqttSubscriber.getTopics(&clockTopics, &clockTopicCount);
+  mqttModule.addTopics(clockTopics, clockTopicCount);
+}
+
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-  if (strcmp(topic, timeTopic) == 0) {
-    payload[length] = '\0';
-    String msg = (char*)payload;
-    if (msg.length() > 3) {
-      unsigned long timestampFromServer = msg.toInt();
-      clockModule.setServerTime(timestampFromServer);
-    }
-  } else if (strcmp(topic, timeZoneTopic) == 0) {
-    payload[length] = '\0';
-    String msg = (char*)payload;
-    if (msg.length() > 0) {
-      unsigned long timeZoneFromServer = msg.toInt();
-      clockModule.setServerTimeZone(timeZoneFromServer);
-    }
-  } else if (strcmp(topic, brightnessTopic) == 0) {
-    payload[length] = '\0';
-    String msg = (char*)payload;
-    if (msg.length() > 0) {
-      uint8_t brightness = msg.toInt();
-      clockModule.setBrightness(brightness);
-    }
-  }
+  clockMqttSubscriber.mqttCallback(topic, payload, length);
 }
 
 // void loopButtons() {

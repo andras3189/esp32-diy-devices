@@ -31,7 +31,7 @@ public:
   void getMqttTopic(char* out, size_t size, const char* suffix);
 
 private:
-  static constexpr size_t MAX_TOPICS = 20; // change this if needs to subscribe to more topics
+  static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
   const MqttConfig _config;
   unsigned long _loopInterval;
   unsigned long _lastMqttLoop = 0;
