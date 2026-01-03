@@ -10,6 +10,7 @@ class ClockModule {
 public:
   ClockModule(int clkPin, int dioPin, unsigned long loopInterval);
   void setup();
+  void loadInitialState();
   void loop();
   void setEventListener(ClockEventListener* listener) {
     _eventListener = listener;
@@ -49,4 +50,7 @@ private:
   bool _brightnessChanged = false;
   // SevenSegmentTM1637 _display;
   SevenSegmentExtended _display;
+
+  void updateText(unsigned long now);
+  void updateBrightness();
 };

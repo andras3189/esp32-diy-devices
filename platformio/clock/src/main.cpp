@@ -108,7 +108,6 @@ void setup() {
   printDeviceData();
 
   // display
-  clockModule.setEventListener(&mqttClockEventListener);
   clockModule.setup();
 
   digitalWrite(2, LOW);
@@ -147,8 +146,13 @@ void setup() {
 
   mqttModule.connectToMqttBroker(wifiModule);
 
+  // display
+  clockModule.setEventListener(&mqttClockEventListener);
+
   delay(200);
 
+  // display
+  clockModule.loadInitialState();
   sendTelemetry();
 }
 

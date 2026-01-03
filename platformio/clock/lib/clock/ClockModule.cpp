@@ -9,47 +9,63 @@ void ClockModule::setup() {
   _display.print("----");
 }
 
+void ClockModule::loadInitialState() {
+  if (_eventListener) {
+    _eventListener->onLoadInitialState();
+  }
+}
+
 void ClockModule::loop() {
   unsigned long now = millis();
   if (now - _lastDisplayLoop > _loopInterval) {
-    unsigned long elapsedMs = now - _lastTimeUpdateFromServer;
-
-    unsigned long elapsedSec = elapsedMs / 1000;
-
-    unsigned long totalSeconds = _hourFromServer * 3600UL + _minuteFromServer * 60UL + _secondFromServer + elapsedSec + _timeZoneOffsetFromServer;
-
-    // TODO check if needs seconds or millis
-    _unixTimestamp = _unixTimestampFromServer + elapsedSec;
-    _hour = (totalSeconds / 3600) % 24;
-    _minute = (totalSeconds / 60) % 60;
-    _second = totalSeconds % 60;
-    if (_prevHour != _hour || _prevMinute != _minute) {
-      _display.printTime(_hour, _minute, false);
-      _prevHour = _hour;
-      _prevMinute = _minute;
-      if (_eventListener) {
-        _eventListener->onDisplayChanged();
-      }
+    if (_unixTimestampFromServer == 0) {
+      loadInitialState();
     }
 
-    // if (_prevMinute != _minute || _prevSecond != _second) {
-    //   _display.printTime(_minute, _second, false);
-    //   _prevMinute = _minute;
-    //   _prevSecond = _second;
-    //   if (_eventListener) {
-    //     _eventListener->onDisplayChanged();
-    //   }
-    // }
-
-    if (_brightnessChanged) {
-      _display.setBacklight(_brightness);
-      if (_eventListener) {
-        _eventListener->onBrightnessChanged(_brightness);
-      }
-      _brightnessChanged = false;
-    }
-
+    updateText(now);
+    updateBrightness();
     _lastDisplayLoop = now;
+  }
+}
+
+void ClockModule::updateText(unsigned long now) {
+  unsigned long elapsedMs = now - _lastTimeUpdateFromServer;
+
+  unsigned long elapsedSec = elapsedMs / 1000;
+
+  unsigned long totalSeconds = _hourFromServer * 3600UL + _minuteFromServer * 60UL + _secondFromServer + elapsedSec + _timeZoneOffsetFromServer;
+
+  // TODO check if needs seconds or millis
+  _unixTimestamp = _unixTimestampFromServer + elapsedSec;
+  _hour = (totalSeconds / 3600) % 24;
+  _minute = (totalSeconds / 60) % 60;
+  _second = totalSeconds % 60;
+  if (_prevHour != _hour || _prevMinute != _minute) {
+    _display.printTime(_hour, _minute, false);
+    _prevHour = _hour;
+    _prevMinute = _minute;
+    if (_eventListener) {
+      _eventListener->onDisplayChanged();
+    }
+  }
+
+  // if (_prevMinute != _minute || _prevSecond != _second) {
+  //   _display.printTime(_minute, _second, false);
+  //   _prevMinute = _minute;
+  //   _prevSecond = _second;
+  //   if (_eventListener) {
+  //     _eventListener->onDisplayChanged();
+  //   }
+  // }
+}
+
+void ClockModule::updateBrightness() {
+  if (_brightnessChanged) {
+    _display.setBacklight(_brightness);
+    if (_eventListener) {
+      _eventListener->onBrightnessChanged(_brightness);
+    }
+    _brightnessChanged = false;
   }
 }
 

@@ -6,6 +6,10 @@
 MqttClockEventListener::MqttClockEventListener(MqttModule& mqtt, ClockStatusCollector& ClockStatusCollector)
     : _mqttModule(mqtt), _clockStatusCollector(ClockStatusCollector) {}
 
+void MqttClockEventListener::onLoadInitialState() {
+  _mqttModule.sendMqttMessageSilent("load", "initial_state");
+}
+
 void MqttClockEventListener::onBrightnessChanged(uint8_t brightness) {
   sendStatusUpdate();
 }
