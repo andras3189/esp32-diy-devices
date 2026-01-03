@@ -64,8 +64,8 @@ bool greenLedState = false;
 const unsigned long greenLedKeepOnTime = 500;
 
 // device status
-unsigned long lastStatusUpdateMillis = 0;
-unsigned long statusUpdateFrequency = 120000; // ms. adjust this to status update mqtt message frequency
+unsigned long lastTelemetrySendMillis = 0;
+unsigned long telemetrySendFrequency = 120000; // ms. adjust this to status update mqtt message frequency
 
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
@@ -89,8 +89,8 @@ ClockStatusCollector clockStatusCollector(clockModule);
 // function definitions
 void printDeviceData();
 void setupMqttTopics();
-void sendStatusUpdate();
-void loopStatusUpdate();
+void sendTelemetry();
+void loopTelemetry();
 void mqttCallback(char*, byte*, unsigned int);
 void wifiConnectionCallback(WifiModule::ConnectionResult);
 void mqttConnectionCallback(MqttModule::ConnectionResult);
@@ -145,7 +145,7 @@ void setup() {
 
   delay(200);
 
-  sendStatusUpdate();
+  sendTelemetry();
 }
 
 void loop() {
@@ -166,7 +166,7 @@ void loop() {
     greenLedTurnOff();
   }
 
-  loopStatusUpdate();
+  loopTelemetry();
 }
 
 void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
@@ -285,14 +285,14 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 //   }
 // }
 
-void loopStatusUpdate() {
-  if (millis() - lastStatusUpdateMillis > statusUpdateFrequency) {
-    sendStatusUpdate();
-    lastStatusUpdateMillis = millis();
+void loopTelemetry() {
+  if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
+    sendTelemetry();
+    lastTelemetrySendMillis = millis();
   }
 }
 
-void sendStatusUpdate() {
+void sendTelemetry() {
   JsonDocument doc;
 
   int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
