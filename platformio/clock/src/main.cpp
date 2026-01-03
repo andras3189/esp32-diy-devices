@@ -25,6 +25,7 @@ const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
 // mqtt
+constexpr size_t MAX_MQTT_TOPICS = 20; // change this when subscribing to new topics in setupMqttTopics
 MqttConfig mqttConfig{
   .broker = MQTT_BROKER,
   .port = MQTT_PORT,
@@ -35,7 +36,6 @@ MqttConfig mqttConfig{
   .keepAliveSeconds = 30,
   .deactivated = true
 };
-constexpr size_t MAX_MQTT_TOPICS = 20; // change this when subscribing to new topics in setupMqttTopics
 const char* topics[MAX_MQTT_TOPICS];
 size_t topicCount = 0;
 char timeTopic[50];
@@ -139,7 +139,7 @@ void setup() {
   espClientSsl.setInsecure();
   setupMqttTopics();
   mqttModule.setup();
-  mqttModule.setTopics(topics, topicCount);
+  mqttModule.addTopics(topics, topicCount);
   mqttModule.setConnectionCallback(mqttConnectionCallback);
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);

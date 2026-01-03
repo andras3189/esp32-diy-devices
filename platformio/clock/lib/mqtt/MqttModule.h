@@ -22,7 +22,7 @@ public:
   void setMqttCallback(MqttCallback callback);
   void connectToMqttBroker(WifiModule& wifiModule);
   void loopMqtt(WifiModule& wifiModule);
-  void setTopics(const char* topics[], size_t count);
+  void addTopics(const char* topics[], size_t count);
   void setConnectionCallback(ConnectionCallback connectionCallback);
   void setMessageSendCallback(MessageSendCallback messageSendCallback);
   void sendMqttMessage(const char* topicSuffix, const char* message);
@@ -31,12 +31,13 @@ public:
   void getMqttTopic(char* out, size_t size, const char* suffix);
 
 private:
+  static constexpr size_t MAX_TOPICS = 20; // change this if needs to subscribe to more topics
   const MqttConfig _config;
   unsigned long _loopInterval;
   unsigned long _lastMqttLoop = 0;
   uint32_t _mqttErrorCount = 0;
   PubSubClient _client;
-  const char** _topics = nullptr;
+  const char* _topics[MAX_TOPICS];
   size_t _topicCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
   MessageSendCallback _messageSendCallback = nullptr;

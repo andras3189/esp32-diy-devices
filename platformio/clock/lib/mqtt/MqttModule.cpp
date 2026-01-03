@@ -85,9 +85,10 @@ void MqttModule::setMqttCallback(MqttCallback callback) {
   _client.setCallback(callback);
 }
 
-void MqttModule::setTopics(const char* topics[], size_t count) {
-  _topics = topics;
-  _topicCount = count;
+void MqttModule::addTopics(const char* topics[], size_t count) {
+  for (size_t i = 0; i < count && _topicCount < MAX_TOPICS; ++i) {
+    _topics[_topicCount++] = topics[i];
+  }
 }
 
 void MqttModule::setConnectionCallback(ConnectionCallback connectionCallback) {
