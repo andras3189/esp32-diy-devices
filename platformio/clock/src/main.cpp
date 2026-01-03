@@ -14,8 +14,8 @@
 
 // #include "secrets-network.h"
 #include "secrets-network-iot.h"
-#include "secrets-mqtt-server-prod.h"
-// #include "secrets-mqtt-server-prod-ssl.h"
+// #include "secrets-mqtt-server-prod.h"
+#include "secrets-mqtt-server-prod-ssl.h"
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
 // #include "secrets-mqtt-client-prod-04.h"
@@ -103,10 +103,10 @@ SevenSegmentExtended display(clockClk, clockDio);
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
 
 // mqtt module
-WiFiClient espClient; // mqtt - no ssl
-MqttModule mqttModule(mqttConfig, espClient, mqttLoopInterval);
-// WiFiClientSecure espClientSsl; // mqtt + ssl
-// MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
+// WiFiClient espClient; // mqtt - no ssl
+// MqttModule mqttModule(mqttConfig, espClient, mqttLoopInterval);
+WiFiClientSecure espClientSsl; // mqtt + ssl
+MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 
 // function definitions
 void printDeviceData();
@@ -156,8 +156,8 @@ void setup() {
   wifiModule.connectToWifi();
 
   // mqtt
-  // espClientSsl.setCACert(MQTT_CA_CERT);
-  // espClientSsl.setInsecure();
+  espClientSsl.setCACert(MQTT_CA_CERT);
+  espClientSsl.setInsecure();
   setupMqttTopics();
   mqttModule.setup();
   mqttModule.setTopics(topics, topicCount);
