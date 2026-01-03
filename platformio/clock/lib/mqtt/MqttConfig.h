@@ -1,0 +1,14 @@
+#pragma once
+
+#include <Arduino.h>
+
+struct MqttConfig {
+  const char* broker;
+  int port;
+  const char* baseTopic;
+  const char* clientId;
+  const char* user;
+  const char* password;
+  uint16_t keepAliveSeconds;
+  bool deactivated;
+};

@@ -1,0 +1,43 @@
+#pragma once
+
+#include <Arduino.h>
+#include <PubSubClient.h>
+
+#include "MqttConfig.h"
+#include "WifiModule.h"
+
+class MqttModule {
+public:
+  enum class ConnectionResult {
+    NOT_CONNECTED,
+    CONNECTED
+  };
+  using ConnectionCallback = void (*)(ConnectionResult);
+  using MqttCallback = void (*)(char*, byte*, unsigned int);
+  using MessageSendCallback = void (*)(bool);
+
+  explicit MqttModule(const MqttConfig& config, WiFiClient& espClient, unsigned long loopInterval);
+
+  void setup();
+  void setMqttCallback(MqttCallback callback);
+  void connectToMqttBroker(WifiModule& wifiModule);
+  void loopMqtt(WifiModule& wifiModule);
+  void setTopics(const char* topics[], size_t count);
+  void setConnectionCallback(ConnectionCallback connectionCallback);
+  void setMessageSendCallback(MessageSendCallback messageSendCallback);
+  void sendMqttMessage(const char* topicSuffix, const char* message);
+  void sendMqttMessageSilent(const char* topicSuffix, const char* message);
+  uint32_t getMqttErrorCount() const { return _mqttErrorCount; }
+  void getMqttTopic(char* out, size_t size, const char* suffix);
+
+private:
+  const MqttConfig _config;
+  unsigned long _loopInterval;
+  unsigned long _lastMqttLoop = 0;
+  uint32_t _mqttErrorCount = 0;
+  PubSubClient _client;
+  const char** _topics = nullptr;
+  size_t _topicCount = 0;
+  ConnectionCallback _connectionCallback = nullptr;
+  MessageSendCallback _messageSendCallback = nullptr;
+};
