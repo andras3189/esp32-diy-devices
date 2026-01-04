@@ -1,6 +1,6 @@
 #include "ClockModule.h"
 
-ClockModule::ClockModule(int clkPin, int dioPin, unsigned long loopInterval) : _display(clkPin, dioPin), _loopInterval(loopInterval) {
+ClockModule::ClockModule(const ClockConfig& config) : _display(config.clkPin, config.dioPin), _config(config) {
 }
 
 void ClockModule::setup() {
@@ -17,11 +17,14 @@ void ClockModule::loadInitialState() {
 
 void ClockModule::loop() {
   unsigned long now = millis();
-  if (now - _lastDisplayLoop > _loopInterval) {
+  if (now - _lastInitialLoadLoop > _config.initialLoadLoopInterval) {
     if (_unixTimestampFromServer == 0) {
       loadInitialState();
     }
 
+    _lastInitialLoadLoop = now;
+  }
+  if (now - _lastDisplayLoop > _config.loopInterval) {
     updateText(now);
     updateBrightness();
     _lastDisplayLoop = now;
