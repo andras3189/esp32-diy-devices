@@ -141,7 +141,7 @@ void setup() {
 
   // mqtt
   espClientSsl.setCACert(MQTT_CA_CERT);
-  espClientSsl.setInsecure();
+  espClientSsl.setInsecure(); // TODO comment
   mqttModule.setup();
   setupMqttTopics();
 
