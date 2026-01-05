@@ -10,6 +10,10 @@ void ClockModule::setup() {
   setenv("TZ", _config.timeZone, 1);
   tzset();
   _display.begin();
+
+  _preferences.begin("clock", false);
+  _brightness = _preferences.getUInt("brightness", 30U);
+  Serial.printf("Setting initial brightness: %d\n", _brightness);
   _display.setBacklight(_brightness);
   _display.print("----");
 }
@@ -60,6 +64,7 @@ void ClockModule::updateBrightness() {
 
 void ClockModule::setBrightness(uint8_t brightness) {
   _brightness = brightness;
+  _preferences.putUInt("brightness", _brightness);
   _brightnessChanged = true;
-  Serial.printf("Received brightness from server %d\n", _brightness);
+  Serial.printf("Setting brightness to %d\n", _brightness);
 }

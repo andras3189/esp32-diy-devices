@@ -3,6 +3,7 @@
 #include "SevenSegmentExtended.h"
 #include <stdint.h>
 #include <SevenSegmentTM1637.h>
+#include <Preferences.h>
 
 #include "ClockEventListener.h"
 #include "ClockConfig.h"
@@ -29,6 +30,7 @@ public:
 private:
   ClockConfig _config;
   ClockEventListener* _eventListener = nullptr; 
+  Preferences _preferences;
   unsigned long _lastDisplayLoop = 0;
 
   unsigned long _unixTimestamp = 0;
