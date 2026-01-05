@@ -1,9 +1,14 @@
 #include "ClockModule.h"
 
+#include <time.h>
+
 ClockModule::ClockModule(const ClockConfig& config) : _display(config.clkPin, config.dioPin), _config(config) {
 }
 
 void ClockModule::setup() {
+  configTime(0, 0, _config.ntpServer);
+  setenv("TZ", _config.timeZone, 1);
+  tzset();
   _display.begin();
   _display.setBacklight(_brightness);
   _display.print("----");
@@ -19,34 +24,28 @@ void ClockModule::loop() {
 }
 
 void ClockModule::updateText(unsigned long now) {
-  unsigned long elapsedMs = now - _lastTimeUpdateFromServer;
-
-  unsigned long elapsedSec = elapsedMs / 1000;
-
-  unsigned long totalSeconds = _hourFromServer * 3600UL + _minuteFromServer * 60UL + _secondFromServer + elapsedSec + _timeZoneOffsetFromServer;
-
-  // TODO check if needs seconds or millis
-  _unixTimestamp = _unixTimestampFromServer + elapsedSec;
-  _hour = (totalSeconds / 3600) % 24;
-  _minute = (totalSeconds / 60) % 60;
-  _second = totalSeconds % 60;
-  if (_prevHour != _hour || _prevMinute != _minute) {
-    _display.printTime(_hour, _minute, false);
-    _prevHour = _hour;
-    _prevMinute = _minute;
-    if (_eventListener) {
-      _eventListener->onDisplayChanged();
+  struct tm localTime;
+  if (getLocalTime(&localTime)) {
+    _unixTimestamp = time(NULL);
+    _timeZone = localTime.tm_isdst == 1 ? 7200 : 3600;
+    if (localTime.tm_hour != _hour || localTime.tm_min != _minute) {
+      _hour = localTime.tm_hour;
+      _minute = localTime.tm_min;
+      _display.printTime(_hour, _minute, false);
+      if (_eventListener) {
+        _eventListener->onDisplayChanged();
+      }
     }
-  }
 
-  // if (_prevMinute != _minute || _prevSecond != _second) {
-  //   _display.printTime(_minute, _second, false);
-  //   _prevMinute = _minute;
-  //   _prevSecond = _second;
-  //   if (_eventListener) {
-  //     _eventListener->onDisplayChanged();
-  //   }
-  // }
+    // if (localTime.tm_sec != _second || localTime.tm_min != _minute) {
+    //   _second = localTime.tm_sec;
+    //   _minute = localTime.tm_min;
+    //   _display.printTime(localTime.tm_min, localTime.tm_sec, false);
+    //   if (_eventListener) {
+    //     _eventListener->onDisplayChanged();
+    //   }
+    // }
+  }
 }
 
 void ClockModule::updateBrightness() {
@@ -57,22 +56,6 @@ void ClockModule::updateBrightness() {
     }
     _brightnessChanged = false;
   }
-}
-
-void ClockModule::setServerTime(unsigned long timestamp) {
-  // TODO check if server should send millis or seconds and divide by 1000 if millis
-  _unixTimestampFromServer = timestamp;
-  _hourFromServer = (timestamp / 3600) % 24;
-  _minuteFromServer = (timestamp / 60) % 60;
-  _secondFromServer = (timestamp) % 60;
-  _lastTimeUpdateFromServer = millis();
-  Serial.printf("Received time from server %d:%d:%d\n", _hourFromServer, _minuteFromServer, _secondFromServer);
-}
-
-void ClockModule::setServerTimeZone(unsigned long timeZone) {
-  // TODO check if server should send millis or seconds and divide by 1000 if millis
-  _timeZoneOffsetFromServer = timeZone;
-  Serial.printf("Received timezone offset from server %d\n", _timeZoneOffsetFromServer);
 }
 
 void ClockModule::setBrightness(uint8_t brightness) {

@@ -17,10 +17,8 @@ private:
   ClockModule& _clockModule;
   const char* _baseTopic;
 
-  static constexpr size_t MAX_TOPICS = 3; // change this when adding new topics
+  static constexpr size_t MAX_TOPICS = 5; // change this when adding new topics
   const char* _topics[MAX_TOPICS];
   size_t _topicCount = 0;
-  char _timeTopic[50];
-  char _timeZoneTopic[50];
   char _brightnessTopic[50];
 };

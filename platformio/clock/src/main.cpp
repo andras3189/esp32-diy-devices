@@ -86,7 +86,9 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 ClockConfig clockConfig{
   .clkPin = clockClkPin,
   .dioPin = clockDioPin,
-  .loopInterval = clockLoopInterval
+  .loopInterval = clockLoopInterval,
+  .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3",
+  .ntpServer = "pool.ntp.org"
 };
 ClockModule clockModule(clockConfig);
 ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
