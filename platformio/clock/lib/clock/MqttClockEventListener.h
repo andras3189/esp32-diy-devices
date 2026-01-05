@@ -8,7 +8,6 @@ class MqttClockEventListener : public ClockEventListener {
 
 public:
   explicit MqttClockEventListener(MqttModule& mqtt, ClockStatusCollector& ClockStatusCollector);
-  void onLoadInitialState() override;
   void onBrightnessChanged(uint8_t brightness) override;
   void onDisplayChanged() override;
 

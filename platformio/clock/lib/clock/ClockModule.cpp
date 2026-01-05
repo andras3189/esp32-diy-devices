@@ -9,21 +9,8 @@ void ClockModule::setup() {
   _display.print("----");
 }
 
-void ClockModule::loadInitialState() {
-  if (_eventListener) {
-    _eventListener->onLoadInitialState();
-  }
-}
-
 void ClockModule::loop() {
   unsigned long now = millis();
-  if (now - _lastInitialLoadLoop > _config.initialLoadLoopInterval) {
-    if (_unixTimestampFromServer == 0) {
-      loadInitialState();
-    }
-
-    _lastInitialLoadLoop = now;
-  }
   if (now - _lastDisplayLoop > _config.loopInterval) {
     updateText(now);
     updateBrightness();

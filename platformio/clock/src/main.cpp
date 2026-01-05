@@ -72,7 +72,6 @@ unsigned long telemetrySendFrequency = 120000; // ms. adjust this to status upda
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
 const unsigned long clockLoopInterval = 200;
-const unsigned long clockInitialLoadLoopInterval = 60000;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -87,8 +86,7 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 ClockConfig clockConfig{
   .clkPin = clockClkPin,
   .dioPin = clockDioPin,
-  .loopInterval = clockLoopInterval,
-  .initialLoadLoopInterval = clockInitialLoadLoopInterval
+  .loopInterval = clockLoopInterval
 };
 ClockModule clockModule(clockConfig);
 ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
@@ -159,7 +157,6 @@ void setup() {
   delay(200);
 
   // display
-  clockModule.loadInitialState();
   sendStatusUpdate();
   sendTelemetry();
 }

@@ -11,7 +11,6 @@ class ClockModule {
 public:
   ClockModule(const ClockConfig& config);
   void setup();
-  void loadInitialState();
   void loop();
   void setEventListener(ClockEventListener* listener) {
     _eventListener = listener;
@@ -33,7 +32,6 @@ private:
   ClockConfig _config;
   ClockEventListener* _eventListener = nullptr; 
   unsigned long _lastDisplayLoop = 0;
-  unsigned long _lastInitialLoadLoop = 0;
 
   unsigned long _unixTimestamp = 0;
   int _hour = 0;
