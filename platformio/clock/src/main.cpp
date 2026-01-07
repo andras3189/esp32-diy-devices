@@ -11,6 +11,9 @@
 #include "MqttClockEventListener.h"
 #include "MqttModule.h"
 #include "WifiModule.h"
+#include "Sht40Config.h"
+#include "Sht40StatusCollector.h"
+#include "Sht40Module.h"
 
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
@@ -44,6 +47,8 @@ char statusTopic[50];
 const int greenLedPin = 2;
 const int clockClkPin = 18;
 const int clockDioPin = 19;
+const int sht40SdaPin = 21;
+const int sht40SclPin = 22;
 
 // buttons
 // const int rowCount = 1;
@@ -71,7 +76,8 @@ unsigned long telemetrySendFrequency = 120000; // ms. adjust this to status upda
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
-const unsigned long clockLoopInterval = 200;
+const unsigned long clockLoopInterval = 500;
+const unsigned long sht40LoopInterval = 5000;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -95,6 +101,15 @@ ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
 ClockStatusCollector clockStatusCollector(clockModule);
 MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
 
+// sht40 module
+Sht40Config sht40Config{
+  .sdaPin = sht40SdaPin,
+  .sclPin = sht40SclPin,
+  .loopInterval = sht40LoopInterval
+};
+Sht40Module sht40Module(sht40Config);
+Sht40StatusCollector sht40StatusCollector(sht40Module);
+
 // function definitions
 void printDeviceData();
 void setupMqttTopics();
@@ -112,7 +127,7 @@ void setup() {
   Serial.begin(115200);
   delay(100);
 
-  printDeviceData();
+  // printDeviceData();
 
   // display
   clockModule.setup();
@@ -156,6 +171,9 @@ void setup() {
   // display
   clockModule.setEventListener(&mqttClockEventListener);
 
+  // sht40
+  sht40Module.setup();
+
   delay(200);
 
   // display
@@ -172,6 +190,9 @@ void loop() {
 
   // clock
   clockModule.loop();
+
+  // sht40
+  sht40Module.loop();
 
   // inputs
   // loopButtons();
@@ -245,6 +266,7 @@ void sendStatusUpdate() {
   JsonDocument doc;
 
   clockStatusCollector.getStatus(doc);
+  sht40StatusCollector.getStatus(doc);
 
   char statusPayload[256];
   serializeJson(doc, statusPayload);
@@ -324,6 +346,7 @@ void sendTelemetry() {
   doc["freeheap_percent"] = heapPercent;
   doc["mqtt_errors"] = mqttModule.getMqttErrorCount();
   doc["wifi_errors"] = wifiModule.getWifiErrorCount();
+  doc["sht40_errors"] = sht40Module.getErrorCount();
   doc["temp_internal"] = tempC;
 
   char payload[256];
