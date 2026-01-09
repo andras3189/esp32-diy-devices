@@ -52,18 +52,12 @@ const int sht40SdaPin = 21;
 const int sht40SclPin = 22;
 
 // buttons
-// const int rowCount = 1;
-// const int columnCount = 4;
-// bool buttonStates[1][4] = {
-//   {false, false, false, false}
-// };
-// unsigned long nextButtonOffTime[1][4] = {
-//   {0, 0, 0, 0}
-// };
-// bool nextButtonOffTimeSet[1][4] = {
-//   {false, false, false, false}
-// };
-// const unsigned long buttonDebounceMillis = 200;
+uint8_t buttonCount = 2;
+const int buttonPins[2] = {4, 16};
+bool buttonStates[2] = {false, false};
+unsigned long nextButtonOffTime[2] = {0, 0};
+bool nextButtonOffTimeSet[2] = {false, false};
+const unsigned long buttonDebounceMillis = 200;
 
 // leds
 unsigned long greenLedLastOnTime = 0;
@@ -114,6 +108,8 @@ void printDeviceData();
 void setupMqttTopics();
 void sendTelemetry();
 void loopTelemetry();
+void loopButtons();
+void buttonStateChanged(int, bool);
 void mqttCallback(char*, byte*, unsigned int);
 void sendStatusUpdate();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
@@ -122,6 +118,7 @@ void mqttMessageSendCallback(bool);
 void updateErrorMessage();
 void greenLedTurnOn();
 void greenLedTurnOff();
+void testUpdateErrorMessage();
 
 void setup() {
   Serial.begin(115200);
@@ -139,13 +136,9 @@ void setup() {
   // pinMode(yellowLedPin, OUTPUT);
   pinMode(greenLedPin, OUTPUT);
 
-  // for (int r = 0; r < rowCount; r++) {
-  //   pinMode(rows[r], OUTPUT);
-  //   digitalWrite(rows[r], HIGH);
-  // }
-  // for (int c = 0; c < columnCount; c++) {
-  //   pinMode(cols[c], INPUT_PULLUP);
-  // }
+  for (int index = 0; index < buttonCount; index++) {
+    pinMode(buttonPins[index], INPUT_PULLUP);
+  }
 
   // digitalWrite(redLedPin, 1);
   // digitalWrite(yellowLedPin, 1);
@@ -200,7 +193,7 @@ void loop() {
   sht40Module.loop();
 
   // inputs
-  // loopButtons();
+  loopButtons();
 
   // outputs
   if (millis() - greenLedLastOnTime > greenLedKeepOnTime) {
@@ -290,58 +283,66 @@ void updateErrorMessage() {
   }
 }
 
-// void loopButtons() {
-//   unsigned long now = millis();
+void loopButtons() {
+  unsigned long now = millis();
 
-//   for (int row = 0; row < rowCount; row++) {
+  for (int i = 0; i < buttonCount; i++) {
 
-//     digitalWrite(rows[row], LOW);
+    bool buttonPressed = !digitalRead(buttonPins[i]);
 
-//     for (int column = 0; column < columnCount; column++) {
-//       bool buttonPressed = !digitalRead(cols[column]);
+    if (buttonPressed) {
+      if (!nextButtonOffTimeSet[i]) {
+        if (!buttonStates[i]) {
+          buttonStateChanged(i, true);
+        }
+      }
+    } else {
+      if (!nextButtonOffTimeSet[i]) {
+        if (buttonStates[i]) {
+          nextButtonOffTime[i] = now + buttonDebounceMillis;
+          nextButtonOffTimeSet[i] = true;
+        }
+      }
+    }
 
-//       if (buttonPressed) {
-//         if (!nextButtonOffTimeSet[row][column]) {
-//           if (!buttonStates[row][column]) {
-//             buttonStateChanged(row, column, true);
-//           }
-//         }
-//       } else {
-//         if (!nextButtonOffTimeSet[row][column]) {
-//           if (buttonStates[row][column]) {
-//             nextButtonOffTime[row][column] = now + buttonDebounceMillis;
-//             nextButtonOffTimeSet[row][column] = true;
-//           }
-//         }
-//       }
+    if (nextButtonOffTimeSet[i] && now > nextButtonOffTime[i]) {
+      nextButtonOffTimeSet[i] = false;
+      nextButtonOffTime[i] = 0;
+      if (!buttonPressed) {
+        buttonStateChanged(i, false);
+      }
+    }
+  }
+}
 
-//       if (nextButtonOffTimeSet[row][column] && now > nextButtonOffTime[row][column]) {
-//         nextButtonOffTimeSet[row][column] = false;
-//         nextButtonOffTime[row][column] = 0;
-//         if (!buttonPressed) {
-//           buttonStateChanged(row, column, false);
-//         }
-//       }
-//     }
-//     digitalWrite(rows[row], HIGH);
-//   }
-// }
+bool testFlag1 = false;
+bool testFlag2 = false;
 
-// void buttonStateChanged(int row, int column, bool newState) {
-//   buttonStates[row][column] = newState;
-//   if (debug) {
-//     Serial.printf("%d - button at row %d col %d changed to: %s\n", millis(), row, column, newState ? "ON" : "OFF");
-//   }
-//   if (newState || sendOffEvent) {
-//     if (row == 3 and column == 3) {
-//       ESP.restart();
-//     } else {
-//       char topic[50];
-//       snprintf(topic, sizeof(topic), "button_%d_%d", row, column);
-//       sendMqttMessage(topic, newState ? "ON" : "OFF");
-//     }
-//   }
-// }
+void buttonStateChanged(int i, bool newState) {
+  buttonStates[i] = newState;
+  if (debug) {
+    Serial.printf("%d - button at index %d changed to: %s\n", millis(), i, newState ? "ON" : "OFF");
+  }
+  if (newState) {
+    if (i == 0) {
+      testFlag1 = !testFlag1;
+      testUpdateErrorMessage();
+    } else if (i == 1) {
+      testFlag2 = !testFlag2;
+      testUpdateErrorMessage();
+    }
+  }
+}
+
+void testUpdateErrorMessage() {
+  if (!testFlag1) {
+    clockModule.setText("WIFI");
+  } else if (!testFlag2) {
+    clockModule.setText("MQTT");
+  } else {
+    clockModule.setText("");
+  }
+}
 
 void loopTelemetry() {
   if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
