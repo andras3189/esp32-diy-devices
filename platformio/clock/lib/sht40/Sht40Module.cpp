@@ -45,7 +45,6 @@ void Sht40Module::initialize() {
   if (!_sht4.begin()) {
     Serial.println("SHT40 not found");
   } else {
-
     _sht4.setPrecision(SHT4X_HIGH_PRECISION);
     _sht4.setHeater(SHT4X_NO_HEATER);
     _initialized = true;
