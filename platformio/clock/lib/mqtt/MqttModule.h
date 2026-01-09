@@ -29,6 +29,7 @@ public:
   void sendMqttMessageSilent(const char* topicSuffix, const char* message);
   uint32_t getMqttErrorCount() const { return _mqttErrorCount; }
   void getMqttTopic(char* out, size_t size, const char* suffix);
+  bool isConnected() const { return _connected; }
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
@@ -41,4 +42,5 @@ private:
   size_t _topicCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
   MessageSendCallback _messageSendCallback = nullptr;
+  bool _connected = false;
 };

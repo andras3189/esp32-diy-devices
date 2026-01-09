@@ -15,40 +15,49 @@ void ClockModule::setup() {
   _brightness = _preferences.getUInt("brightness", 30U);
   Serial.printf("Setting initial brightness: %d\n", _brightness);
   _display.setBacklight(_brightness);
-  _display.print("----");
 }
 
 void ClockModule::loop() {
   unsigned long now = millis();
   if (now - _lastDisplayLoop > _config.loopInterval) {
-    updateText(now);
+    updateDisplayText();
     updateBrightness();
     _lastDisplayLoop = now;
   }
 }
 
-void ClockModule::updateText(unsigned long now) {
-  struct tm localTime;
-  if (getLocalTime(&localTime)) {
-    _unixTimestamp = time(NULL);
-    _timeZone = localTime.tm_isdst == 1 ? 7200 : 3600;
-    if (localTime.tm_hour != _hour || localTime.tm_min != _minute) {
-      _hour = localTime.tm_hour;
-      _minute = localTime.tm_min;
-      _display.printTime(_hour, _minute, false);
-      if (_eventListener) {
-        _eventListener->onDisplayChanged();
+void ClockModule::updateDisplayText() {
+  bool changed = false;
+  if (_text[0] != '\0') {
+    if (strcmp(_text, _lastPrinted) != 0) {
+      strncpy(_lastPrinted, _text, sizeof(_lastPrinted) - 1);
+      _lastPrinted[sizeof(_lastPrinted) - 1] = '\0';
+
+      _display.print(_text);
+      changed = true;
+    }
+  } else {
+    struct tm localTime;
+    if (getLocalTime(&localTime)) {
+      _unixTimestamp = time(NULL);
+      _timeZone = localTime.tm_isdst == 1 ? 7200 : 3600;
+
+      char timeBuf[TEXT_LEN];
+      snprintf(timeBuf, TEXT_LEN, "%02d%02d", localTime.tm_hour, localTime.tm_min);
+
+      if (strcmp(timeBuf, _lastPrinted) != 0) {
+        _display.printTime(localTime.tm_hour, localTime.tm_min, false);
+        changed = true;
+        strncpy(_lastPrinted, timeBuf, TEXT_LEN - 1);
+        _lastPrinted[TEXT_LEN - 1] = '\0';
       }
     }
+  }
 
-    // if (localTime.tm_sec != _second || localTime.tm_min != _minute) {
-    //   _second = localTime.tm_sec;
-    //   _minute = localTime.tm_min;
-    //   _display.printTime(localTime.tm_min, localTime.tm_sec, false);
-    //   if (_eventListener) {
-    //     _eventListener->onDisplayChanged();
-    //   }
-    // }
+  if (changed) {
+    if (_eventListener) {
+      _eventListener->onDisplayChanged();
+    }
   }
 }
 
@@ -67,4 +76,13 @@ void ClockModule::setBrightness(uint8_t brightness) {
   _preferences.putUInt("brightness", _brightness);
   _brightnessChanged = true;
   Serial.printf("Setting brightness to %d\n", _brightness);
+}
+
+void ClockModule::setText(const char* text, bool print) {
+  Serial.printf("Set text to: %s\n", text);
+  strncpy(_text, text, sizeof(_text) - 1);
+  _text[sizeof(_text) - 1] = '\0';
+  if (print) {
+    updateDisplayText();
+  }
 }

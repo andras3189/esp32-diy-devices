@@ -18,6 +18,7 @@ public:
   void loopWifi();
   void setConnectionCallback(ConnectionCallback connectionCallback);
   uint32_t getWifiErrorCount() const { return _wifiErrorCount; }
+  bool isConnected() const { return _connected; }
 
 private:
   const char* _ssid;
@@ -26,4 +27,5 @@ private:
   unsigned long _lastWifiLoop = 0;
   uint32_t _wifiErrorCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
+  bool _connected = false;
 };

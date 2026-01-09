@@ -21,6 +21,7 @@ void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {
       for (size_t i = 0; i < _topicCount; i++) {
         _client.subscribe(_topics[i]);
       }
+      _connected = true;
       if (_connectionCallback) {
         _connectionCallback(ConnectionResult::CONNECTED);
       }
@@ -44,6 +45,7 @@ void MqttModule::loopMqtt(WifiModule& wifiModule) {
   if (millis() - _lastMqttLoop > _loopInterval) {
     if (!_client.connected()) {
       Serial.println("MQTT connection is lost. Trying to reconnect.");
+      _connected = false;
       if (_connectionCallback) {
         _connectionCallback(ConnectionResult::NOT_CONNECTED);
       }

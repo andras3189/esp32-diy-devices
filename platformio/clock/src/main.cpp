@@ -120,6 +120,7 @@ void sendStatusUpdate();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
 void mqttConnectionCallback(MqttModule::ConnectionResult);
 void mqttMessageSendCallback(bool);
+void updateErrorMessage();
 void greenLedTurnOn();
 void greenLedTurnOff();
 
@@ -131,6 +132,7 @@ void setup() {
 
   // display
   clockModule.setup();
+  clockModule.setText("0000", true);
 
   digitalWrite(2, LOW);
 
@@ -154,6 +156,7 @@ void setup() {
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
+  clockModule.setText("WIFI", true);
   wifiModule.connectToWifi();
 
   // mqtt
@@ -166,7 +169,9 @@ void setup() {
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
 
+  clockModule.setText("MQTT", true);
   mqttModule.connectToMqttBroker(wifiModule);
+  clockModule.setText("8888", true);
 
   // display
   clockModule.setEventListener(&mqttClockEventListener);
@@ -179,6 +184,8 @@ void setup() {
   // display
   sendStatusUpdate();
   sendTelemetry();
+
+  clockModule.setText("");
 }
 
 void loop() {
@@ -214,6 +221,7 @@ void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
     Serial.println("red on");
     break;
   }
+  updateErrorMessage();
 }
 
 void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
@@ -225,6 +233,7 @@ void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
     Serial.println("yellow on");
     break;
   }
+  updateErrorMessage();
 }
 
 void mqttMessageSendCallback(bool success) {
@@ -271,6 +280,16 @@ void sendStatusUpdate() {
   char statusPayload[256];
   serializeJson(doc, statusPayload);
   mqttModule.sendMqttMessageSilent("status", statusPayload);
+}
+
+void updateErrorMessage() {
+  if (!wifiModule.isConnected()) {
+    clockModule.setText("WIFI", true);
+  } else if (!mqttModule.isConnected()) {
+    clockModule.setText("MQTT", true);
+  } else {
+    clockModule.setText("");
+  }
 }
 
 // void loopButtons() {

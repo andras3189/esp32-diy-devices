@@ -5,10 +5,10 @@ WifiModule::WifiModule(const char* ssid, const char* password, unsigned long wif
 
 void WifiModule::connectToWifi() {
   int failures = 0;
-  bool connected = false;
   bool firstLoop = true;
+  _connected = false;
   wl_status_t previousWifiStatus = WL_DISCONNECTED;
-  while (!connected) {
+  while (!_connected) {
     wl_status_t currentWifiStatus = WiFi.status();
     switch (currentWifiStatus) {
     case WL_NO_SHIELD:
@@ -41,10 +41,10 @@ void WifiModule::connectToWifi() {
       Serial.println("\nWiFi connected");
       Serial.print("IP address: ");
       Serial.println(WiFi.localIP());
+      _connected = true;
       if (_connectionCallback) {
         _connectionCallback(ConnectionResult::CONNECTED);
       }
-      connected = true;
       break;
     case WL_CONNECT_FAILED:
       delay(900);
@@ -104,6 +104,7 @@ void WifiModule::loopWifi() {
       Serial.printf("Wifi connection failed with state %d\n",
                     WiFi.status());
       _wifiErrorCount++;
+      _connected = false;
       if (_connectionCallback) {
         _connectionCallback(ConnectionResult::NOT_CONNECTED);
       }
