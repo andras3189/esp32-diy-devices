@@ -10,10 +10,10 @@
 #include "ClockStatusCollector.h"
 #include "MqttClockEventListener.h"
 #include "MqttModule.h"
-#include "WifiModule.h"
 #include "Sht40Config.h"
-#include "Sht40StatusCollector.h"
 #include "Sht40Module.h"
+#include "Sht40StatusCollector.h"
+#include "WifiModule.h"
 
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
@@ -41,6 +41,7 @@ MqttConfig mqttConfig{
     .keepAliveSeconds = 30,
     .deactivated = false};
 char statusTopic[50];
+
 // pins
 // const int redLedPin = 4;
 // const int yellowLedPin = 15;
@@ -90,12 +91,11 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 
 // clock module
 ClockConfig clockConfig{
-  .clkPin = clockClkPin,
-  .dioPin = clockDioPin,
-  .loopInterval = clockLoopInterval,
-  .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3",
-  .ntpServer = "pool.ntp.org"
-};
+    .clkPin = clockClkPin,
+    .dioPin = clockDioPin,
+    .loopInterval = clockLoopInterval,
+    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3",
+    .ntpServer = "pool.ntp.org"};
 ClockModule clockModule(clockConfig);
 ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
 ClockStatusCollector clockStatusCollector(clockModule);
@@ -103,10 +103,9 @@ MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
 
 // sht40 module
 Sht40Config sht40Config{
-  .sdaPin = sht40SdaPin,
-  .sclPin = sht40SclPin,
-  .loopInterval = sht40LoopInterval
-};
+    .sdaPin = sht40SdaPin,
+    .sclPin = sht40SclPin,
+    .loopInterval = sht40LoopInterval};
 Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
 
@@ -127,7 +126,6 @@ void greenLedTurnOff();
 void setup() {
   Serial.begin(115200);
   delay(100);
-
   // printDeviceData();
 
   // display
