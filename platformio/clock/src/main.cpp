@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
+#include <OneButton.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
@@ -52,12 +53,9 @@ const int sht40SdaPin = 21;
 const int sht40SclPin = 22;
 
 // buttons
-uint8_t buttonCount = 2;
-const int buttonPins[2] = {4, 16};
-bool buttonStates[2] = {false, false};
-unsigned long nextButtonOffTime[2] = {0, 0};
-bool nextButtonOffTimeSet[2] = {false, false};
-const unsigned long buttonDebounceMillis = 200;
+const uint8_t buttonCount = 2;
+const int buttonPins[buttonCount] = {4, 16};
+OneButton buttons[buttonCount];
 
 // leds
 unsigned long greenLedLastOnTime = 0;
@@ -108,8 +106,6 @@ void printDeviceData();
 void setupMqttTopics();
 void sendTelemetry();
 void loopTelemetry();
-void loopButtons();
-void buttonStateChanged(int, bool);
 void mqttCallback(char*, byte*, unsigned int);
 void sendStatusUpdate();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
@@ -119,6 +115,10 @@ void updateErrorMessage();
 void greenLedTurnOn();
 void greenLedTurnOff();
 void testUpdateErrorMessage();
+void attachButtonHandlers();
+static void handleClick(int);
+static void handleDoubleClick(int);
+static void handleLongPressStart(int);
 
 void setup() {
   Serial.begin(115200);
@@ -170,6 +170,13 @@ void setup() {
   // sht40
   sht40Module.setup();
 
+  // buttons
+  for (int i = 0; i < buttonCount; i++) {
+    buttons[i].setup(buttonPins[i], INPUT_PULLUP, true);
+    // buttons[i].setClickMs(200);
+  }
+  attachButtonHandlers();
+
   delay(200);
 
   // display
@@ -193,7 +200,10 @@ void loop() {
   sht40Module.loop();
 
   // inputs
-  loopButtons();
+  // loopButtons();
+  for (int i = 0; i < buttonCount; i++) {
+    buttons[i].tick();
+  }
 
   // outputs
   if (millis() - greenLedLastOnTime > greenLedKeepOnTime) {
@@ -283,55 +293,58 @@ void updateErrorMessage() {
   }
 }
 
-void loopButtons() {
-  unsigned long now = millis();
+void attachButtonHandlers() {
+  buttons[0].attachClick([]() {
+    handleClick(0);
+  });
+  buttons[0].attachDoubleClick([]() {
+    handleDoubleClick(0);
+  });
+  buttons[0].attachLongPressStart([]() {
+    handleLongPressStart(0);
+  });
 
-  for (int i = 0; i < buttonCount; i++) {
-
-    bool buttonPressed = !digitalRead(buttonPins[i]);
-
-    if (buttonPressed) {
-      if (!nextButtonOffTimeSet[i]) {
-        if (!buttonStates[i]) {
-          buttonStateChanged(i, true);
-        }
-      }
-    } else {
-      if (!nextButtonOffTimeSet[i]) {
-        if (buttonStates[i]) {
-          nextButtonOffTime[i] = now + buttonDebounceMillis;
-          nextButtonOffTimeSet[i] = true;
-        }
-      }
-    }
-
-    if (nextButtonOffTimeSet[i] && now > nextButtonOffTime[i]) {
-      nextButtonOffTimeSet[i] = false;
-      nextButtonOffTime[i] = 0;
-      if (!buttonPressed) {
-        buttonStateChanged(i, false);
-      }
-    }
-  }
+  buttons[1].attachClick([]() {
+    handleClick(1);
+  });
+  buttons[1].attachDoubleClick([]() {
+    handleDoubleClick(1);
+  });
+  buttons[1].attachLongPressStart([]() {
+    handleLongPressStart(1);
+  });
 }
 
 bool testFlag1 = false;
 bool testFlag2 = false;
 
-void buttonStateChanged(int i, bool newState) {
-  buttonStates[i] = newState;
-  if (debug) {
-    Serial.printf("%d - button at index %d changed to: %s\n", millis(), i, newState ? "ON" : "OFF");
+static void handleClick(int index) {
+  Serial.printf("Clicked %d\n", index);
+  char topic[50];
+  snprintf(topic, sizeof(topic), "status/button_%d", index);
+  mqttModule.sendMqttMessage(topic, "click");
+
+  if (index == 0) {
+    testFlag1 = !testFlag1;
+    testUpdateErrorMessage();
+  } else if (index == 1) {
+    testFlag2 = !testFlag2;
+    testUpdateErrorMessage();
   }
-  if (newState) {
-    if (i == 0) {
-      testFlag1 = !testFlag1;
-      testUpdateErrorMessage();
-    } else if (i == 1) {
-      testFlag2 = !testFlag2;
-      testUpdateErrorMessage();
-    }
-  }
+}
+
+static void handleDoubleClick(int index) {
+  Serial.printf("Double clicked %d\n", index);
+  char topic[50];
+  snprintf(topic, sizeof(topic), "status/button_%d", index);
+  mqttModule.sendMqttMessage(topic, "doubleClick");
+}
+
+static void handleLongPressStart(int index) {
+  Serial.printf("Long press start %d\n", index);
+  char topic[50];
+  snprintf(topic, sizeof(topic), "status/button_%d", index);
+  mqttModule.sendMqttMessage(topic, "longPressStart");
 }
 
 void testUpdateErrorMessage() {
