@@ -97,7 +97,8 @@ MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
 Sht40Config sht40Config{
     .sdaPin = sht40SdaPin,
     .sclPin = sht40SclPin,
-    .loopInterval = sht40LoopInterval};
+    .loopInterval = sht40LoopInterval,
+    .printToSerial = false};
 Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
 

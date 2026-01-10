@@ -26,4 +26,5 @@ private:
   Adafruit_SHT4x _sht4;
 
   void initialize();
+  void printToSerial();
 };

@@ -21,17 +21,13 @@ void Sht40Module::loop() {
     } else {
       sensors_event_t humiditySHT, temperatureSHT;
       if (_sht4.getEvent(&humiditySHT, &temperatureSHT)) {
-        Serial.print("SHT40 Temperature: ");
-        Serial.print(temperatureSHT.temperature);
-        Serial.println(" °C");
-
         _temperature = temperatureSHT.temperature;
-
-        Serial.print("SHT40 Humidity: ");
-        Serial.print(humiditySHT.relative_humidity);
-        Serial.println(" %");
-
         _humidity = humiditySHT.relative_humidity;
+
+        if (_config.printToSerial) {
+          printToSerial();
+        }
+
       } else {
         Serial.println("SHT40 read failed");
         _errorCount++;
@@ -49,4 +45,14 @@ void Sht40Module::initialize() {
     _sht4.setHeater(SHT4X_NO_HEATER);
     _initialized = true;
   }
+}
+
+void Sht40Module::printToSerial() {
+  Serial.print("SHT40 Temperature: ");
+  Serial.print(_temperature);
+  Serial.println(" °C");
+
+  Serial.print("SHT40 Humidity: ");
+  Serial.print(_humidity);
+  Serial.println(" %");
 }
