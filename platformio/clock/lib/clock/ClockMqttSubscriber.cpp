@@ -13,12 +13,18 @@ void ClockMqttSubscriber::getTopics(const char*** topics, size_t* count) {
 }
 
 void ClockMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
-if (strcmp(topic, _brightnessTopic) == 0) {
-    payload[length] = '\0';
-    String msg = (char*)payload;
-    if (msg.length() > 0) {
-      uint8_t brightness = msg.toInt();
-      _clockModule.setBrightness(brightness);
+  if (strcmp(topic, _brightnessTopic) == 0) {
+    char buf[16];
+    if (length >= sizeof(buf)) {
+      Serial.println("Error: Brightness payload too long");
+      return;
+    }
+    if (length > 0) {
+      memcpy(buf, payload, length);
+      buf[length] = '\0';
+
+      int brightness = atoi(buf);
+      _clockModule.setBrightness((uint8_t)brightness);
     }
   }
 }

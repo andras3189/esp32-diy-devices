@@ -264,9 +264,18 @@ void setupMqttTopics() {
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   clockMqttSubscriber.mqttCallback(topic, payload, length);
+
   if (strcmp(topic, statusTopic) == 0) {
-    payload[length] = '\0';
-    if (strcmp((char*)payload, "status_update") == 0) {
+    char buf[32];
+
+    if (length >= sizeof(buf)) {
+      return;
+    }
+
+    memcpy(buf, payload, length);
+    buf[length] = '\0';
+
+    if (strcmp(buf, "status_update") == 0) {
       sendStatusUpdate();
     }
   }
