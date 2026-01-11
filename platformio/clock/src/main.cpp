@@ -44,7 +44,7 @@ MqttConfig mqttConfig{
     .password = MQTT_PASSWORD,
     .keepAliveSeconds = 30,
     .deactivated = false};
-char statusTopic[50];
+char generalCommandTopic[50];
 
 // pins
 // const int redLedPin = 4;
@@ -264,22 +264,24 @@ void mqttMessageSendCallback(bool success) {
 }
 
 void setupMqttTopics() {
+  // clock topics
   const char** clockTopics;
   size_t clockTopicCount;
   clockMqttSubscriber.getTopics(&clockTopics, &clockTopicCount);
   mqttModule.addTopics(clockTopics, clockTopicCount);
 
-  static const char* statusTopics[1];
-  snprintf(statusTopic, sizeof(statusTopic), "%s/%s", MQTT_TOPIC, "command");
-  statusTopics[0] = statusTopic;
+  // general topics
+  static const char* generalTopics[1];
+  snprintf(generalCommandTopic, sizeof(generalCommandTopic), "%s/%s", MQTT_TOPIC, "command");
+  generalTopics[0] = generalCommandTopic;
 
-  mqttModule.addTopics(statusTopics, 1);
+  mqttModule.addTopics(generalTopics, 1);
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   clockMqttSubscriber.mqttCallback(topic, payload, length);
 
-  if (strcmp(topic, statusTopic) == 0) {
+  if (strcmp(topic, generalCommandTopic) == 0) {
     char buf[32];
 
     if (length >= sizeof(buf)) {
