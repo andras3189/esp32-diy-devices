@@ -167,7 +167,7 @@ void setup() {
   // mqtt
   clockModule.setText("MQTT", true);
   espClientSsl.setCACert(MQTT_CA_CERT);
-  espClientSsl.setInsecure(); // TODO comment
+  // espClientSsl.setInsecure(); // when MQTT_BROKER is an ip, only works with insecure
   mqttModule.setup();
   setupMqttTopics();
 
