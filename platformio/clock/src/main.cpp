@@ -18,6 +18,8 @@
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
+#include "PhotoresistorModule.h"
+#include "PhotoresistorStatusCollector.h"
 
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
@@ -54,6 +56,7 @@ const int clockClkPin = 18;
 const int clockDioPin = 19;
 const int sht40SdaPin = 21;
 const int sht40SclPin = 22;
+const int photoresistorPin = 34;
 
 // buttons
 const uint8_t buttonCount = 2;
@@ -74,6 +77,7 @@ const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
 const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
+const unsigned long photoresistorLoopInterval = 5000;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -110,6 +114,10 @@ Sht40Config sht40Config{
     .printToSerial = false};
 Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
+
+// photoresistor module
+PhotoresistorModule photoresistorModule(photoresistorPin, photoresistorLoopInterval);
+PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 
 // function definitions
 void printDeviceData();
@@ -213,6 +221,9 @@ void loop() {
   // sht40
   sht40Module.loop();
 
+  // photoresistor
+  photoresistorModule.loop();
+
   // inputs
   // loopButtons();
   for (int i = 0; i < buttonCount; i++) {
@@ -303,6 +314,7 @@ void sendStatusUpdate() {
   clockStatusCollector.getStatus(doc);
   sht40StatusCollector.getStatus(doc);
   systemTimeStatusCollector.getStatus(doc);
+  photoresistorStatusCollector.getStatus(doc);
 
   char statusPayload[256];
   serializeJson(doc, statusPayload);
