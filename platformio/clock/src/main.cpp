@@ -14,6 +14,9 @@
 #include "Sht40Config.h"
 #include "Sht40Module.h"
 #include "Sht40StatusCollector.h"
+#include "SystemTimeConfig.h"
+#include "SystemTimeModule.h"
+#include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
 
 #include "secrets-mqtt-client-prod-02.h"
@@ -75,6 +78,14 @@ const unsigned long sht40LoopInterval = 5000;
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
 
+// system time module
+SystemTimeConfig systemTimeConfig{
+    .ntpServer = "pool.ntp.org",
+    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3"
+};
+SystemTimeModule systemTimeModule(systemTimeConfig);
+SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
+
 // mqtt module
 // WiFiClient espClient; // mqtt - no ssl
 // MqttModule mqttModule(mqttConfig, espClient, mqttLoopInterval);
@@ -85,9 +96,7 @@ MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
 ClockConfig clockConfig{
     .clkPin = clockClkPin,
     .dioPin = clockDioPin,
-    .loopInterval = clockLoopInterval,
-    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3",
-    .ntpServer = "pool.ntp.org"};
+    .loopInterval = clockLoopInterval};
 ClockModule clockModule(clockConfig);
 ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
 ClockStatusCollector clockStatusCollector(clockModule);
@@ -151,7 +160,12 @@ void setup() {
   clockModule.setText("WIFI", true);
   wifiModule.connectToWifi();
 
+  // system time
+  clockModule.setText("NTP ", true);
+  systemTimeModule.setup(wifiModule);
+
   // mqtt
+  clockModule.setText("MQTT", true);
   espClientSsl.setCACert(MQTT_CA_CERT);
   espClientSsl.setInsecure(); // TODO comment
   mqttModule.setup();
@@ -161,7 +175,6 @@ void setup() {
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
 
-  clockModule.setText("MQTT", true);
   mqttModule.connectToMqttBroker(wifiModule);
   clockModule.setText("8888", true);
 
@@ -287,6 +300,7 @@ void sendStatusUpdate() {
 
   clockStatusCollector.getStatus(doc);
   sht40StatusCollector.getStatus(doc);
+  systemTimeStatusCollector.getStatus(doc);
 
   char statusPayload[256];
   serializeJson(doc, statusPayload);

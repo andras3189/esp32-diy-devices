@@ -6,11 +6,7 @@ ClockModule::ClockModule(const ClockConfig& config) : _display(config.clkPin, co
 }
 
 void ClockModule::setup() {
-  configTime(0, 0, _config.ntpServer);
-  setenv("TZ", _config.timeZone, 1);
-  tzset();
   _display.begin();
-
   _preferences.begin("clock", false);
   _brightness = _preferences.getUInt("brightness", 30U);
   Serial.printf("Setting initial brightness: %d\n", _brightness);
@@ -38,9 +34,7 @@ void ClockModule::updateDisplayText() {
     }
   } else {
     struct tm localTime;
-    if (getLocalTime(&localTime)) {
-      _unixTimestamp = time(NULL);
-      _timeZone = localTime.tm_isdst == 1 ? 7200 : 3600;
+    if (getLocalTime(&localTime, 0)) {
 
       char timeBuf[TEXT_LEN];
       snprintf(timeBuf, TEXT_LEN, "%02d%02d", localTime.tm_hour, localTime.tm_min);

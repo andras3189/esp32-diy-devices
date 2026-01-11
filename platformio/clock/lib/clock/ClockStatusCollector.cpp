@@ -4,7 +4,5 @@ ClockStatusCollector::ClockStatusCollector(ClockModule& clockModule) : _clockMod
 }
 
 void ClockStatusCollector::getStatus(JsonDocument& doc) {
-  doc["clock"]["unixTimestamp"] = _clockModule.getUnixTimestamp();
-  doc["clock"]["timeZone"] = _clockModule.getTimeZone();
   doc["clock"]["brightness"] = _clockModule.getBrightness();
 }

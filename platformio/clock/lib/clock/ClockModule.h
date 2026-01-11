@@ -18,12 +18,6 @@ public:
   }
   void setBrightness(uint8_t brightness);
   void setText(const char* text, bool print = false);
-  unsigned long getUnixTimestamp() const {
-    return _unixTimestamp;
-  }
-  unsigned long getTimeZone() const {
-    return _timeZone;
-  }
   uint8_t getBrightness() const {
     return _brightness;
   }
@@ -33,9 +27,6 @@ private:
   ClockEventListener* _eventListener = nullptr;
   Preferences _preferences;
   unsigned long _lastDisplayLoop = 0;
-
-  unsigned long _unixTimestamp = 0;
-  int _timeZone = 0;
 
   static constexpr size_t TEXT_LEN = 5;
   char _text[TEXT_LEN] = {0};

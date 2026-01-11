@@ -1,0 +1,50 @@
+#include "SystemTimeModule.h"
+
+#include <time.h>
+
+static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
+
+SystemTimeModule::SystemTimeModule(const SystemTimeConfig& config) : _config(config) {}
+
+bool SystemTimeModule::setup(WifiModule& wifiModule) {
+  configTime(0, 0, _config.ntpServer);
+  setenv("TZ", _config.timeZone, 1);
+  tzset();
+
+  int failures = 0;
+  time_t unixTimestamp;
+
+  while ((unixTimestamp = time(nullptr)) < MIN_VALID_UNIX_TIMESTAMP) {
+    Serial.printf("Loading system time from ntp server failed %d time%s\n", failures + 1, failures == 0 ? "" : "s");
+    delay(1000);
+    wifiModule.loopWifi();
+    failures++;
+
+    if (failures % 10 == 0) {
+      delay(4000);
+    }
+    if (failures % 30 == 0) {
+      Serial.println("Restarting device");
+      ESP.restart();
+    }
+  }
+  Serial.println("Time set from ntp server");
+
+  return true;
+}
+
+bool SystemTimeModule::isTimeValid() const {
+  return time(nullptr) >= MIN_VALID_UNIX_TIMESTAMP;
+}
+
+time_t SystemTimeModule::now() const {
+  return time(nullptr);
+}
+
+int SystemTimeModule::getTimeZoneOffset() const {
+  struct tm localTime;
+  if (getLocalTime(&localTime, 0)) {
+    return localTime.tm_isdst == 1 ? 7200 : 3600;
+  }
+  return 0;
+}
