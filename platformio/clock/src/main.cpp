@@ -11,6 +11,9 @@
 #include "ClockStatusCollector.h"
 #include "MqttClockEventListener.h"
 #include "MqttModule.h"
+#include "PhotoresistorConfig.h"
+#include "PhotoresistorModule.h"
+#include "PhotoresistorStatusCollector.h"
 #include "Sht40Config.h"
 #include "Sht40Module.h"
 #include "Sht40StatusCollector.h"
@@ -18,8 +21,6 @@
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
-#include "PhotoresistorModule.h"
-#include "PhotoresistorStatusCollector.h"
 
 #include "secrets-mqtt-client-prod-02.h"
 // #include "secrets-mqtt-client-prod-03.h"
@@ -70,14 +71,14 @@ const unsigned long greenLedKeepOnTime = 500;
 
 // device status
 unsigned long lastTelemetrySendMillis = 0;
-unsigned long telemetrySendFrequency = 120000; // ms. adjust this to status update mqtt message frequency
+unsigned long telemetrySendFrequency = 120000; // ms. adjust this to telemetry update mqtt message frequency
 
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
 const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
-const unsigned long photoresistorLoopInterval = 5000;
+const unsigned long photoresistorLoopInterval = 1000;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -85,8 +86,7 @@ WifiModule wifiModule(ssid, password, wifiLoopInterval);
 // system time module
 SystemTimeConfig systemTimeConfig{
     .ntpServer = "pool.ntp.org",
-    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3"
-};
+    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3"};
 SystemTimeModule systemTimeModule(systemTimeConfig);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
@@ -116,7 +116,11 @@ Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
 
 // photoresistor module
-PhotoresistorModule photoresistorModule(photoresistorPin, photoresistorLoopInterval);
+PhotoresistorConfig photoresistorConfig{
+    .inputPin = photoresistorPin,
+    .loopInterval = photoresistorLoopInterval,
+    .printToSerial = true};
+PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 
 // function definitions
