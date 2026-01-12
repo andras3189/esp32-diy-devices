@@ -122,9 +122,9 @@ PhotoresistorConfig photoresistorConfig{
     .loopInterval = photoresistorLoopInterval,
     .minDebounceMs = 600,
     .maxDebounceMs = 2000,
-    .changeThreshold = 400,
+    .changeThreshold = 300,
     .eventListenerCallDebounceMs = 1000,
-    .printToSerial = true};
+    .printToSerial = false};
 PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);

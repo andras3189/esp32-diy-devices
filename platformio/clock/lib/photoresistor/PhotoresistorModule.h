@@ -20,7 +20,14 @@ private:
   PhotoresistorEventListener* _eventListener = nullptr;
   unsigned long _lastSensorLoop = 0;
 
+  static const int SAMPLE_COUNT = 5;
+  uint16_t samples[SAMPLE_COUNT] = {0};
+  int sampleIndex = 0;
+  long sum = 0;
+  bool filled = false;
+
   uint16_t _value = 65535;
+  uint16_t _previousReadValue = 65535;
   uint16_t _lastReadValue = 65535;
   bool _initialized = false;
   bool _changing = false;
@@ -29,4 +36,6 @@ private:
 
   uint16_t _lastEventListenerValue = 65535;
   unsigned long _lastEventListenerCallMillis = 0;
+
+  uint16_t calculateAverageValue(uint16_t newValue);
 };
