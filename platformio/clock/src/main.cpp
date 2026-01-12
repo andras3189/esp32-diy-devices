@@ -11,6 +11,7 @@
 #include "ClockStatusCollector.h"
 #include "MqttClockEventListener.h"
 #include "MqttModule.h"
+#include "MqttPhotoresistorEventListener.h"
 #include "PhotoresistorConfig.h"
 #include "PhotoresistorModule.h"
 #include "PhotoresistorStatusCollector.h"
@@ -122,6 +123,7 @@ PhotoresistorConfig photoresistorConfig{
     .printToSerial = true};
 PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
+MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
 
 // function definitions
 void printDeviceData();
@@ -192,6 +194,9 @@ void setup() {
 
   // display
   clockModule.setEventListener(&mqttClockEventListener);
+
+  // photoresistor
+  photoresistorModule.setEventListener(&mqttPhotoresistorEventListener);
 
   // sht40
   sht40Module.setup();

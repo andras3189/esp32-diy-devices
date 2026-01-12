@@ -3,8 +3,8 @@
 
 #include "MqttClockEventListener.h"
 
-MqttClockEventListener::MqttClockEventListener(MqttModule& mqtt, ClockStatusCollector& ClockStatusCollector)
-    : _mqttModule(mqtt), _clockStatusCollector(ClockStatusCollector) {}
+MqttClockEventListener::MqttClockEventListener(MqttModule& mqtt, ClockStatusCollector& clockStatusCollector)
+    : _mqttModule(mqtt), _clockStatusCollector(clockStatusCollector) {}
 
 void MqttClockEventListener::onBrightnessChanged(uint8_t brightness) {
   sendStatusUpdate();
