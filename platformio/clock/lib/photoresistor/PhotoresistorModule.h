@@ -21,5 +21,12 @@ private:
   unsigned long _lastSensorLoop = 0;
 
   uint16_t _value = 65535;
+  uint16_t _lastReadValue = 65535;
+  bool _initialized = false;
+  bool _changing = false;
+  unsigned long _lastChangeStartMillis = 0;
+  unsigned long _lastChangeMillis = 0;
 
+  uint16_t _lastEventListenerValue = 65535;
+  unsigned long _lastEventListenerCallMillis = 0;
 };

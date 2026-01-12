@@ -79,7 +79,7 @@ const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
 const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
-const unsigned long photoresistorLoopInterval = 1000;
+const unsigned long photoresistorLoopInterval = 200;
 
 // wifi module
 WifiModule wifiModule(ssid, password, wifiLoopInterval);
@@ -120,6 +120,10 @@ Sht40StatusCollector sht40StatusCollector(sht40Module);
 PhotoresistorConfig photoresistorConfig{
     .inputPin = photoresistorPin,
     .loopInterval = photoresistorLoopInterval,
+    .minDebounceMs = 600,
+    .maxDebounceMs = 2000,
+    .changeThreshold = 400,
+    .eventListenerCallDebounceMs = 1000,
     .printToSerial = true};
 PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
