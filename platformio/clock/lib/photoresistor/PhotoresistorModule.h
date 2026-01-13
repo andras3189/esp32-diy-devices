@@ -27,7 +27,7 @@ private:
   bool filled = false;
 
   uint16_t _value = 65535;
-  uint16_t _previousReadValue = 65535;
+  uint16_t _baselineValue = 65535;
   uint16_t _lastReadValue = 65535;
   bool _initialized = false;
   bool _changing = false;
