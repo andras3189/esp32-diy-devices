@@ -61,8 +61,8 @@ const int sht40SclPin = 22;
 const int photoresistorPin = 34;
 
 // buttons
-const uint8_t buttonCount = 2;
-const int buttonPins[buttonCount] = {4, 16};
+const uint8_t buttonCount = 5;
+const int buttonPins[buttonCount] = {14, 27, 33, 32, 13};
 OneButton buttons[buttonCount];
 
 // leds
@@ -142,7 +142,7 @@ void mqttMessageSendCallback(bool);
 void updateErrorMessage();
 void greenLedTurnOn();
 void greenLedTurnOff();
-void testUpdateErrorMessage();
+// void testUpdateErrorMessage();
 void attachButtonHandlers();
 static void handleClick(int);
 static void handleDoubleClick(int);
@@ -238,7 +238,6 @@ void loop() {
   photoresistorModule.loop();
 
   // inputs
-  // loopButtons();
   for (int i = 0; i < buttonCount; i++) {
     buttons[i].tick();
   }
@@ -364,10 +363,40 @@ void attachButtonHandlers() {
   buttons[1].attachLongPressStart([]() {
     handleLongPressStart(1);
   });
+
+  buttons[2].attachClick([]() {
+    handleClick(2);
+  });
+  buttons[2].attachDoubleClick([]() {
+    handleDoubleClick(2);
+  });
+  buttons[2].attachLongPressStart([]() {
+    handleLongPressStart(2);
+  });
+
+  buttons[3].attachClick([]() {
+    handleClick(3);
+  });
+  buttons[3].attachDoubleClick([]() {
+    handleDoubleClick(3);
+  });
+  buttons[3].attachLongPressStart([]() {
+    handleLongPressStart(3);
+  });
+
+  buttons[4].attachClick([]() {
+    handleClick(4);
+  });
+  buttons[4].attachDoubleClick([]() {
+    handleDoubleClick(4);
+  });
+  buttons[4].attachLongPressStart([]() {
+    handleLongPressStart(4);
+  });
 }
 
-bool testFlag1 = false;
-bool testFlag2 = false;
+// bool testFlag1 = false;
+// bool testFlag2 = false;
 
 static void handleClick(int index) {
   Serial.printf("Clicked %d\n", index);
@@ -375,13 +404,13 @@ static void handleClick(int index) {
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "click");
 
-  if (index == 0) {
+  /*if (index == 0) {
     testFlag1 = !testFlag1;
     testUpdateErrorMessage();
   } else if (index == 1) {
     testFlag2 = !testFlag2;
     testUpdateErrorMessage();
-  }
+  }*/
 }
 
 static void handleDoubleClick(int index) {
@@ -396,17 +425,22 @@ static void handleLongPressStart(int index) {
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "longPressStart");
-}
 
-void testUpdateErrorMessage() {
-  if (!testFlag1) {
-    clockModule.setText("WIFI");
-  } else if (!testFlag2) {
-    clockModule.setText("MQTT");
-  } else {
-    clockModule.setText("");
+  if (index == 4) {
+    Serial.println("Restarting device");
+    ESP.restart();
   }
 }
+
+// void testUpdateErrorMessage() {
+//   if (!testFlag1) {
+//     clockModule.setText("WIFI");
+//   } else if (!testFlag2) {
+//     clockModule.setText("MQTT");
+//   } else {
+//     clockModule.setText("");
+//   }
+// }
 
 void loopTelemetry() {
   if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
