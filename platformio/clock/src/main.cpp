@@ -151,7 +151,7 @@ static void handleLongPressStart(int);
 void setup() {
   Serial.begin(115200);
   delay(100);
-  // printDeviceData();
+  printDeviceData();
 
   // display
   clockModule.setup();
@@ -471,6 +471,13 @@ void sendTelemetry() {
 }
 
 void printDeviceData() {
+  Serial.println("=== General ===");
+  Serial.printf("Chip cores %u\n", ESP.getChipCores());
+  Serial.printf("Chip model %s\n", ESP.getChipModel());
+  Serial.printf("Chip revision %u\n", ESP.getChipRevision());
+  Serial.printf("Cpu freq %u MHz\n", ESP.getCpuFreqMHz());
+  Serial.printf("Cycle count %u\n", ESP.getCycleCount());
+
   Serial.println("=== FLASH ===");
   Serial.printf("Flash: %u\n", ESP.getFlashChipSize());
   Serial.printf("Sketch: %u\n", ESP.getSketchSize());
