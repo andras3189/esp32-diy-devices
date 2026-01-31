@@ -13,7 +13,8 @@ void WifiModule::connectToWifi() {
     switch (currentWifiStatus) {
     case WL_NO_SHIELD:
     case WL_DISCONNECTED:
-      if (firstLoop || (previousWifiStatus != WL_DISCONNECTED && previousWifiStatus != WL_NO_SHIELD)) {
+    case WL_STOPPED:
+      if (firstLoop || (previousWifiStatus != WL_DISCONNECTED && previousWifiStatus != WL_NO_SHIELD && previousWifiStatus != WL_STOPPED)) {
         Serial.println("Connecting to WiFi");
         WiFi.mode(WIFI_MODE_STA);
         WiFi.begin(_ssid, _password);
