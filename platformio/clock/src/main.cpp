@@ -62,7 +62,7 @@ const int photoresistorPin = 34;
 
 // buttons
 const uint8_t buttonCount = 5;
-const int buttonPins[buttonCount] = {14, 27, 33, 32, 13};
+const int buttonPins[buttonCount] = {14, 16, 32, 33, 13};
 OneButton buttons[buttonCount];
 
 // leds
