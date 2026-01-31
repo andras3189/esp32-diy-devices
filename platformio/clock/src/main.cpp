@@ -157,8 +157,6 @@ void setup() {
   clockModule.setup();
   clockModule.setText("0000", true);
 
-  digitalWrite(2, LOW);
-
   // pin modes
   // pinMode(redLedPin, OUTPUT);
   // pinMode(yellowLedPin, OUTPUT);
