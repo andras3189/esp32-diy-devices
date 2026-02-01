@@ -30,6 +30,19 @@
 // #include "secrets-mqtt-server-prod.h"
 #include "secrets-network-iot.h"
 // #include "secrets-network.h"
+#include "secrets-openai.h"
+
+// 0: only play wav files with esp idf from flash
+// 1: use ESP32-AudioI2S library
+#define EXTENDED_AUDIO 0
+
+#if EXTENDED_AUDIO == 1
+#include "ExtendedAudioConfig.h"
+#include "ExtendedAudioModule.h"
+#else
+#include "StandardAudioConfig.h"
+#include "StandardAudioModule.h"
+#endif
 
 const bool debug = true;
 // const bool sendOffEvent = false;
@@ -129,6 +142,23 @@ PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
 
+// audio module
+#if EXTENDED_AUDIO == 1
+ExtendedAudioConfig audioConfig{
+    .doutPin = 25,
+    .bclkPin = 27,
+    .lrcPin = 26,
+    .sdPin = 17};
+ExtendedAudioModule audioModule(audioConfig);
+#else
+StandardAudioConfig audioConfig{
+    .doutPin = 25,
+    .bclkPin = 27,
+    .lrcPin = 26,
+    .sdPin = 17};
+StandardAudioModule audioModule(audioConfig);
+#endif
+
 // function definitions
 void printDeviceData();
 void setupMqttTopics();
@@ -203,6 +233,9 @@ void setup() {
   // sht40
   sht40Module.setup();
 
+  // audio
+  audioModule.setup();
+
   // buttons
   for (int i = 0; i < buttonCount; i++) {
     buttons[i].setup(buttonPins[i], INPUT_PULLUP, true);
@@ -234,6 +267,11 @@ void loop() {
 
   // photoresistor
   photoresistorModule.loop();
+
+#if EXTENDED_AUDIO
+  // audio
+  audioModule.loop();
+#endif
 
   // inputs
   for (int i = 0; i < buttonCount; i++) {
@@ -402,6 +440,31 @@ static void handleClick(int index) {
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "click");
 
+  // TODO replace buttons for audio with mqtt
+  if (index == 0) {
+    // audioModule.playFile("/PourCoffee02.wav");
+    // audioModule.playFile("/CTU24D.MP3");
+    // audioModule.playFile("/oldphone.wav");
+    audioModule.playFile("/final_duel.wav");
+
+    // audioModule.playHost("https://dl.espressif.com/dl/audio/ff-16b-2c-44100hz.mp3");
+    // audioModule.playHost("https://dl.espressif.com/dl/audio/gs-16b-1c-44100hz.wav");
+    // audioModule.playSpeech("Teszt hang", "hu");
+    // audioModule.playSpeech2(OPENAI_API_KEY, "Teszt hang", "hu");
+  }
+  if (index == 1) {
+    audioModule.pause();
+  }
+  if (index == 2) {
+    audioModule.stop();
+  }
+  if (index == 3) {
+    audioModule.decreaseVolume();
+  }
+  if (index == 4) {
+    audioModule.increaseVolume();
+  }
+
   /*if (index == 0) {
     testFlag1 = !testFlag1;
     testUpdateErrorMessage();
@@ -416,6 +479,22 @@ static void handleDoubleClick(int index) {
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "doubleClick");
+
+  // TODO replace buttons for audio with mqtt
+  if (index == 3) {
+    audioModule.decreaseVolume();
+    audioModule.decreaseVolume();
+    audioModule.decreaseVolume();
+    audioModule.decreaseVolume();
+    audioModule.decreaseVolume();
+  }
+  if (index == 4) {
+    audioModule.increaseVolume();
+    audioModule.increaseVolume();
+    audioModule.increaseVolume();
+    audioModule.increaseVolume();
+    audioModule.increaseVolume();
+  }
 }
 
 static void handleLongPressStart(int index) {
