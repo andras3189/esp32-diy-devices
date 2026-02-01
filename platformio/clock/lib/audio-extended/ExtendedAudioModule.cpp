@@ -68,7 +68,7 @@ void ExtendedAudioModule::playSpeech(const char* text, const char* lang) {
   _playing = true;
 }
 
-void ExtendedAudioModule::playSpeech2(const char* apiKey, const char* text, const char* lang) {
+void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text) {
   if (!text) {
     return;
   }

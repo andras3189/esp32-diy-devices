@@ -39,9 +39,11 @@
 #if EXTENDED_AUDIO == 1
 #include "ExtendedAudioConfig.h"
 #include "ExtendedAudioModule.h"
+#include "ExtendedAudioMqttSubscriber.h"
 #else
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
+#include "AudioMqttSubscriber.h"
 #endif
 
 const bool debug = true;
@@ -150,6 +152,7 @@ ExtendedAudioConfig audioConfig{
     .lrcPin = 26,
     .sdPin = 17};
 ExtendedAudioModule audioModule(audioConfig);
+ExtendedAudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC, OPENAI_API_KEY);
 #else
 StandardAudioConfig audioConfig{
     .doutPin = 25,
@@ -157,6 +160,7 @@ StandardAudioConfig audioConfig{
     .lrcPin = 26,
     .sdPin = 17};
 StandardAudioModule audioModule(audioConfig);
+AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
 #endif
 
 // function definitions
@@ -329,6 +333,12 @@ void setupMqttTopics() {
   clockMqttSubscriber.getTopics(&clockTopics, &clockTopicCount);
   mqttModule.addTopics(clockTopics, clockTopicCount);
 
+  // audio topics
+  const char** audioTopics;
+  size_t audioTopicCount;
+  audioMqttSubscriber.getTopics(&audioTopics, &audioTopicCount);
+  mqttModule.addTopics(audioTopics, audioTopicCount);
+
   // general topics
   static const char* generalTopics[1];
   snprintf(generalCommandTopic, sizeof(generalCommandTopic), "%s/%s", MQTT_TOPIC, "command");
@@ -339,6 +349,7 @@ void setupMqttTopics() {
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
   clockMqttSubscriber.mqttCallback(topic, payload, length);
+  audioMqttSubscriber.mqttCallback(topic, payload, length);
 
   if (strcmp(topic, generalCommandTopic) == 0) {
     char buf[32];

@@ -2,21 +2,22 @@
 
 #include <Audio.h>
 
+#include "AudioModule.h"
 #include "ExtendedAudioConfig.h"
 
-class ExtendedAudioModule {
+class ExtendedAudioModule : public AudioModule {
 public:
   ExtendedAudioModule(const ExtendedAudioConfig& config);
   void setup();
   void loop();
-  void playFile(const char* path);
+  void playFile(const char* path) override;
   void playHost(const char* url);
   void playSpeech(const char* text, const char* lang = "en");
-  void playSpeech2(const char* apiKey, const char* text, const char* lang = "en");
-  void pause();
-  void stop();
-  void increaseVolume();
-  void decreaseVolume();
+  void playSpeechOpenAi(const char* apiKey, const char* text);
+  void pause() override;
+  void stop() override;
+  void increaseVolume() override;
+  void decreaseVolume() override;
 
 private:
   Audio _audio;

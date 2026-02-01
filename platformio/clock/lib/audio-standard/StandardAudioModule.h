@@ -4,17 +4,18 @@
 #include <freertos/task.h>
 #include <driver/i2s_std.h>
 
+#include "AudioModule.h"
 #include "StandardAudioConfig.h"
 
-class StandardAudioModule {
+class StandardAudioModule : public AudioModule {
 public:
     StandardAudioModule(const StandardAudioConfig& config);
     void setup();
-    void playFile(const char* path);
-    void pause();
-    void stop();
-    void increaseVolume();
-    void decreaseVolume();
+    void playFile(const char* path) override;
+    void pause() override;
+    void stop() override;
+    void increaseVolume() override;
+    void decreaseVolume() override;
 private:
     StandardAudioConfig _config;
     unsigned long _lastPrintLoop = 0;
