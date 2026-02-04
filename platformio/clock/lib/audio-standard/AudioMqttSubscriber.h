@@ -21,4 +21,5 @@ protected:
   const char* _topics[MAX_TOPICS];
   size_t _topicCount = 0;
   char _playFileTopic[50];
+  char _playHostTopic[50];
 };

@@ -11,7 +11,7 @@ public:
   void setup();
   void loop();
   void playFile(const char* path) override;
-  void playHost(const char* url);
+  void playHost(const char* url) override;
   void playSpeech(const char* text, const char* lang = "en");
   void playSpeechOpenAi(const char* apiKey, const char* text);
   void pause() override;

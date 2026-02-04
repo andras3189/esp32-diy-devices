@@ -19,8 +19,9 @@ static inline int16_t scaleSample(int16_t s, uint8_t volume) {
   return (int32_t)s * volumeLUT[volume] / 65535;
 }
 
-StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config), _playing(false), _volume(1) {
+StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
+  _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
 }
 
 void StandardAudioModule::setup() {
@@ -58,38 +59,26 @@ void StandardAudioModule::setup() {
 void StandardAudioModule::audioTask(void* arg) {
   StandardAudioModule* self = (StandardAudioModule*)arg;
 
-  File f;
-  size_t br, bw;
-
   while (1) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-    if (_pathBuf[0] == '\0') {
-      continue;
+    switch (self->_playSource) {
+    case PlaySource::FILE:
+      self->playFromFile();
+      break;
+    case PlaySource::HOST:
+      self->playFromHost();
+      break;
+    case PlaySource::EMPTY:
+      break;
     }
 
-    self->_playing = true;
-    digitalWrite(self->_config.sdPin, HIGH);
-
-    f = SPIFFS.open(self->_pathBuf, "r");
-    if (!f) {
-      self->_playing = false;
-      digitalWrite(self->_config.sdPin, LOW);
-      continue;
+    size_t bw;
+    for (int i = 0; i < 3; i++) {
+      i2s_channel_write(self->_txChan, self->_zeroBuf, self->BUF_SIZE, &bw, portMAX_DELAY);
     }
 
-    f.seek(44, SeekSet);
-
-    while (self->_playing && (br = f.read(self->_buf, self->BUF_SIZE)) > 0) {
-      int16_t* s = (int16_t*)self->_buf;
-      for (int i = 0; i < br / 2; i++) {
-        s[i] = scaleSample(s[i], self->_volume);
-      }
-
-      i2s_channel_write(self->_txChan, self->_buf, br, &bw, portMAX_DELAY);
-    }
-
-    f.close();
+    self->_playSource = PlaySource::EMPTY;
     self->_playing = false;
     digitalWrite(self->_config.sdPin, LOW);
   }
@@ -102,6 +91,18 @@ void StandardAudioModule::playFile(const char* path) {
   strncpy(_pathBuf, path, PATH_MAX_LEN - 1);
   _pathBuf[PATH_MAX_LEN - 1] = '\0';
 
+  _playSource = PlaySource::FILE;
+  xTaskNotifyGive(_audioTaskHandle);
+}
+
+void StandardAudioModule::playHost(const char* url) {
+  if (_playing || url == nullptr) {
+    return;
+  }
+  strncpy(_pathBuf, url, PATH_MAX_LEN - 1);
+  _pathBuf[PATH_MAX_LEN - 1] = '\0';
+
+  _playSource = PlaySource::HOST;
   xTaskNotifyGive(_audioTaskHandle);
 }
 
@@ -125,4 +126,161 @@ void StandardAudioModule::decreaseVolume() {
     _volume = _volume - 1;
   }
   Serial.printf("Volume: %d\n", _volume);
+}
+
+void StandardAudioModule::playFromFile() {
+  File f;
+  size_t br, bw;
+
+  if (_pathBuf[0] == '\0') {
+    return;
+  }
+
+  _playing = true;
+  digitalWrite(_config.sdPin, HIGH);
+
+  f = SPIFFS.open(_pathBuf, "r");
+  if (!f) {
+    return;
+  }
+
+  f.seek(44, SeekSet);
+
+  while (_playing && (br = f.read(_buf, BUF_SIZE)) > 0) {
+    int16_t* s = (int16_t*)_buf;
+    for (int i = 0; i < br / 2; i++) {
+      s[i] = scaleSample(s[i], _volume);
+    }
+
+    i2s_channel_write(_txChan, _buf, br, &bw, portMAX_DELAY);
+  }
+
+  f.close();
+}
+
+void StandardAudioModule::playFromHost() {
+  size_t targetSize;
+
+  HTTPClient http;
+  WiFiClient* stream = nullptr;
+  int len = 0;
+  int received = 0;
+  int maxZeroRead = 100;
+  int zeroRead = 0;
+
+  if (_pathBuf[0] == '\0') {
+    return;
+  }
+
+  _playing = true;
+  digitalWrite(_config.sdPin, HIGH);
+
+  if (!openHttp(http, stream, len)) {
+    return;
+  }
+
+  while (_playing && http.connected() && (len > 0 || len == -1) && zeroRead < maxZeroRead) {
+    size_t br = readStreamChunk(stream, len, received, zeroRead);
+
+    // vTaskDelay(pdMS_TO_TICKS(300));
+
+    if (br > 0) {
+      processSamples(br);
+      _targetBuf = _buf;
+      targetSize = br;
+    } else {
+      _targetBuf = _zeroBuf;
+      targetSize = BUF_SIZE;
+    }
+
+    bool success = writeI2S(_targetBuf, targetSize);
+    if (!success) {
+      break;
+    }
+  }
+
+  http.end();
+}
+
+bool StandardAudioModule::openHttp(HTTPClient& http, WiFiClient*& stream, int& len) {
+  if (!http.begin(_pathBuf))
+    return false;
+
+  if (http.GET() != HTTP_CODE_OK) {
+    http.end();
+    return false;
+  }
+
+  len = http.getSize();
+  stream = http.getStreamPtr();
+  if (!stream) {
+    http.end();
+    return false;
+  }
+  Serial.printf("http stream size = %i\n", len);
+  return true;
+}
+
+bool StandardAudioModule::skipWavHeader(WiFiClient* stream, int& len) {
+  uint8_t header[44];
+  if (stream->readBytes(header, 44) != 44) {
+    Serial.println("Failed to read wav header");
+    return false;
+  }
+  len -= 44;
+  return true;
+}
+
+size_t StandardAudioModule::readStreamChunk(
+    WiFiClient* stream,
+    int& len,
+    int& received,
+    int& zeroRead) {
+  int streamAvailable = stream->available();
+  int available = streamAvailable;
+  if (available > BUF_SIZE) {
+    available = BUF_SIZE;
+  }
+  if (available % 2) {
+    available--;
+  }
+
+  if (available <= 0) {
+    zeroRead++;
+    return 0;
+  }
+
+  int bytesRead = stream->read(_buf, available);
+  if (bytesRead < 0) {
+    return 0;
+  }
+
+  len -= bytesRead;
+  received += bytesRead;
+
+  Serial.printf("Received %i bytes. Requested: %i. Available: %i Total received: %i Len: %i\n",
+                bytesRead, available, streamAvailable, received, len);
+
+  return (size_t)bytesRead;
+}
+
+void StandardAudioModule::processSamples(size_t br) {
+  int16_t* s = (int16_t*)_buf;
+  for (size_t i = 0; i < br / 2; i++) {
+    s[i] = scaleSample(s[i], _volume);
+  }
+}
+
+bool StandardAudioModule::writeI2S(uint8_t* data, size_t size) {
+  size_t bw;
+  esp_err_t err = i2s_channel_write(_txChan, data, size, &bw, portMAX_DELAY);
+  if (err != ESP_OK) {
+    Serial.printf("I2S error: %d\n", err);
+    return false;
+  }
+  if (bw != size) {
+    Serial.printf("I2S short write: %u / %u\n", bw, size);
+    return false;
+  }
+  return true;
 }
