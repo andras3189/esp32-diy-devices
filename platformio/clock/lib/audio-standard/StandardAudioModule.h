@@ -44,7 +44,7 @@ private:
   uint8_t* _buf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
-  const size_t BUF_SIZE = 8192;
+  const size_t BUF_SIZE = 2048;
   const uint8_t MAX_VOLUME = 100;
   void audioTask(void* arg);
 

@@ -27,6 +27,8 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
 
 void StandardAudioModule::setup() {
   i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
+  chan_cfg.dma_desc_num = 10;
+  chan_cfg.dma_frame_num = 300;
   i2s_new_channel(&chan_cfg, &_txChan, NULL);
 
   i2s_std_config_t std_cfg = {
