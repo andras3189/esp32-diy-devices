@@ -16,7 +16,8 @@ static const uint16_t volumeLUT[101] = {
     65535};
 
 static inline int16_t scaleSample(int16_t s, uint8_t volume) {
-  return (int32_t)s * volumeLUT[volume] / 65535;
+  // divide with 65535
+  return (int16_t)(((int32_t)s * volumeLUT[volume]) >> 16);
 }
 
 StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config) {
