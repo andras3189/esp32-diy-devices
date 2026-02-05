@@ -41,9 +41,9 @@
 #include "ExtendedAudioModule.h"
 #include "ExtendedAudioMqttSubscriber.h"
 #else
+#include "AudioMqttSubscriber.h"
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
-#include "AudioMqttSubscriber.h"
 #endif
 #include "AudioStatusCollector.h"
 
@@ -63,7 +63,8 @@ MqttConfig mqttConfig{
     .user = MQTT_USER,
     .password = MQTT_PASSWORD,
     .keepAliveSeconds = 30,
-    .deactivated = false};
+    .deactivated = false,
+    .bufferSize = 512};
 char generalCommandTopic[50];
 
 // pins
@@ -378,7 +379,7 @@ void sendStatusUpdate() {
   photoresistorStatusCollector.getStatus(doc);
   audioStatusCollector.getStatus(doc);
 
-  char statusPayload[256];
+  char statusPayload[512];
   serializeJson(doc, statusPayload);
   mqttModule.sendMqttMessageSilent("status", statusPayload);
 }
@@ -558,7 +559,7 @@ void sendTelemetry() {
   doc["sht40_errors"] = sht40Module.getErrorCount();
   doc["temp_internal"] = tempC;
 
-  char payload[256];
+  char payload[512];
   serializeJson(doc, payload);
   mqttModule.sendMqttMessageSilent("telemetry", payload);
 }

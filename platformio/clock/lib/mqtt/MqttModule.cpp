@@ -6,6 +6,7 @@ MqttModule::MqttModule(const MqttConfig& config, WiFiClient& espClient, unsigned
 void MqttModule::setup() {
   _client.setServer(_config.broker, _config.port);
   _client.setKeepAlive(_config.keepAliveSeconds);
+  _client.setBufferSize(_config.bufferSize);
 }
 
 void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {

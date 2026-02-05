@@ -11,4 +11,5 @@ struct MqttConfig {
   const char* password;
   uint16_t keepAliveSeconds;
   bool deactivated;
+  uint16_t bufferSize;
 };
