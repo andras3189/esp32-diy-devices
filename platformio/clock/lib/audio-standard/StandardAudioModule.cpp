@@ -114,6 +114,17 @@ void StandardAudioModule::stop() {
   _playing = false;
 }
 
+void StandardAudioModule::setVolume(uint8_t volume) {
+  if (volume > MAX_VOLUME) {
+    _volume = MAX_VOLUME;
+  } else if (volume < 0) {
+    _volume = 0;
+  } else {
+    _volume = volume;
+  }
+  Serial.printf("Volume: %d\n", _volume);
+}
+
 void StandardAudioModule::increaseVolume() {
   if (_volume < MAX_VOLUME) {
     _volume = _volume + 1;

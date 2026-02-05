@@ -4,9 +4,11 @@ AudioMqttSubscriber::AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& au
     : _mqttModule(mqttModule), _audioModule(audioModule), _baseTopic(baseTopic) {
   snprintf(_playFileTopic, sizeof(_playFileTopic), "%s/%s", _baseTopic, "command/audio/playFile");
   snprintf(_playHostTopic, sizeof(_playHostTopic), "%s/%s", _baseTopic, "command/audio/playHost");
+  snprintf(_setVolumeTopic, sizeof(_setVolumeTopic), "%s/%s", _baseTopic, "command/audio/volume");
 
   _topics[_topicCount++] = _playFileTopic;
   _topics[_topicCount++] = _playHostTopic;
+  _topics[_topicCount++] = _setVolumeTopic;
 }
 
 void AudioMqttSubscriber::getTopics(const char*** topics, size_t* count) {
@@ -56,5 +58,25 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
     Serial.println(url);
 
     _audioModule.playHost(url);
+  }
+  if (strcmp(topic, _setVolumeTopic) == 0) {
+    if (length == 0) {
+      Serial.println("Error: Set volume: empty payload");
+      return;
+    }
+
+    const size_t maxLength = 5;
+    if (length >= maxLength) {
+      Serial.println("Error: Set volume: Value too long");
+      return;
+    }
+
+    char volumeStr[maxLength];
+
+    memcpy(volumeStr, payload, length);
+    volumeStr[length] = '\0';
+
+    int volume = atoi(volumeStr);
+    _audioModule.setVolume((uint8_t)volume);
   }
 }

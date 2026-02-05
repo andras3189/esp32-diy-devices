@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 class AudioModule {
 public:
   virtual ~AudioModule() = default;
@@ -7,6 +9,7 @@ public:
   virtual void playHost(const char* url) {}
   virtual void pause() {}
   virtual void stop() {}
+  virtual void setVolume(uint8_t volume) {}
   virtual void increaseVolume() {}
   virtual void decreaseVolume() {}
 };

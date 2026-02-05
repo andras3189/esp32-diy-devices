@@ -17,6 +17,7 @@ public:
     void playHost(const char* url) override;
     void pause() override;
     void stop() override;
+    void setVolume(uint8_t volume) override;
     void increaseVolume() override;
     void decreaseVolume() override;
 private:

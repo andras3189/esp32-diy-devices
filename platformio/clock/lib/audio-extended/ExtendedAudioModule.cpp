@@ -88,6 +88,16 @@ void ExtendedAudioModule::stop() {
   _audio.stopSong();
 }
 
+void ExtendedAudioModule::setVolume(uint8_t volume) {
+  if (volume > 21) {
+    _volume = 21;
+  } else if (volume < 0) {
+    _volume = 0;
+  } else {
+    _volume = volume;
+  }
+}
+
 void ExtendedAudioModule::increaseVolume() {
   if (_volume < 21) {
     _volume = _volume + 1;
