@@ -2,13 +2,13 @@
 
 AudioMqttSubscriber::AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule, const char* baseTopic)
     : _mqttModule(mqttModule), _audioModule(audioModule), _baseTopic(baseTopic) {
+  snprintf(_rootTopic, sizeof(_rootTopic), "%s/%s", _baseTopic, "command/audio/#");
+  snprintf(_generalCommandTopic, sizeof(_generalCommandTopic), "%s/%s", _baseTopic, "command/audio");
   snprintf(_playFileTopic, sizeof(_playFileTopic), "%s/%s", _baseTopic, "command/audio/playFile");
   snprintf(_playHostTopic, sizeof(_playHostTopic), "%s/%s", _baseTopic, "command/audio/playHost");
   snprintf(_setVolumeTopic, sizeof(_setVolumeTopic), "%s/%s", _baseTopic, "command/audio/volume");
 
-  _topics[_topicCount++] = _playFileTopic;
-  _topics[_topicCount++] = _playHostTopic;
-  _topics[_topicCount++] = _setVolumeTopic;
+  _topics[_topicCount++] = _rootTopic;
 }
 
 void AudioMqttSubscriber::getTopics(const char*** topics, size_t* count) {
@@ -17,6 +17,26 @@ void AudioMqttSubscriber::getTopics(const char*** topics, size_t* count) {
 }
 
 void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+  if (strcmp(topic, _generalCommandTopic) == 0) {
+    if (length == 0) {
+      Serial.println("Error: General command: empty payload");
+      return;
+    }
+
+    const size_t maxLength = 32;
+    if (length >= maxLength) {
+      Serial.println("Error: General command: Payload too long");
+      return;
+    }
+
+    char command[maxLength];
+    memcpy(command, payload, length);
+    command[length] = '\0';
+
+    if (strcmp(command, "stop") == 0) {
+      _audioModule.stop();
+    }
+  }
   if (strcmp(topic, _playFileTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: Play audio: empty payload");

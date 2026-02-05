@@ -17,9 +17,11 @@ protected:
   AudioModule& _audioModule;
   const char* _baseTopic;
 
-  static constexpr size_t MAX_TOPICS = 10; // change this when adding new topics
+  static constexpr size_t MAX_TOPICS = 5; // change this when adding new topics which are subscribed
   const char* _topics[MAX_TOPICS];
   size_t _topicCount = 0;
+  char _rootTopic[50];
+  char _generalCommandTopic[50];
   char _playFileTopic[50];
   char _playHostTopic[50];
   char _setVolumeTopic[50];
