@@ -1,55 +1,56 @@
 #pragma once
 
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
-#include <driver/i2s_std.h>
 #include <HTTPClient.h>
 #include <WiFi.h>
+#include <driver/i2s_std.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
 
 class StandardAudioModule : public AudioModule {
 public:
-    StandardAudioModule(const StandardAudioConfig& config);
-    void setup();
-    void playFile(const char* path) override;
-    void playHost(const char* url) override;
-    void pause() override;
-    void stop() override;
-    void setVolume(uint8_t volume) override;
-    void increaseVolume() override;
-    void decreaseVolume() override;
+  StandardAudioModule(const StandardAudioConfig& config);
+  void setup();
+  void playFile(const char* path) override;
+  void playHost(const char* url) override;
+  void pause() override;
+  void stop() override;
+  void setVolume(uint8_t volume) override;
+  void increaseVolume() override;
+  void decreaseVolume() override;
+
 private:
-    enum class PlaySource {
-        EMPTY,
-        FILE,
-        HOST
-    };
-    StandardAudioConfig _config;
-    unsigned long _lastPrintLoop = 0;
+  enum class PlaySource {
+    EMPTY,
+    FILE,
+    HOST
+  };
+  StandardAudioConfig _config;
+  unsigned long _lastPrintLoop = 0;
 
-    i2s_chan_handle_t _txChan;
-    TaskHandle_t _audioTaskHandle = NULL;
-    volatile bool _playing = false;
-    // TODO save volume to preferences
-    volatile uint8_t _volume = 3;
-    uint8_t *_buf;
-    uint8_t *_zeroBuf;
-    uint8_t *_targetBuf;
-    const size_t BUF_SIZE = 8192;
-    const uint8_t MAX_VOLUME = 100;
-    void audioTask(void* arg);
+  i2s_chan_handle_t _txChan;
+  TaskHandle_t _audioTaskHandle = NULL;
+  volatile bool _playing = false;
+  // TODO save volume to preferences
+  volatile uint8_t _volume = 3;
+  uint8_t* _buf;
+  uint8_t* _zeroBuf;
+  uint8_t* _targetBuf;
+  const size_t BUF_SIZE = 8192;
+  const uint8_t MAX_VOLUME = 100;
+  void audioTask(void* arg);
 
-    static constexpr size_t PATH_MAX_LEN = 256;
-    char _pathBuf[PATH_MAX_LEN] = {0};
-    volatile PlaySource _playSource = PlaySource::EMPTY;
+  static constexpr size_t PATH_MAX_LEN = 256;
+  char _pathBuf[PATH_MAX_LEN] = {0};
+  volatile PlaySource _playSource = PlaySource::EMPTY;
 
-    void playFromFile();
-    void playFromHost();
-    bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
-    bool skipWavHeader(WiFiClient* stream, int& len);
-    size_t readStreamChunk(WiFiClient* stream, int& len, int& received, int& zeroRead);
-    void processSamples(size_t br);
-    bool writeI2S(uint8_t* data, size_t size);
+  void playFromFile();
+  void playFromHost();
+  bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
+  bool skipWavHeader(WiFiClient* stream, int& len);
+  size_t readStreamChunk(WiFiClient* stream, int& len, int& received, int& zeroRead);
+  void processSamples(size_t br);
+  bool writeI2S(uint8_t* data, size_t size);
 };
