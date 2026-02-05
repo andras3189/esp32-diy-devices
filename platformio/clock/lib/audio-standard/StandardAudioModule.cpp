@@ -39,7 +39,7 @@ void StandardAudioModule::setup() {
           .din = I2S_GPIO_UNUSED}};
 
   i2s_channel_init_std_mode(_txChan, &std_cfg);
-  i2s_channel_enable(_txChan);
+  // i2s_channel_enable(_txChan);
 
   xTaskCreatePinnedToCore(
       [](void* arg) { ((StandardAudioModule*)arg)->audioTask(arg); },
@@ -62,6 +62,15 @@ void StandardAudioModule::audioTask(void* arg) {
   while (1) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
+    if (_pathBuf[0] == '\0') {
+      return;
+    }
+
+    _playing = true;
+    i2s_channel_enable(_txChan);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    digitalWrite(_config.sdPin, HIGH);
+
     switch (self->_playSource) {
     case PlaySource::FILE:
       self->playFromFile();
@@ -80,7 +89,9 @@ void StandardAudioModule::audioTask(void* arg) {
 
     self->_playSource = PlaySource::EMPTY;
     self->_playing = false;
-    digitalWrite(self->_config.sdPin, LOW);
+    digitalWrite(_config.sdPin, LOW);
+    vTaskDelay(pdMS_TO_TICKS(50));
+    i2s_channel_disable(_txChan);
   }
 }
 
@@ -143,13 +154,6 @@ void StandardAudioModule::playFromFile() {
   File f;
   size_t br, bw;
 
-  if (_pathBuf[0] == '\0') {
-    return;
-  }
-
-  _playing = true;
-  digitalWrite(_config.sdPin, HIGH);
-
   f = SPIFFS.open(_pathBuf, "r");
   if (!f) {
     return;
@@ -178,13 +182,6 @@ void StandardAudioModule::playFromHost() {
   int received = 0;
   int maxZeroRead = 100;
   int zeroRead = 0;
-
-  if (_pathBuf[0] == '\0') {
-    return;
-  }
-
-  _playing = true;
-  digitalWrite(_config.sdPin, HIGH);
 
   if (!openHttp(http, stream, len)) {
     return;
