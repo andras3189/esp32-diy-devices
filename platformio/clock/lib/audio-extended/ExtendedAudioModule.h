@@ -19,6 +19,12 @@ public:
   void setVolume(uint8_t volume) override;
   void increaseVolume() override;
   void decreaseVolume() override;
+  uint8_t getVolume() const override {
+    return _volume;
+  }
+  bool isPlaying() const override {
+    return _playing;
+  }
 
 private:
   Audio _audio;

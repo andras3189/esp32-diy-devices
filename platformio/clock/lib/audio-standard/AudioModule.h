@@ -12,4 +12,6 @@ public:
   virtual void setVolume(uint8_t volume) {}
   virtual void increaseVolume() {}
   virtual void decreaseVolume() {}
+  virtual uint8_t getVolume() const { return 0; }
+  virtual bool isPlaying() const { return false; }
 };

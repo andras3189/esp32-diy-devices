@@ -45,6 +45,7 @@
 #include "StandardAudioModule.h"
 #include "AudioMqttSubscriber.h"
 #endif
+#include "AudioStatusCollector.h"
 
 const bool debug = true;
 // const bool sendOffEvent = false;
@@ -162,6 +163,7 @@ StandardAudioConfig audioConfig{
 StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
 #endif
+AudioStatusCollector audioStatusCollector(audioModule);
 
 // function definitions
 void printDeviceData();
@@ -374,6 +376,7 @@ void sendStatusUpdate() {
   sht40StatusCollector.getStatus(doc);
   systemTimeStatusCollector.getStatus(doc);
   photoresistorStatusCollector.getStatus(doc);
+  audioStatusCollector.getStatus(doc);
 
   char statusPayload[256];
   serializeJson(doc, statusPayload);
