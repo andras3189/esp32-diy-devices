@@ -72,7 +72,8 @@ void StandardAudioModule::audioTask(void* arg) {
       return;
     }
 
-    setPlaying(true);
+    setPlaying(PlayState::PLAYING);
+    size_t bw;
     i2s_channel_enable(_txChan);
     vTaskDelay(pdMS_TO_TICKS(10));
     digitalWrite(_config.sdPin, HIGH);
@@ -88,7 +89,6 @@ void StandardAudioModule::audioTask(void* arg) {
       break;
     }
 
-    size_t bw;
     for (int i = 0; i < 3; i++) {
       i2s_channel_write(self->_txChan, self->_zeroBuf, self->BUF_SIZE, &bw, portMAX_DELAY);
     }
@@ -98,12 +98,12 @@ void StandardAudioModule::audioTask(void* arg) {
     i2s_channel_disable(_txChan);
 
     self->_playSource = PlaySource::EMPTY;
-    setPlaying(false);
+    setPlaying(PlayState::STOPPED);
   }
 }
 
 void StandardAudioModule::playFile(const char* path) {
-  if (_playing || path == nullptr) {
+  if (_playState != PlayState::STOPPED || path == nullptr) {
     return;
   }
   strncpy(_pathBuf, path, PATH_MAX_LEN - 1);
@@ -114,7 +114,7 @@ void StandardAudioModule::playFile(const char* path) {
 }
 
 void StandardAudioModule::playHost(const char* url) {
-  if (_playing || url == nullptr) {
+  if (_playState != PlayState::STOPPED || url == nullptr) {
     return;
   }
   strncpy(_pathBuf, url, PATH_MAX_LEN - 1);
@@ -125,11 +125,11 @@ void StandardAudioModule::playHost(const char* url) {
 }
 
 void StandardAudioModule::pause() {
-  setPlaying(!_playing);
+  // no pause implenetation
 }
 
 void StandardAudioModule::stop() {
-  setPlaying(false);
+  setPlaying(PlayState::STOPPED);
 }
 
 void StandardAudioModule::setVolume(uint8_t volume) {
@@ -155,11 +155,12 @@ void StandardAudioModule::decreaseVolume() {
   setVolume(_volume - 1);
 }
 
-void StandardAudioModule::setPlaying(bool playing) {
-  bool changed = playing != _playing;
-  _playing = playing;
+void StandardAudioModule::setPlaying(PlayState playState) {
+  bool changed = (playState == PlayState::STOPPED && _playState != PlayState::STOPPED) ||
+                 (playState != PlayState::STOPPED && _playState == PlayState::STOPPED);
+  _playState = playState;
   if (_eventListener && changed) {
-    _eventListener->onPlayingChanged(_playing);
+    _eventListener->onPlayingChanged(_playState != PlayState::STOPPED);
   }
 }
 
@@ -174,11 +175,11 @@ void StandardAudioModule::playFromFile() {
 
   f.seek(44, SeekSet);
 
-  while (_playing && (br = f.read(_buf, BUF_SIZE)) > 0) {
     int16_t* s = (int16_t*)_buf;
     for (int i = 0; i < br / 2; i++) {
       s[i] = scaleSample(s[i], _volume);
     }
+  while (_playState != PlayState::STOPPED && (br = f.read(_buf, BUF_SIZE)) > 0) {
 
     i2s_channel_write(_txChan, _buf, br, &bw, portMAX_DELAY);
   }
@@ -200,8 +201,8 @@ void StandardAudioModule::playFromHost() {
     return;
   }
 
-  while (_playing && http.connected() && (len > 0 || len == -1) && zeroRead < maxZeroRead) {
     size_t br = readStreamChunk(stream, len, received, zeroRead);
+  while (_playState != PlayState::STOPPED && http.connected() && (bytesToPlay > 0 || bytesToPlay == -1) && zeroRead < maxZeroRead) {
 
     // vTaskDelay(pdMS_TO_TICKS(300));
 

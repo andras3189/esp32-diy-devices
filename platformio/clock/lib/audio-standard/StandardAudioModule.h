@@ -25,7 +25,7 @@ public:
     return _volume;
   }
   bool isPlaying() const override {
-    return _playing;
+    return _playState != PlayState::STOPPED;
   }
 
 private:
@@ -34,13 +34,17 @@ private:
     FILE,
     HOST
   };
+  enum class PlayState {
+    STOPPED,
+    PLAYING,
+  };
   StandardAudioConfig _config;
   Preferences _preferences;
   unsigned long _lastPrintLoop = 0;
 
   i2s_chan_handle_t _txChan;
   TaskHandle_t _audioTaskHandle = NULL;
-  volatile bool _playing = false;
+  volatile PlayState _playState = PlayState::STOPPED;
   volatile uint8_t _volume = 3;
   uint8_t* _buf;
   uint8_t* _zeroBuf;
@@ -53,7 +57,7 @@ private:
   char _pathBuf[PATH_MAX_LEN] = {0};
   volatile PlaySource _playSource = PlaySource::EMPTY;
 
-  void setPlaying(bool playing);
+  void setPlaying(PlayState playState);
   void playFromFile();
   void playFromHost();
   bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
