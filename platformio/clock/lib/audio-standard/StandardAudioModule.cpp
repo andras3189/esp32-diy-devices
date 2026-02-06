@@ -156,8 +156,9 @@ void StandardAudioModule::decreaseVolume() {
 }
 
 void StandardAudioModule::setPlaying(bool playing) {
+  bool changed = playing != _playing;
   _playing = playing;
-  if (_eventListener) {
+  if (_eventListener && changed) {
     _eventListener->onPlayingChanged(_playing);
   }
 }
