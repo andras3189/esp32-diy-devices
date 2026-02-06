@@ -7,6 +7,10 @@ ExtendedAudioModule::ExtendedAudioModule(const ExtendedAudioConfig& config) : _c
 void ExtendedAudioModule::setup() {
   pinMode(_config.sdPin, OUTPUT);
   digitalWrite(_config.sdPin, LOW);
+
+  _preferences.begin("extendedaudio", false);
+  _volume = _preferences.getUInt("volume", 3U);
+
   SPIFFS.begin();
 
   _audio.setBalance(0);
@@ -101,6 +105,7 @@ void ExtendedAudioModule::setVolume(uint8_t volume) {
   if (_eventListener) {
     _eventListener->onVolumeChanged(_volume);
   }
+  _preferences.putUInt("volume", _volume);
   Serial.printf("Volume: %d\n", _volume);
 }
 

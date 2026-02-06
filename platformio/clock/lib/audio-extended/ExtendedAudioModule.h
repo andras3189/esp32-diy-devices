@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Audio.h>
+#include <Preferences.h>
 
 #include "AudioModule.h"
 #include "ExtendedAudioConfig.h"
@@ -29,8 +30,8 @@ public:
 private:
   Audio _audio;
   ExtendedAudioConfig _config;
+  Preferences _preferences;
   bool _playing = false;
-  // TODO save volume to preferences
   uint8_t _volume = 1;
 
   static constexpr size_t PATH_MAX_LEN = 64;

@@ -5,6 +5,7 @@
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <Preferences.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
@@ -34,12 +35,12 @@ private:
     HOST
   };
   StandardAudioConfig _config;
+  Preferences _preferences;
   unsigned long _lastPrintLoop = 0;
 
   i2s_chan_handle_t _txChan;
   TaskHandle_t _audioTaskHandle = NULL;
   volatile bool _playing = false;
-  // TODO save volume to preferences
   volatile uint8_t _volume = 3;
   uint8_t* _buf;
   uint8_t* _zeroBuf;

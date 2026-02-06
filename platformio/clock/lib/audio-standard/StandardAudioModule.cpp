@@ -56,6 +56,9 @@ void StandardAudioModule::setup() {
   pinMode(_config.sdPin, OUTPUT);
   digitalWrite(_config.sdPin, LOW);
 
+  _preferences.begin("standardaudio", false);
+  _volume = _preferences.getUInt("volume", 5U);
+
   SPIFFS.begin();
 }
 
@@ -140,6 +143,7 @@ void StandardAudioModule::setVolume(uint8_t volume) {
   if (_eventListener) {
     _eventListener->onVolumeChanged(_volume);
   }
+  _preferences.putUInt("volume", _volume);
   Serial.printf("Volume: %d\n", _volume);
 }
 
