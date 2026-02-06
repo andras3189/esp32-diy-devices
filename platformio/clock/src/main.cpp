@@ -502,18 +502,10 @@ static void handleDoubleClick(int index) {
 
   // TODO replace buttons for audio with mqtt
   if (index == 3) {
-    audioModule.decreaseVolume();
-    audioModule.decreaseVolume();
-    audioModule.decreaseVolume();
-    audioModule.decreaseVolume();
-    audioModule.decreaseVolume();
+    audioModule.setVolume(audioModule.getVolume() - 5);
   }
   if (index == 4) {
-    audioModule.increaseVolume();
-    audioModule.increaseVolume();
-    audioModule.increaseVolume();
-    audioModule.increaseVolume();
-    audioModule.increaseVolume();
+    audioModule.setVolume(audioModule.getVolume() + 5);
   }
 }
 
