@@ -46,6 +46,7 @@
 #include "StandardAudioModule.h"
 #endif
 #include "AudioStatusCollector.h"
+#include "MqttAudioEventListener.h"
 
 const bool debug = true;
 // const bool sendOffEvent = false;
@@ -165,6 +166,7 @@ StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
 #endif
 AudioStatusCollector audioStatusCollector(audioModule);
+MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
 // function definitions
 void printDeviceData();
@@ -242,6 +244,7 @@ void setup() {
 
   // audio
   audioModule.setup();
+  audioModule.setEventListener(&audioEventListener);
 
   // buttons
   for (int i = 0; i < buttonCount; i++) {

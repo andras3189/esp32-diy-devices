@@ -69,7 +69,7 @@ void StandardAudioModule::audioTask(void* arg) {
       return;
     }
 
-    _playing = true;
+    setPlaying(true);
     i2s_channel_enable(_txChan);
     vTaskDelay(pdMS_TO_TICKS(10));
     digitalWrite(_config.sdPin, HIGH);
@@ -90,11 +90,12 @@ void StandardAudioModule::audioTask(void* arg) {
       i2s_channel_write(self->_txChan, self->_zeroBuf, self->BUF_SIZE, &bw, portMAX_DELAY);
     }
 
-    self->_playSource = PlaySource::EMPTY;
-    self->_playing = false;
     digitalWrite(_config.sdPin, LOW);
     vTaskDelay(pdMS_TO_TICKS(50));
     i2s_channel_disable(_txChan);
+
+    self->_playSource = PlaySource::EMPTY;
+    setPlaying(false);
   }
 }
 
@@ -121,11 +122,11 @@ void StandardAudioModule::playHost(const char* url) {
 }
 
 void StandardAudioModule::pause() {
-  _playing = !_playing;
+  setPlaying(!_playing);
 }
 
 void StandardAudioModule::stop() {
-  _playing = false;
+  setPlaying(false);
 }
 
 void StandardAudioModule::setVolume(uint8_t volume) {
@@ -136,21 +137,25 @@ void StandardAudioModule::setVolume(uint8_t volume) {
   } else {
     _volume = volume;
   }
+  if (_eventListener) {
+    _eventListener->onVolumeChanged(_volume);
+  }
   Serial.printf("Volume: %d\n", _volume);
 }
 
 void StandardAudioModule::increaseVolume() {
-  if (_volume < MAX_VOLUME) {
-    _volume = _volume + 1;
-  }
-  Serial.printf("Volume: %d\n", _volume);
+  setVolume(_volume + 1);
 }
 
 void StandardAudioModule::decreaseVolume() {
-  if (_volume > 0) {
-    _volume = _volume - 1;
+  setVolume(_volume - 1);
+}
+
+void StandardAudioModule::setPlaying(bool playing) {
+  _playing = playing;
+  if (_eventListener) {
+    _eventListener->onPlayingChanged(_playing);
   }
-  Serial.printf("Volume: %d\n", _volume);
 }
 
 void StandardAudioModule::playFromFile() {

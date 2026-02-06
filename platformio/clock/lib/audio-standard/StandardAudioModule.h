@@ -52,6 +52,7 @@ private:
   char _pathBuf[PATH_MAX_LEN] = {0};
   volatile PlaySource _playSource = PlaySource::EMPTY;
 
+  void setPlaying(bool playing);
   void playFromFile();
   void playFromHost();
   bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);

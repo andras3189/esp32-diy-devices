@@ -35,4 +35,6 @@ private:
 
   static constexpr size_t PATH_MAX_LEN = 64;
   char _pathBuf[PATH_MAX_LEN] = {0};
+
+  void setPlaying(bool playing);
 };

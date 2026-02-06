@@ -24,9 +24,10 @@ void ExtendedAudioModule::loop() {
 
   if (_playing && !playing) {
     digitalWrite(_config.sdPin, LOW);
+    setPlaying(false);
+  } else if (!_playing && playing) {
+    setPlaying(true);
   }
-
-  _playing = playing;
 }
 
 void ExtendedAudioModule::playFile(const char* path) {
@@ -40,7 +41,7 @@ void ExtendedAudioModule::playFile(const char* path) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttoFS(SPIFFS, _pathBuf);
 
-  _playing = true;
+  setPlaying(true);
 }
 
 void ExtendedAudioModule::playHost(const char* url) {
@@ -54,7 +55,7 @@ void ExtendedAudioModule::playHost(const char* url) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttohost(_pathBuf);
 
-  _playing = true;
+  setPlaying(true);
 }
 
 void ExtendedAudioModule::playSpeech(const char* text, const char* lang) {
@@ -65,7 +66,7 @@ void ExtendedAudioModule::playSpeech(const char* text, const char* lang) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttospeech(text, lang);
 
-  _playing = true;
+  setPlaying(true);
 }
 
 void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text) {
@@ -77,7 +78,7 @@ void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text)
   const char* instructions = "";
   _audio.openai_speech(apiKey, "tts-1", text, instructions, "shimmer", "mp3", "1");
 
-  _playing = true;
+  setPlaying(true);
 }
 
 void ExtendedAudioModule::pause() {
@@ -96,20 +97,24 @@ void ExtendedAudioModule::setVolume(uint8_t volume) {
   } else {
     _volume = volume;
   }
+  _audio.setVolume(_volume);
+  if (_eventListener) {
+    _eventListener->onVolumeChanged(_volume);
+  }
+  Serial.printf("Volume: %d\n", _volume);
 }
 
 void ExtendedAudioModule::increaseVolume() {
-  if (_volume < 21) {
-    _volume = _volume + 1;
-    _audio.setVolume(_volume);
-  }
-  Serial.printf("Volume: %d\n", _volume);
+  setVolume(_volume + 1);
 }
 
 void ExtendedAudioModule::decreaseVolume() {
-  if (_volume > 0) {
-    _volume = _volume - 1;
-    _audio.setVolume(_volume);
+  setVolume(_volume - 1);
+}
+
+void ExtendedAudioModule::setPlaying(bool playing) {
+  _playing = playing;
+  if (_eventListener) {
+    _eventListener->onPlayingChanged(_playing);
   }
-  Serial.printf("Volume: %d\n", _volume);
 }

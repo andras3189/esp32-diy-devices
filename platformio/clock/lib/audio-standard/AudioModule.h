@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "AudioEventListener.h"
+
 class AudioModule {
 public:
   virtual ~AudioModule() = default;
@@ -14,4 +16,10 @@ public:
   virtual void decreaseVolume() {}
   virtual uint8_t getVolume() const { return 0; }
   virtual bool isPlaying() const { return false; }
+  virtual void setEventListener(AudioEventListener* listener) {
+    _eventListener = listener;
+  }
+
+protected:
+  AudioEventListener* _eventListener = nullptr;
 };
