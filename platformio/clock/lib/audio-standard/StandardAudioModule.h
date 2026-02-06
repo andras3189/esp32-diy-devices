@@ -56,13 +56,14 @@ private:
   static constexpr size_t PATH_MAX_LEN = 256;
   char _pathBuf[PATH_MAX_LEN] = {0};
   volatile PlaySource _playSource = PlaySource::EMPTY;
+  const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 
   void setPlaying(PlayState playState);
   void playFromFile();
   void playFromHost();
   bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
   bool skipWavHeader(WiFiClient* stream, int& len);
-  size_t readStreamChunk(WiFiClient* stream, int& len, int& received, int& zeroRead);
-  void processSamples(size_t br);
+  size_t readStreamChunk(WiFiClient* stream, int& zeroRead);
+  void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
 };

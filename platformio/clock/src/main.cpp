@@ -465,7 +465,8 @@ static void handleClick(int index) {
     // audioModule.playFile("/oldphone.wav");
     // audioModule.playFile("/final_duel.wav");
     // audioModule.playHost("http://192.168.1.7:38080/final_duel_sd.wav");
-    audioModule.playHost("http://192.168.1.7:38080/final_duel.wav");
+    // audioModule.playHost("http://192.168.1.7:38080/final_duel.wav");
+    audioModule.playHost("http://192.168.1.7:38080/launch.wav");
 
     // audioModule.playHost("https://dl.espressif.com/dl/audio/ff-16b-2c-44100hz.mp3");
     // audioModule.playHost("https://dl.espressif.com/dl/audio/gs-16b-1c-44100hz.wav");
