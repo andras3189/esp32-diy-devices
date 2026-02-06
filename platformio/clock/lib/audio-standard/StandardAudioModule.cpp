@@ -132,7 +132,9 @@ void StandardAudioModule::pause() {
 }
 
 void StandardAudioModule::stop() {
-  setPlaying(PlayState::STOPPED);
+  if (_playState == PlayState::PLAYING) {
+    setPlaying(PlayState::REQUEST_STOP);
+  }
 }
 
 void StandardAudioModule::setVolume(uint8_t volume) {
@@ -176,17 +178,31 @@ void StandardAudioModule::playFromFile() {
     return;
   }
 
-  f.seek(44, SeekSet);
-
   int bytesToPlay = f.size() - 44;
   int bytesPlayed = 0;
+  int bytesToRead;
 
-  while (_playState != PlayState::STOPPED && (br = f.read(_buf, BUF_SIZE)) > 0) {
+  f.seek(44, SeekSet);
+
+  Serial.printf("File size: %i\n", bytesToPlay + 44);
+
+  while (_playState != PlayState::STOPPED && bytesToPlay > 0) {
+
+    if (_playState == PlayState::REQUEST_STOP && bytesToPlay > MAX_FADE) {
+      bytesToPlay = MAX_FADE;
+      setPlaying(PlayState::STOPPING);
+    }
+
+    bytesToRead = BUF_SIZE;
+    if (bytesToRead > bytesToPlay) {
+      bytesToRead = bytesToPlay;
+    }
+    br = f.read(_buf, bytesToRead);
     processSamples(br, bytesToPlay, bytesPlayed);
 
     i2s_channel_write(_txChan, _buf, br, &bw, portMAX_DELAY);
     bytesToPlay = bytesToPlay - br;
-    bytesPlayed = bytesToPlay + br;
+    bytesPlayed = bytesPlayed + br;
   }
 
   f.close();
@@ -211,7 +227,12 @@ void StandardAudioModule::playFromHost() {
   }
 
   while (_playState != PlayState::STOPPED && http.connected() && (bytesToPlay > 0 || bytesToPlay == -1) && zeroRead < maxZeroRead) {
-    size_t br = readStreamChunk(stream, zeroRead);
+
+    if (_playState == PlayState::REQUEST_STOP && bytesToPlay > MAX_FADE) {
+      bytesToPlay = MAX_FADE;
+      setPlaying(PlayState::STOPPING);
+    }
+    size_t br = readStreamChunk(stream, zeroRead, bytesToPlay);
 
     // vTaskDelay(pdMS_TO_TICKS(300));
 
@@ -265,11 +286,14 @@ bool StandardAudioModule::skipWavHeader(WiFiClient* stream, int& len) {
   return true;
 }
 
-size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int& zeroRead) {
+size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int& zeroRead, int maxBytesToRead) {
   int streamAvailable = stream->available();
   int available = streamAvailable;
   if (available > BUF_SIZE) {
     available = BUF_SIZE;
+  }
+  if (available > maxBytesToRead) {
+    available = maxBytesToRead;
   }
   if (available % 2) {
     available--;
@@ -299,14 +323,14 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
   bool fadeOut = false;
   uint16_t fadeCount = MAX_FADE;
 
-  if (bytesPlayed < MAX_FADE) {
+  if (bytesPlayed <= MAX_FADE) {
     fadeCount = bytesPlayed;
     fadeIn = true;
-    // Serial.printf("Fade in from %i bytes\n", fadeCount);
-  } else if (bytesLeftToPlay < MAX_FADE) {
+    Serial.printf("Fade in from %i bytes\n", fadeCount);
+  } else if (bytesLeftToPlay <= MAX_FADE) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
-    // Serial.printf("Fade out from %i bytes\n", fadeCount);
+    Serial.printf("Fade out from %i bytes\n", fadeCount);
   }
 
   for (size_t i = 0; i < br / 2; i++) {

@@ -35,8 +35,10 @@ private:
     HOST
   };
   enum class PlayState {
-    STOPPED,
     PLAYING,
+    REQUEST_STOP,
+    STOPPING,
+    STOPPED
   };
   StandardAudioConfig _config;
   Preferences _preferences;
@@ -63,7 +65,7 @@ private:
   void playFromHost();
   bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
   bool skipWavHeader(WiFiClient* stream, int& len);
-  size_t readStreamChunk(WiFiClient* stream, int& zeroRead);
+  size_t readStreamChunk(WiFiClient* stream, int& zeroRead, int maxBytesToRead);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
 };
