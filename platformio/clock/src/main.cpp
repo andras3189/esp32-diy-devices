@@ -252,6 +252,7 @@ MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
 // function definitions
 void printDeviceData();
+void aquireMacAddress();
 void setupMqttTopics();
 void sendTelemetry();
 void loopTelemetry();
@@ -276,6 +277,7 @@ void setup() {
   Serial.begin(115200);
   delay(100);
   printDeviceData();
+  // aquireMacAddress();
 
   // display
 #if ALL_PERIPHERIALS == 1
@@ -712,6 +714,15 @@ void printDeviceData() {
     Serial.printf("Total: %u\n", SPIFFS.totalBytes());
     Serial.printf("Used: %u\n", SPIFFS.usedBytes());
   }
+}
+
+void aquireMacAddress() {
+  WiFi.mode(WIFI_STA);
+  delay(100);
+  String mac = WiFi.macAddress();
+  Serial.println("mac = " + mac);
+  delay(60000);
+  ESP.restart();
 }
 
 void greenLedTurnOn() {
