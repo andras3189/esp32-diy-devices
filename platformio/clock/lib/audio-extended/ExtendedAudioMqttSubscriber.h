@@ -16,5 +16,7 @@ public:
 private:
   ExtendedAudioModule& _extendedAudioModule;
   const char* _openAiApiKey;
+  char _playSpeechGoogleHuTopic[50];
+  char _playSpeechGoogleEnTopic[50];
   char _playSpeechOpenAiTopic[50];
 };

@@ -16,7 +16,8 @@ void ExtendedAudioModule::setup() {
   _audio.setBalance(0);
   _audio.setPinout(_config.bclkPin, _config.lrcPin, _config.doutPin);
   _audio.setVolume(_volume);
-  Serial.printf("audio buffer size: %i\n", _audio.inBufferSize());
+  // _audio.setInBufferSize(65535);
+  // Serial.printf("audio buffer size: %i\n", _audio.getInBufferSize());
 }
 
 void ExtendedAudioModule::loop() {
@@ -80,7 +81,7 @@ void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text)
 
   digitalWrite(_config.sdPin, HIGH);
   const char* instructions = "";
-  _audio.openai_speech(apiKey, "tts-1", text, instructions, "shimmer", "mp3", "1");
+  _audio.openai_speech(apiKey, "gpt-4o-mini-tts", text, instructions, "marin", "mp3", "1");
 
   setPlaying(true);
 }
