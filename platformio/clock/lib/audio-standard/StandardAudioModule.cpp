@@ -69,7 +69,8 @@ void StandardAudioModule::audioTask(void* arg) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
     if (_pathBuf[0] == '\0') {
-      return;
+      self->_playSource = PlaySource::EMPTY;
+      continue;
     }
 
     setPlaying(PlayState::PLAYING);
@@ -326,11 +327,11 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
   if (bytesPlayed <= MAX_FADE) {
     fadeCount = bytesPlayed;
     fadeIn = true;
-    Serial.printf("Fade in from %i bytes\n", fadeCount);
+    // Serial.printf("Fade in from %i bytes\n", fadeCount);
   } else if (bytesLeftToPlay <= MAX_FADE) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
-    Serial.printf("Fade out from %i bytes\n", fadeCount);
+    // Serial.printf("Fade out from %i bytes\n", fadeCount);
   }
 
   for (size_t i = 0; i < br / 2; i++) {
