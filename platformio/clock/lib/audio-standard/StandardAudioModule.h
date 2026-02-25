@@ -14,6 +14,7 @@ class StandardAudioModule : public AudioModule {
 public:
   StandardAudioModule(const StandardAudioConfig& config);
   void setup();
+  void loop();
   void playFile(const char* path) override;
   void playHost(const char* url) override;
   void pause() override;
@@ -22,7 +23,7 @@ public:
   void increaseVolume() override;
   void decreaseVolume() override;
   uint8_t getVolume() const override {
-    return _volume;
+    return _targetVolume;
   }
   bool isPlaying() const override {
     return _playState != PlayState::STOPPED;
@@ -48,6 +49,10 @@ private:
   TaskHandle_t _audioTaskHandle = NULL;
   volatile PlayState _playState = PlayState::STOPPED;
   volatile uint8_t _volume = 3;
+  uint8_t _startVolume = 3;
+  uint8_t _targetVolume = 3;
+  uint8_t _lastTargetVolume = 3;
+  unsigned long _volumeChangeStartMs = 0;
   uint8_t* _buf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;

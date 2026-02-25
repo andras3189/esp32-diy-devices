@@ -58,8 +58,35 @@ void StandardAudioModule::setup() {
 
   _preferences.begin("standardaudio", false);
   _volume = _preferences.getUInt("volume", 5U);
+  _targetVolume = _volume;
+  _lastTargetVolume = _volume;
 
   SPIFFS.begin();
+}
+
+void StandardAudioModule::loop() {
+  if (_targetVolume != _lastTargetVolume) {
+    _volumeChangeStartMs = millis();
+    _startVolume = _volume;
+    _lastTargetVolume = _targetVolume;
+  }
+
+  if (_volume != _targetVolume) {
+    unsigned long elapsed = millis() - _volumeChangeStartMs;
+
+    if (elapsed >= _config.volumeChangeDurationMs) {
+      _volume = _targetVolume;
+      // Serial.printf("volume = %u\n", _volume);
+    } else {
+      int32_t totalChange = (int32_t)_targetVolume - _startVolume;
+      int32_t currentOffset = (totalChange * (int32_t)elapsed) / (int32_t)_config.volumeChangeDurationMs;
+
+      _volume = (uint8_t)(_startVolume + currentOffset);
+      // if (currentOffset != 0) {
+      //   Serial.printf("volume = %u\n", _volume);
+      // }
+    }
+  }
 }
 
 void StandardAudioModule::audioTask(void* arg) {
@@ -139,26 +166,29 @@ void StandardAudioModule::stop() {
 }
 
 void StandardAudioModule::setVolume(uint8_t volume) {
+  if (volume == _targetVolume) {
+    return;
+  }
   if (volume > MAX_VOLUME) {
-    _volume = MAX_VOLUME;
+    _targetVolume = MAX_VOLUME;
   } else if (volume < 0) {
-    _volume = 0;
+    _targetVolume = 0;
   } else {
-    _volume = volume;
+    _targetVolume = volume;
   }
   if (_eventListener) {
-    _eventListener->onVolumeChanged(_volume);
+    _eventListener->onVolumeChanged(_targetVolume);
   }
-  _preferences.putUInt("volume", _volume);
-  Serial.printf("Volume: %d\n", _volume);
+  _preferences.putUInt("volume", _targetVolume);
+  Serial.printf("Volume: %d\n", _targetVolume);
 }
 
 void StandardAudioModule::increaseVolume() {
-  setVolume(_volume + 1);
+  setVolume(_targetVolume + 1);
 }
 
 void StandardAudioModule::decreaseVolume() {
-  setVolume(_volume - 1);
+  setVolume(_targetVolume - 1);
 }
 
 void StandardAudioModule::setPlaying(PlayState playState) {

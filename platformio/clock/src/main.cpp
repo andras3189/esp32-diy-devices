@@ -144,6 +144,7 @@ const unsigned long mqttLoopInterval = 2500;
 const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
 const unsigned long photoresistorLoopInterval = 200;
+const unsigned long volumeChangeDurationMs = 500;
 
 esp_reset_reason_t lastResetReason;
 
@@ -228,20 +229,23 @@ StandardAudioConfig audioConfig{
     .doutPin = 14,
     .bclkPin = 12,
     .lrcPin = 13,
-    .sdPin = 27};
+    .sdPin = 27,
+    .volumeChangeDurationMs=volumeChangeDurationMs};
 #else
 StandardAudioConfig audioConfig{
     .doutPin = 25,
     .bclkPin = 27,
     .lrcPin = 26,
-    .sdPin = 17};
+    .sdPin = 17,
+    .volumeChangeDurationMs=volumeChangeDurationMs};
 #endif
 #elif ESP_TARGET == 1
 StandardAudioConfig audioConfig{
     .doutPin = 12,
     .bclkPin = 13,
     .lrcPin = 14,
-    .sdPin = 11};
+    .sdPin = 11,
+    .volumeChangeDurationMs=volumeChangeDurationMs};
 #endif
 StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC);
@@ -380,10 +384,8 @@ void loop() {
   photoresistorModule.loop();
 #endif
 
-#if EXTENDED_AUDIO
   // audio
   audioModule.loop();
-#endif
 
 #if ALL_PERIPHERIALS == 1
   // inputs
