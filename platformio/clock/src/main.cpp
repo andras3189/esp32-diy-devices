@@ -58,6 +58,10 @@
 #define ALL_PERIPHERIALS 0
 #endif
 
+#ifndef DEBUG_RING_BUFFER
+  #define DEBUG_RING_BUFFER 0
+#endif
+
 #if EXTENDED_AUDIO == 1
 #include "ExtendedAudioConfig.h"
 #include "ExtendedAudioModule.h"

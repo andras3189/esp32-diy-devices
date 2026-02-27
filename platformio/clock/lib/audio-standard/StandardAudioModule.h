@@ -6,6 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <Preferences.h>
+#include <freertos/ringbuf.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
@@ -53,10 +54,18 @@ private:
   uint8_t _targetVolume = 3;
   uint8_t _lastTargetVolume = 3;
   unsigned long _volumeChangeStartMs = 0;
+  uint8_t* _inBuf;
   uint8_t* _buf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
+  const size_t IN_BUF_SIZE = 4096;
   const size_t BUF_SIZE = 2048;
+#ifdef BOARD_HAS_PSRAM
+  const size_t RING_BUF_SIZE = 2 * 1024 * 1024;
+#else
+  const size_t RING_BUF_SIZE = 8 * 1024;
+#endif
+  RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
   void audioTask(void* arg);
 
@@ -70,7 +79,9 @@ private:
   void playFromHost();
   bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
   bool skipWavHeader(WiFiClient* stream, int& len);
-  size_t readStreamChunk(WiFiClient* stream, int& zeroRead, int maxBytesToRead);
+  size_t readStreamChunk(WiFiClient* stream);
+  size_t readRingBuffer(int& zeroRead, int maxBytesToRead);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
+  void drainRingBuffer();
 };

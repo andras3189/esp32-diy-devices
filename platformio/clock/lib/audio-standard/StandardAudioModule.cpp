@@ -22,7 +22,17 @@ static inline int16_t scaleSample(int16_t s, uint8_t volume) {
 
 StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
+  _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
+
+#ifdef BOARD_HAS_PSRAM
+  _buf_handle = xRingbufferCreateWithCaps(RING_BUF_SIZE, RINGBUF_TYPE_BYTEBUF, MALLOC_CAP_SPIRAM);
+#else
+  _buf_handle = xRingbufferCreate(RING_BUF_SIZE, RINGBUF_TYPE_BYTEBUF);
+#endif
+  if (_buf_handle == NULL) {
+    Serial.printf("Failed to create ring buffer\n");
+  }
 }
 
 void StandardAudioModule::setup() {
@@ -257,13 +267,16 @@ void StandardAudioModule::playFromHost() {
     return;
   }
 
+  drainRingBuffer();
+
   while (_playState != PlayState::STOPPED && http.connected() && (bytesToPlay > 0 || bytesToPlay == -1) && zeroRead < maxZeroRead) {
 
     if (_playState == PlayState::REQUEST_STOP && bytesToPlay > MAX_FADE) {
       bytesToPlay = MAX_FADE;
       setPlaying(PlayState::STOPPING);
     }
-    size_t br = readStreamChunk(stream, zeroRead, bytesToPlay);
+    readStreamChunk(stream);
+    size_t br = readRingBuffer(zeroRead, bytesToPlay);
 
     // vTaskDelay(pdMS_TO_TICKS(300));
 
@@ -286,6 +299,7 @@ void StandardAudioModule::playFromHost() {
   }
 
   http.end();
+  drainRingBuffer();
 }
 
 bool StandardAudioModule::openHttp(HTTPClient& http, WiFiClient*& stream, int& len) {
@@ -317,9 +331,43 @@ bool StandardAudioModule::skipWavHeader(WiFiClient* stream, int& len) {
   return true;
 }
 
-size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int& zeroRead, int maxBytesToRead) {
+size_t StandardAudioModule::readStreamChunk(WiFiClient* stream) {
+  size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
   int streamAvailable = stream->available();
   int available = streamAvailable;
+  if (available > IN_BUF_SIZE) {
+    available = IN_BUF_SIZE;
+  }
+  if (available > ringBufferFreeSize) {
+    available = ringBufferFreeSize;
+  }
+  if (available % 2) {
+    available--;
+  }
+
+  if (available <= 0) {
+    return 0;
+  }
+
+  int bytesRead = stream->read(_inBuf, available);
+  if (bytesRead < 0) {
+    return 0;
+  }
+
+  UBaseType_t res = xRingbufferSend(_buf_handle, _inBuf, bytesRead, pdMS_TO_TICKS(100));
+  if (res != pdTRUE) {
+    Serial.printf("Failed to send item to ring buffer\n");
+  }
+
+#if DEBUG_RING_BUFFER == 1
+  Serial.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
+#endif
+  return (size_t)bytesRead;
+}
+
+size_t StandardAudioModule::readRingBuffer(int& zeroRead, int maxBytesToRead) {
+  int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+  int available = ringBufferAvailable;
   if (available > BUF_SIZE) {
     available = BUF_SIZE;
   }
@@ -337,14 +385,25 @@ size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int& zeroRead, i
     zeroRead = 0;
   }
 
-  int bytesRead = stream->read(_buf, available);
-  if (bytesRead < 0) {
+  size_t bytesRead;
+  uint8_t* received = (uint8_t*)xRingbufferReceiveUpTo(_buf_handle, &bytesRead, pdMS_TO_TICKS(100), available);
+
+  if (bytesRead <= 0) {
     return 0;
   }
 
-  // Serial.printf("Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
+  if (received != NULL) {
+    memcpy(_buf, received, bytesRead);
+    vRingbufferReturnItem(_buf_handle, (void*)received);
+  } else {
+    return 0;
+  }
 
-  return (size_t)bytesRead;
+#if DEBUG_RING_BUFFER == 1
+  Serial.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", bytesRead, available, ringBufferAvailable);
+#endif
+
+  return bytesRead;
 }
 
 void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed) {
@@ -386,4 +445,25 @@ bool StandardAudioModule::writeI2S(uint8_t* data, size_t size) {
     return false;
   }
   return true;
+}
+
+void StandardAudioModule::drainRingBuffer() {
+  unsigned long startMs = millis();
+  size_t item_size;
+  size_t freeSizeAtStart = xRingbufferGetCurFreeSize(_buf_handle);
+  size_t freeSize = xRingbufferGetCurFreeSize(_buf_handle);
+  while (freeSize < RING_BUF_SIZE) {
+    uint8_t* item = (uint8_t*)xRingbufferReceiveUpTo(_buf_handle, &item_size, pdMS_TO_TICKS(10), IN_BUF_SIZE);
+    if (item != NULL) {
+      vRingbufferReturnItem(_buf_handle, (void*)item);
+    } else {
+      Serial.printf("Failed to receive item from ring buffer during drain\n");
+    }
+    freeSize = xRingbufferGetCurFreeSize(_buf_handle);
+  }
+  unsigned long endMs = millis();
+#if DEBUG_RING_BUFFER == 1
+  Serial.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u\n", RING_BUF_SIZE - freeSizeAtStart,
+                endMs - startMs, RING_BUF_SIZE - freeSize);
+#endif
 }
