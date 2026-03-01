@@ -14,6 +14,7 @@
 #include "wav/WavHeader.h"
 #include "types/DownloadSource.h"
 #include "types/AudioTaskState.h"
+#include "dataStream/DataStream.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -83,11 +84,8 @@ private:
   void downloadTask(void* arg);
   void audioTask(void* arg);
 
-  void downloadFromFile();
-  void downloadFromHost();
-  int openHttp(HTTPClient& http, WiFiClient*& stream);
-  size_t readStreamChunk(WiFiClient* stream, int maxBytesToDownload);
-  size_t readFileChunk(File& file, int maxBytesToDownload);
+  void downloadFromStream(DataStream& dataStream);
+  size_t readStreamChunk(DataStream& dataStream, int maxBytesToDownload);
   void drainRingBuffer();
 
   void play(const char* path, const DownloadSource downloadSource);
@@ -100,6 +98,6 @@ private:
 
 #if DEBUG_AUDIO == 1
   size_t _totalBufferReadCounter = 0;
-  size_t _totalHttpReadCounter = 0;
+  size_t _totalStreamReadCounter = 0;
 #endif
 };

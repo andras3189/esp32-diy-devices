@@ -1,0 +1,44 @@
+#include "FileDataStream.h"
+
+#include <SPIFFS.h>
+
+FileDataStream::FileDataStream(const char* path) : _path(path) {}
+
+int FileDataStream::openStream() {
+  _file = SPIFFS.open(_path, "r");
+
+  // TODO check if file really exists
+
+  if (!_file) {
+    return 0;
+  }
+
+  size_t fileSize = _file.size();
+  Serial.printf("File size: %i\n", fileSize);
+  return fileSize;
+}
+
+bool FileDataStream::isConnected() {
+  return _file;
+}
+
+size_t FileDataStream::getAvailable() const {
+  if (!_file) {
+    return 0;
+  }
+
+  size_t s = _file.size();
+  size_t p = _file.position();
+
+  return (s > p) ? (s - p) : 0;
+}
+
+int FileDataStream::read(uint8_t* target, size_t bytesToRead) {
+  return _file.read(target, bytesToRead);
+}
+
+void FileDataStream::closeStream() {
+  if (_file) {
+    _file.close();
+  }
+}

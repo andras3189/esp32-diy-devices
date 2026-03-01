@@ -2,6 +2,9 @@
 
 #include <SPIFFS.h>
 
+#include "dataStream/FileDataStream.h"
+#include "dataStream/HttpDataStream.h"
+
 static const uint16_t volumeLUT[101] = {
     0, 6, 26, 58, 104, 163, 235, 321, 419, 530,
     655, 792, 943, 1107, 1284, 1474, 1677, 1893, 2123, 2365,
@@ -206,14 +209,19 @@ void StandardAudioModule::downloadTask(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(5));
 
     switch (self->_downloadSource) {
-    case DownloadSource::FILE:
-      self->downloadFromFile();
+    case DownloadSource::FILE: {
+      FileDataStream fileDataStream(_pathBuf);
+      self->downloadFromStream(fileDataStream);
       break;
-    case DownloadSource::HOST:
-      self->downloadFromHost();
+    }
+    case DownloadSource::HOST: {
+      HttpDataStream httpDataStream(_pathBuf);
+      self->downloadFromStream(httpDataStream);
       break;
-    case DownloadSource::EMPTY:
+    }
+    case DownloadSource::EMPTY: {
       break;
+    }
     }
 
     self->_downloadSource = DownloadSource::EMPTY;
@@ -221,23 +229,20 @@ void StandardAudioModule::downloadTask(void* arg) {
   }
 }
 
-void StandardAudioModule::downloadFromHost() {
-  HTTPClient http;
-  WiFiClient* stream = nullptr;
+void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   int bytesToDownload = 0;
+  // TODO move to constant
   int maxZeroRead = 2048;
   int zeroRead = 0;
 
-  _fileSize = openHttp(http, stream);
+  _fileSize = dataStream.openStream();
   if (_fileSize == 0) {
-    _downloadSource = DownloadSource::EMPTY;
-    setDownloadState(AudioTaskState::STOPPED);
     return;
   }
   bytesToDownload = _fileSize;
 
   setDownloadState(AudioTaskState::RUNNING);
-  while (_downloadState != AudioTaskState::STOPPED && http.connected() && bytesToDownload > 0 && zeroRead < maxZeroRead) {
+  while (_downloadState != AudioTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 && zeroRead < maxZeroRead) {
 
     if (_downloadState == AudioTaskState::REQUEST_STOP) {
       if (bytesToDownload > xRingbufferGetCurFreeSize(_buf_handle)) {
@@ -248,7 +253,7 @@ void StandardAudioModule::downloadFromHost() {
       }
       setDownloadState(AudioTaskState::STOPPING);
     }
-    size_t br = readStreamChunk(stream, bytesToDownload);
+    size_t br = readStreamChunk(dataStream, bytesToDownload);
 
     bytesToDownload -= br;
 
@@ -261,31 +266,12 @@ void StandardAudioModule::downloadFromHost() {
     }
   }
 
-  http.end();
+  dataStream.closeStream();
 }
 
-int StandardAudioModule::openHttp(HTTPClient& http, WiFiClient*& stream) {
-  if (!http.begin(_pathBuf))
-    return 0;
-
-  if (http.GET() != HTTP_CODE_OK) {
-    http.end();
-    return 0;
-  }
-
-  int len = http.getSize();
-  stream = http.getStreamPtr();
-  if (!stream) {
-    http.end();
-    return 0;
-  }
-  Serial.printf("http stream size = %i\n", len);
-  return len;
-}
-
-size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int maxBytesToDownload) {
+size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytesToDownload) {
   size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
-  int streamAvailable = stream->available();
+  int streamAvailable = dataStream.getAvailable();
   int available = streamAvailable;
   if (available > IN_BUF_SIZE) {
     available = IN_BUF_SIZE;
@@ -304,13 +290,13 @@ size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int maxBytesToDo
     return 0;
   }
 
-  int bytesRead = stream->read(_inBuf, available);
+  int bytesRead = dataStream.read(_inBuf, available);
   if (bytesRead < 0) {
     return 0;
   }
 
 #if DEBUG_AUDIO == 1
-  _totalHttpReadCounter += bytesRead;
+  _totalStreamReadCounter += bytesRead;
 #endif
 
   UBaseType_t res = xRingbufferSend(_buf_handle, _inBuf, bytesRead, pdMS_TO_TICKS(100));
@@ -320,91 +306,6 @@ size_t StandardAudioModule::readStreamChunk(WiFiClient* stream, int maxBytesToDo
 
 #if DEBUG_RING_BUFFER == 1
   Serial.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
-#endif
-  return (size_t)bytesRead;
-}
-
-// TODO duplication of downloadFromHost
-void StandardAudioModule::downloadFromFile() {
-
-  File f;
-  int bytesToDownload = 0;
-  int maxZeroRead = 2048;
-  int zeroRead = 0;
-
-  f = SPIFFS.open(_pathBuf, "r");
-
-  // TODO check if file exists
-
-  if (!f) {
-    _downloadSource = DownloadSource::EMPTY;
-    setDownloadState(AudioTaskState::STOPPED);
-    return;
-  }
-  _fileSize = f.size();
-  bytesToDownload = _fileSize;
-
-  Serial.printf("File size: %i\n", bytesToDownload);
-
-  setDownloadState(AudioTaskState::RUNNING);
-  while (_downloadState != AudioTaskState::STOPPED && bytesToDownload > 0 && zeroRead < maxZeroRead) {
-
-    if (_downloadState == AudioTaskState::REQUEST_STOP) {
-      if (bytesToDownload > xRingbufferGetCurFreeSize(_buf_handle)) {
-        bytesToDownload = xRingbufferGetCurFreeSize(_buf_handle);
-      }
-      if (bytesToDownload > MAX_FADE) {
-        bytesToDownload = MAX_FADE;
-      }
-      setDownloadState(AudioTaskState::STOPPING);
-    }
-    size_t br = readFileChunk(f, bytesToDownload);
-
-    bytesToDownload -= br;
-
-    if (br == 0) {
-      zeroRead++;
-      Serial.printf("zero read %d\n", zeroRead);
-      vTaskDelay(pdMS_TO_TICKS(50));
-    } else {
-      zeroRead = 0;
-      vTaskDelay(pdMS_TO_TICKS(5));
-    }
-  }
-
-  f.close();
-}
-
-// TODO duplication of readStreamChunk
-size_t StandardAudioModule::readFileChunk(File& file, int maxBytesToDownload) {
-  size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
-  int available = IN_BUF_SIZE;
-  if (available > ringBufferFreeSize) {
-    available = ringBufferFreeSize;
-  }
-  if (available > maxBytesToDownload) {
-    available = maxBytesToDownload;
-  }
-  if (available % 2) {
-    available--;
-  }
-
-  if (available <= 0) {
-    return 0;
-  }
-
-  int bytesRead = file.read(_inBuf, available);
-  if (bytesRead < 0) {
-    return 0;
-  }
-
-  UBaseType_t res = xRingbufferSend(_buf_handle, _inBuf, bytesRead, pdMS_TO_TICKS(100));
-  if (res != pdTRUE) {
-    Serial.printf("Failed to send item to ring buffer\n");
-  }
-
-#if DEBUG_RING_BUFFER == 1
-  Serial.printf("HTTP: Received %i bytes. Requested: %i\n", bytesRead, available);
 #endif
   return (size_t)bytesRead;
 }
@@ -428,8 +329,8 @@ void StandardAudioModule::drainRingBuffer() {
   }
   unsigned long endMs = millis();
 #if DEBUG_AUDIO == 1
-  Serial.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total http read counter %i\n",
-                RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSize, _totalBufferReadCounter, _totalHttpReadCounter);
+  Serial.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
+                RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSize, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
 
@@ -457,7 +358,7 @@ void StandardAudioModule::audioTask(void* arg) {
 
 #if DEBUG_AUDIO == 1
     Serial.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
-    Serial.printf("Total http read counter: %i\n", _totalHttpReadCounter);
+    Serial.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
     self->playAudio();
 
@@ -490,6 +391,7 @@ void StandardAudioModule::playAudio() {
 
   int bytesToPlay = _fileSize;
   int bytesPlayed = 0;
+  // TODO move to constant
   int maxZeroRead = 2048;
   int zeroRead = 0;
 
