@@ -14,7 +14,6 @@
 #include "wav/WavHeader.h"
 #include "types/DownloadSource.h"
 #include "types/DownloadState.h"
-#include "types/PlayState.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -32,7 +31,7 @@ public:
     return _targetVolume;
   }
   bool isPlaying() const override {
-    return _playState != PlayState::STOPPED;
+    return _playState != AudioTaskState::STOPPED;
   }
   int getBufferUsed() const override {
     return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
@@ -45,8 +44,8 @@ private:
   i2s_chan_handle_t _txChan;
   TaskHandle_t _downloadTaskHandle = NULL;
   TaskHandle_t _audioTaskHandle = NULL;
-  volatile PlayState _playState = PlayState::STOPPED;
-  volatile DownloadState _downloadState = DownloadState::STOPPED;
+  volatile AudioTaskState _playState = AudioTaskState::STOPPED;
+  volatile AudioTaskState _downloadState = AudioTaskState::STOPPED;
   volatile int _fileSize = 0;
   volatile uint8_t _volume = 3;
   uint8_t _startVolume = 3;
@@ -75,8 +74,8 @@ private:
   volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 
-  void setPlaying(PlayState playState);
-  void setDownloadState(DownloadState downloadState);
+  void setPlaying(AudioTaskState playState);
+  void setDownloadState(AudioTaskState downloadState);
 
   void downloadTask(void* arg);
   void audioTask(void* arg);

@@ -1,29 +1,29 @@
 #pragma once
 
-enum class DownloadState {
-  REQUEST_DOWNLOAD,
-  PREPARE,
-  DOWNLOADING,
+enum class AudioTaskState {
+  REQUEST_START,
+  STARTING,
+  RUNNING,
   REQUEST_STOP,
   STOPPING,
   STOPPED
 };
 
-struct DownloadStateUtil {
+struct AudioTaskStateUtil {
 
-  static const char* getDownloadStateName(DownloadState state) {
+  static const char* getTaskStateName(AudioTaskState state) {
     switch (state) {
-    case DownloadState::REQUEST_DOWNLOAD:
-      return "REQUEST_DOWNLOAD";
-    case DownloadState::PREPARE:
-      return "PREPARE";
-    case DownloadState::DOWNLOADING:
+    case AudioTaskState::REQUEST_START:
+      return "REQUEST_START";
+    case AudioTaskState::STARTING:
+      return "STARTING";
+    case AudioTaskState::RUNNING:
       return "DOWNLOADING";
-    case DownloadState::REQUEST_STOP:
+    case AudioTaskState::REQUEST_STOP:
       return "REQUEST_STOP";
-    case DownloadState::STOPPING:
+    case AudioTaskState::STOPPING:
       return "STOPPING";
-    case DownloadState::STOPPED:
+    case AudioTaskState::STOPPED:
       return "STOPPED";
     default:
       return "UNKNOWN";
