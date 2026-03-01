@@ -108,6 +108,7 @@ private:
   size_t readRingBuffer(int maxBytesToRead);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
+  void updateI2SConfig(uint32_t rate, uint16_t channels);
 
   const char* getDownloadStateName(DownloadState state);
   const char* getPlayStateName(PlayState state);

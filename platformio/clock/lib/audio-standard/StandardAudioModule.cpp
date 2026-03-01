@@ -2,6 +2,8 @@
 
 #include <SPIFFS.h>
 
+#include "wav/WavHeader.h"
+
 static const uint16_t volumeLUT[101] = {
     0, 6, 26, 58, 104, 163, 235, 321, 419, 530,
     655, 792, 943, 1107, 1284, 1474, 1677, 1893, 2123, 2365,
@@ -42,7 +44,7 @@ void StandardAudioModule::setup() {
   i2s_new_channel(&chan_cfg, &_txChan, NULL);
 
   i2s_std_config_t std_cfg = {
-      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(22050),                                                // TODO read from wav header
+      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(48000),
       .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO), // TODO read from wav header
       .gpio_cfg = {
           .mclk = I2S_GPIO_UNUSED,
@@ -524,12 +526,14 @@ void StandardAudioModule::playAudio() {
 
   setPlaying(PlayState::PLAYING);
 
-  // skip wav header
-  size_t skipped = 0;
-  while (_playState != PlayState::STOPPED && skipped < 44 && zeroRead < maxZeroRead) {
-    size_t br = readRingBuffer(44 - skipped);
-    skipped += br;
+  // read wav header
+  WavHeader header;
+  size_t headerRead = 0;
+  while (_playState != PlayState::STOPPED && headerRead < 44 && zeroRead < maxZeroRead) {
+    size_t br = readRingBuffer(44 - headerRead);
     if (br > 0) {
+      memcpy(((uint8_t*)&header) + headerRead, _buf, br);
+      headerRead += br;
       zeroRead = 0;
     }
     if (br == 0) {
@@ -540,11 +544,16 @@ void StandardAudioModule::playAudio() {
       break;
     }
   }
-  if (skipped != 44) {
+  if (headerRead != 44) {
     Serial.println("Failed to read wav header");
     return;
   }
-  bytesToPlay -= skipped;
+
+  Serial.printf("WAV: %u Hz, %u channels, %u bits\n", header.sampleRate, header.numChannels, header.bitsPerSample);
+
+  updateI2SConfig(header.sampleRate, header.numChannels);
+
+  bytesToPlay -= headerRead;
 
   while (_playState != PlayState::STOPPED && bytesToPlay > 0 && zeroRead < maxZeroRead) {
 
@@ -672,6 +681,23 @@ bool StandardAudioModule::writeI2S(uint8_t* data, size_t size) {
     return false;
   }
   return true;
+}
+
+void StandardAudioModule::updateI2SConfig(uint32_t rate, uint16_t channels) {
+  i2s_std_config_t std_cfg = {
+      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(rate),
+      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, (channels == 2) ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO),
+      .gpio_cfg = {
+          .mclk = I2S_GPIO_UNUSED,
+          .bclk = (gpio_num_t)_config.bclkPin,
+          .ws = (gpio_num_t)_config.lrcPin,
+          .dout = (gpio_num_t)_config.doutPin,
+          .din = I2S_GPIO_UNUSED}};
+
+  i2s_channel_disable(_txChan);
+  i2s_channel_reconfig_std_clock(_txChan, &std_cfg.clk_cfg);
+  i2s_channel_reconfig_std_slot(_txChan, &std_cfg.slot_cfg);
+  i2s_channel_enable(_txChan);
 }
 
 const char* StandardAudioModule::getDownloadStateName(DownloadState state) {
