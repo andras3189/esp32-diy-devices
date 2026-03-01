@@ -126,8 +126,8 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
   _pathBuf[PATH_MAX_LEN - 1] = '\0';
 
   _downloadSource = downloadSource;
-  setDownloadState(AudioTaskState::REQUEST_START);
-  setPlaying(AudioTaskState::REQUEST_START);
+  setDownloadState(AudioTaskState::REQUEST_START, false);
+  setPlaying(AudioTaskState::REQUEST_START, true);
   xTaskNotifyGive(_downloadTaskHandle);
   xTaskNotifyGive(_audioTaskHandle);
 }
@@ -137,11 +137,16 @@ void StandardAudioModule::pause() {
 }
 
 void StandardAudioModule::stop() {
-  if (_playState == AudioTaskState::RUNNING) {
-    setPlaying(AudioTaskState::REQUEST_STOP);
-  }
-  if (_downloadState == AudioTaskState::RUNNING) {
-    setDownloadState(AudioTaskState::REQUEST_STOP);
+  if (_playState == AudioTaskState::RUNNING && _downloadState == AudioTaskState::RUNNING) {
+    setPlaying(AudioTaskState::REQUEST_STOP, false);
+    setDownloadState(AudioTaskState::REQUEST_STOP, true);
+  } else {
+    if (_playState == AudioTaskState::RUNNING) {
+      setPlaying(AudioTaskState::REQUEST_STOP, true);
+    }
+    if (_downloadState == AudioTaskState::RUNNING) {
+      setDownloadState(AudioTaskState::REQUEST_STOP, true);
+    }
   }
 }
 
@@ -171,10 +176,10 @@ void StandardAudioModule::decreaseVolume() {
   setVolume(_targetVolume - 1);
 }
 
-void StandardAudioModule::setPlaying(AudioTaskState playState) {
+void StandardAudioModule::setPlaying(AudioTaskState playState, bool notifyEventListener) {
   bool changed = playState != _playState;
   _playState = playState;
-  if (_eventListener && changed) {
+  if (notifyEventListener && _eventListener && changed) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
 #if DEBUG_AUDIO == 1
@@ -184,10 +189,10 @@ void StandardAudioModule::setPlaying(AudioTaskState playState) {
 #endif
 }
 
-void StandardAudioModule::setDownloadState(AudioTaskState downloadState) {
+void StandardAudioModule::setDownloadState(AudioTaskState downloadState, bool notifyEventListener) {
   bool changed = downloadState != _downloadState;
   _downloadState = downloadState;
-  if (_eventListener && changed) {
+  if (notifyEventListener && _eventListener && changed) {
     _eventListener->onDownloadStateChanged(AudioTaskStateUtil::getTaskStateName(_downloadState));
   }
 #if DEBUG_AUDIO == 1
@@ -207,11 +212,11 @@ void StandardAudioModule::downloadTask(void* arg) {
 
     if (_pathBuf[0] == '\0') {
       self->_downloadSource = DownloadSource::EMPTY;
-      self->setDownloadState(AudioTaskState::STOPPED);
+      self->setDownloadState(AudioTaskState::STOPPED, true);
       continue;
     }
 
-    self->setDownloadState(AudioTaskState::STARTING);
+    self->setDownloadState(AudioTaskState::STARTING, true);
     drainRingBuffer();
     self->_fileSize = 0;
     vTaskDelay(pdMS_TO_TICKS(5));
@@ -228,7 +233,7 @@ void StandardAudioModule::downloadTask(void* arg) {
     }
 
     self->_downloadSource = DownloadSource::EMPTY;
-    self->setDownloadState(AudioTaskState::STOPPED);
+    self->setDownloadState(AudioTaskState::STOPPED, true);
   }
 }
 
@@ -242,12 +247,12 @@ void StandardAudioModule::downloadFromHost() {
   _fileSize = openHttp(http, stream);
   if (_fileSize == 0) {
     _downloadSource = DownloadSource::EMPTY;
-    setDownloadState(AudioTaskState::STOPPED);
+    setDownloadState(AudioTaskState::STOPPED, true);
     return;
   }
   bytesToDownload = _fileSize;
 
-  setDownloadState(AudioTaskState::RUNNING);
+  setDownloadState(AudioTaskState::RUNNING, true);
   while (_downloadState != AudioTaskState::STOPPED && http.connected() && bytesToDownload > 0 && zeroRead < maxZeroRead) {
 
     if (_downloadState == AudioTaskState::REQUEST_STOP) {
@@ -257,7 +262,7 @@ void StandardAudioModule::downloadFromHost() {
       if (bytesToDownload > MAX_FADE) {
         bytesToDownload = MAX_FADE;
       }
-      setDownloadState(AudioTaskState::STOPPING);
+      setDownloadState(AudioTaskState::STOPPING, true);
     }
     size_t br = readStreamChunk(stream, bytesToDownload);
 
@@ -349,7 +354,7 @@ void StandardAudioModule::downloadFromFile() {
 
   if (!f) {
     _downloadSource = DownloadSource::EMPTY;
-    setDownloadState(AudioTaskState::STOPPED);
+    setDownloadState(AudioTaskState::STOPPED, true);
     return;
   }
   _fileSize = f.size();
@@ -357,7 +362,7 @@ void StandardAudioModule::downloadFromFile() {
 
   Serial.printf("File size: %i\n", bytesToDownload);
 
-  setDownloadState(AudioTaskState::RUNNING);
+  setDownloadState(AudioTaskState::RUNNING, true);
   while (_downloadState != AudioTaskState::STOPPED && bytesToDownload > 0 && zeroRead < maxZeroRead) {
 
     if (_downloadState == AudioTaskState::REQUEST_STOP) {
@@ -367,7 +372,7 @@ void StandardAudioModule::downloadFromFile() {
       if (bytesToDownload > MAX_FADE) {
         bytesToDownload = MAX_FADE;
       }
-      setDownloadState(AudioTaskState::STOPPING);
+      setDownloadState(AudioTaskState::STOPPING, true);
     }
     size_t br = readFileChunk(f, bytesToDownload);
 
@@ -453,11 +458,11 @@ void StandardAudioModule::audioTask(void* arg) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
     if (_pathBuf[0] == '\0') {
-      setPlaying(AudioTaskState::STOPPED);
+      setPlaying(AudioTaskState::STOPPED, true);
       continue;
     }
 
-    setPlaying(AudioTaskState::STARTING);
+    setPlaying(AudioTaskState::STARTING, true);
     size_t bw;
     i2s_channel_enable(_txChan);
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -488,7 +493,7 @@ void StandardAudioModule::audioTask(void* arg) {
     vTaskDelay(pdMS_TO_TICKS(50));
     i2s_channel_disable(_txChan);
 
-    setPlaying(AudioTaskState::STOPPED);
+    setPlaying(AudioTaskState::STOPPED, true);
   }
 }
 
@@ -519,7 +524,7 @@ void StandardAudioModule::playAudio() {
   Serial.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 #endif
 
-  setPlaying(AudioTaskState::RUNNING);
+  setPlaying(AudioTaskState::RUNNING, true);
   _bufUsed = 0;
 
   // read wav header
@@ -560,7 +565,7 @@ void StandardAudioModule::playAudio() {
       if (bytesToPlay > MAX_FADE) {
         bytesToPlay = MAX_FADE;
       }
-      setPlaying(AudioTaskState::STOPPING);
+      setPlaying(AudioTaskState::STOPPING, true);
     }
 
     uint8_t* bufFreeBlockStartPointer = _buf + _bufUsed;
@@ -645,8 +650,8 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
   if (bytesRead % 2) {
     Serial.printf("Received odd number of bytes from ringbuffer: %i ring buffer available: %i\n", bytesRead, ringBufferAvailable);
     // TODO store odd read errors in variable and send in mqtt state
-    setPlaying(AudioTaskState::STOPPED);
-    setDownloadState(AudioTaskState::STOPPED);
+    setPlaying(AudioTaskState::STOPPED, false);
+    setDownloadState(AudioTaskState::STOPPED, true);
     return 0;
   }
 
