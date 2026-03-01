@@ -27,11 +27,11 @@ void ExtendedAudioModule::loop() {
 
   bool playing = _audio.isRunning();
 
-  if (_playing && !playing) {
+  if (_playState != AudioTaskState::STOPPED && !playing) {
     digitalWrite(_config.sdPin, LOW);
-    setPlaying(false);
-  } else if (!_playing && playing) {
-    setPlaying(true);
+    setPlayState(AudioTaskState::STOPPED);
+  } else if (_playState == AudioTaskState::STOPPED && playing) {
+    setPlayState(AudioTaskState::RUNNING);
   }
 }
 
@@ -46,7 +46,7 @@ void ExtendedAudioModule::playFile(const char* path) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttoFS(SPIFFS, _pathBuf);
 
-  setPlaying(true);
+  setPlayState(AudioTaskState::RUNNING);
 }
 
 void ExtendedAudioModule::playHost(const char* url) {
@@ -60,7 +60,7 @@ void ExtendedAudioModule::playHost(const char* url) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttohost(_pathBuf);
 
-  setPlaying(true);
+  setPlayState(AudioTaskState::RUNNING);
 }
 
 void ExtendedAudioModule::playSpeech(const char* text, const char* lang) {
@@ -71,7 +71,7 @@ void ExtendedAudioModule::playSpeech(const char* text, const char* lang) {
   digitalWrite(_config.sdPin, HIGH);
   _audio.connecttospeech(text, lang);
 
-  setPlaying(true);
+  setPlayState(AudioTaskState::RUNNING);
 }
 
 void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text) {
@@ -83,7 +83,7 @@ void ExtendedAudioModule::playSpeechOpenAi(const char* apiKey, const char* text)
   const char* instructions = "";
   _audio.openai_speech(apiKey, "gpt-4o-mini-tts", text, instructions, "marin", "mp3", "1");
 
-  setPlaying(true);
+  setPlayState(AudioTaskState::RUNNING);
 }
 
 void ExtendedAudioModule::pause() {
@@ -118,10 +118,10 @@ void ExtendedAudioModule::decreaseVolume() {
   setVolume(_volume - 1);
 }
 
-void ExtendedAudioModule::setPlaying(bool playing) {
-  bool changed = playing != _playing;
-  _playing = playing;
+void ExtendedAudioModule::setPlayState(AudioTaskState playState) {
+  bool changed = playState != _playState;
+  _playState = playState;
   if (_eventListener && changed) {
-    _eventListener->onPlayStateChanged(_playing ? "RUNNING" : "STOPPED");
+    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
 }

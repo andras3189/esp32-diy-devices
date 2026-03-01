@@ -24,7 +24,7 @@ public:
     return _volume;
   }
   const char* getPlayState() const override {
-    return AudioTaskStateUtil::getTaskStateName(_playing ? AudioTaskState::RUNNING : AudioTaskState::STOPPED);
+    return AudioTaskStateUtil::getTaskStateName(_playState);
   }
   int getBufferUsed() const override {
     return 0;
@@ -34,11 +34,11 @@ private:
   Audio _audio;
   ExtendedAudioConfig _config;
   Preferences _preferences;
-  bool _playing = false;
+  AudioTaskState _playState = AudioTaskState::STOPPED;
   uint8_t _volume = 1;
 
   static constexpr size_t PATH_MAX_LEN = 64;
   char _pathBuf[PATH_MAX_LEN] = {0};
 
-  void setPlaying(bool playing);
+  void setPlayState(AudioTaskState playState);
 };
