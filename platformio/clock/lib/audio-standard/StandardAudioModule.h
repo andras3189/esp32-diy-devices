@@ -77,8 +77,8 @@ private:
   volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 
-  void setPlayState(AudioTaskState playState, bool notifyEventListener);
-  void setDownloadState(AudioTaskState downloadState, bool notifyEventListener);
+  void setPlayState(AudioTaskState playState);
+  void setDownloadState(AudioTaskState downloadState);
 
   void downloadTask(void* arg);
   void audioTask(void* arg);
