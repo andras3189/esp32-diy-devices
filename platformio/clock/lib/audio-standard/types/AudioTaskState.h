@@ -18,7 +18,7 @@ struct AudioTaskStateUtil {
     case AudioTaskState::STARTING:
       return "STARTING";
     case AudioTaskState::RUNNING:
-      return "DOWNLOADING";
+      return "RUNNING";
     case AudioTaskState::REQUEST_STOP:
       return "REQUEST_STOP";
     case AudioTaskState::STOPPING:
