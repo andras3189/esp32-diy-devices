@@ -110,29 +110,22 @@ void StandardAudioModule::loop() {
 
 // MAIN METHODS
 
-// TODO only one method for play instead of playFile/playHost and pass downloadSource as parameter
 void StandardAudioModule::playFile(const char* path) {
+  play(path, DownloadSource::FILE);
+}
+
+void StandardAudioModule::playHost(const char* url) {
+  play(url, DownloadSource::HOST);
+}
+
+void StandardAudioModule::play(const char* path, const DownloadSource downloadSource) {
   if (_playState != PlayState::STOPPED || _downloadState != DownloadState::STOPPED || path == nullptr) {
     return;
   }
   strncpy(_pathBuf, path, PATH_MAX_LEN - 1);
   _pathBuf[PATH_MAX_LEN - 1] = '\0';
 
-  _downloadSource = DownloadSource::FILE;
-  setDownloadState(DownloadState::REQUEST_DOWNLOAD);
-  setPlaying(PlayState::REQUEST_PLAYING);
-  xTaskNotifyGive(_downloadTaskHandle);
-  xTaskNotifyGive(_audioTaskHandle);
-}
-
-void StandardAudioModule::playHost(const char* url) {
-  if (_playState != PlayState::STOPPED || _downloadState != DownloadState::STOPPED || url == nullptr) {
-    return;
-  }
-  strncpy(_pathBuf, url, PATH_MAX_LEN - 1);
-  _pathBuf[PATH_MAX_LEN - 1] = '\0';
-
-  _downloadSource = DownloadSource::HOST;
+  _downloadSource = downloadSource;
   setDownloadState(DownloadState::REQUEST_DOWNLOAD);
   setPlaying(PlayState::REQUEST_PLAYING);
   xTaskNotifyGive(_downloadTaskHandle);

@@ -106,6 +106,7 @@ private:
   size_t readFileChunk(File& file, int maxBytesToDownload);
   void drainRingBuffer();
 
+  void play(const char* path, const DownloadSource downloadSource);
   void playAudio();
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
