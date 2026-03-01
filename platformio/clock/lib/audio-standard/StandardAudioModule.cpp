@@ -2,8 +2,6 @@
 
 #include <SPIFFS.h>
 
-#include "wav/WavHeader.h"
-
 static const uint16_t volumeLUT[101] = {
     0, 6, 26, 58, 104, 163, 235, 321, 419, 530,
     655, 792, 943, 1107, 1284, 1474, 1677, 1893, 2123, 2365,
@@ -45,7 +43,7 @@ void StandardAudioModule::setup() {
 
   i2s_std_config_t std_cfg = {
       .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(48000),
-      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_MONO), // TODO read from wav header
+      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
       .gpio_cfg = {
           .mclk = I2S_GPIO_UNUSED,
           .bclk = (gpio_num_t)_config.bclkPin,
@@ -475,7 +473,7 @@ void StandardAudioModule::audioTask(void* arg) {
     i2s_channel_enable(_txChan);
     vTaskDelay(pdMS_TO_TICKS(10));
     digitalWrite(_config.sdPin, HIGH);
-    for (int i = 0; i < 3; i++) {
+    for (int i = 0; i < 4; i++) {
       i2s_channel_write(_txChan, _zeroBuf, BUF_SIZE, &bw, portMAX_DELAY);
     }
 
@@ -485,7 +483,15 @@ void StandardAudioModule::audioTask(void* arg) {
 #endif
     self->playAudio();
 
-    for (int i = 0; i < 3; i++) {
+    // dma_desc_num * dma_frame_num * bytes per frame
+    // 10 * 300 * (mono ? 2 : 4)
+    // mono: 5.8 kB
+    // stereo: 11.7 kB
+    // testing it is possible by commenting the lines below:
+    // - digitalWrite(_config.sdPin, LOW);
+    // - i2s_channel_disable(_txChan);
+    // silence should be the result if enough zeros were sent to i2s
+    for (int i = 0; i < 8; i++) {
       i2s_channel_write(self->_txChan, self->_zeroBuf, self->BUF_SIZE, &bw, portMAX_DELAY);
     }
 
@@ -525,12 +531,13 @@ void StandardAudioModule::playAudio() {
 #endif
 
   setPlaying(PlayState::PLAYING);
+  _bufUsed = 0;
 
   // read wav header
   WavHeader header;
   size_t headerRead = 0;
   while (_playState != PlayState::STOPPED && headerRead < 44 && zeroRead < maxZeroRead) {
-    size_t br = readRingBuffer(44 - headerRead);
+    size_t br = readRingBuffer(44 - headerRead, _buf);
     if (br > 0) {
       memcpy(((uint8_t*)&header) + headerRead, _buf, br);
       headerRead += br;
@@ -566,14 +573,27 @@ void StandardAudioModule::playAudio() {
       }
       setPlaying(PlayState::STOPPING);
     }
-    size_t br = readRingBuffer(bytesToPlay);
+
+    uint8_t* bufFreeBlockStartPointer = _buf + _bufUsed;
+
+    size_t maxBytesToRead = bytesToPlay;
+    if (maxBytesToRead > BUF_SIZE - _bufUsed) {
+      maxBytesToRead = BUF_SIZE - _bufUsed;
+    }
+
+    size_t br = readRingBuffer(maxBytesToRead, bufFreeBlockStartPointer);
+
+    _bufUsed += br;
+
+    uint16_t frameSize = (header.bitsPerSample / 8) * header.numChannels;
+    size_t bytesToProcess = (_bufUsed / frameSize) * frameSize;
 
     // vTaskDelay(pdMS_TO_TICKS(300));
 
-    if (br > 0) {
-      processSamples(br, bytesToPlay, bytesPlayed);
+    if (bytesToProcess > 0) {
+      processSamples(bytesToProcess, bytesToPlay, bytesPlayed, header);
       _targetBuf = _buf;
-      targetSize = br;
+      targetSize = bytesToProcess;
       zeroRead = 0;
     } else {
       _targetBuf = _zeroBuf;
@@ -587,17 +607,24 @@ void StandardAudioModule::playAudio() {
       break;
     }
 
-    bytesToPlay -= br;
-    bytesPlayed += br;
+    if (bytesToProcess > 0) {
+      size_t leftover = _bufUsed - bytesToProcess;
+      if (leftover > 0) {
+        memmove(_buf, _buf + bytesToProcess, leftover);
+        _bufUsed = leftover;
+      } else {
+        _bufUsed = 0;
+      }
+    }
+
+    bytesToPlay -= bytesToProcess;
+    bytesPlayed += bytesToProcess;
   }
 }
 
-size_t StandardAudioModule::readRingBuffer(int maxBytesToRead) {
+size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) {
   int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
   int available = ringBufferAvailable;
-  if (available > BUF_SIZE) {
-    available = BUF_SIZE;
-  }
   if (available > maxBytesToRead) {
     available = maxBytesToRead;
   }
@@ -620,7 +647,7 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead) {
   }
 
   if (received != NULL) {
-    memcpy(_buf, received, bytesRead);
+    memcpy(target, received, bytesRead);
     vRingbufferReturnItem(_buf_handle, (void*)received);
   } else {
     return 0;
@@ -632,7 +659,6 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead) {
     setPlaying(PlayState::STOPPED);
     setDownloadState(DownloadState::STOPPED);
     return 0;
-    // TODO handle overflow ?
   }
 
 #if DEBUG_RING_BUFFER == 1
@@ -642,27 +668,44 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead) {
   return bytesRead;
 }
 
-void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed) {
+void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader) {
   int16_t* s = (int16_t*)_buf;
 
   bool fadeIn = false;
   bool fadeOut = false;
-  uint16_t fadeCount = MAX_FADE;
+  uint32_t correctedMaxFade = MAX_FADE * wavHeader.numChannels;
+  uint32_t fadeCount = correctedMaxFade;
 
-  if (bytesPlayed <= MAX_FADE) {
+  if (bytesPlayed <= (int)correctedMaxFade) {
     fadeCount = bytesPlayed;
     fadeIn = true;
     // Serial.printf("Fade in from %i bytes\n", fadeCount);
-  } else if (bytesLeftToPlay <= MAX_FADE) {
+  } else if (bytesLeftToPlay <= (int)correctedMaxFade) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
     // Serial.printf("Fade out from %i bytes\n", fadeCount);
   }
 
+  // shiftAmount == log(2, MAX_FADE * wavHeader.numChannels)
+  uint8_t shiftAmount = 13 + wavHeader.numChannels;
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
-      s[i] = ((int32_t)scaleSample(s[i], _volume) * fadeCount) >> 14;
-      fadeCount = fadeCount + (fadeIn ? 2 : -2);
+      s[i] = ((int32_t)scaleSample(s[i], _volume) * fadeCount) >> shiftAmount;
+      if (i % wavHeader.numChannels == 0) {
+        if (fadeIn) {
+          if (fadeCount + 2 * wavHeader.numChannels <= correctedMaxFade) {
+            fadeCount = fadeCount + 2 * wavHeader.numChannels;
+          } else {
+            fadeCount = correctedMaxFade;
+          }
+        } else if (fadeOut) {
+          if (fadeCount >= 2 * wavHeader.numChannels) {
+            fadeCount = fadeCount - 2 * wavHeader.numChannels;
+          } else {
+            fadeCount = 0;
+          }
+        }
+      }
     } else {
       s[i] = scaleSample(s[i], _volume);
     }

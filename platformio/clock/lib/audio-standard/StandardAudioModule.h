@@ -11,6 +11,7 @@
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
+#include "wav/WavHeader.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -74,6 +75,7 @@ private:
   uint8_t* _buf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
+  size_t _bufUsed = 0;
   const size_t IN_BUF_SIZE = 8192;
   const size_t BUF_SIZE = 2048;
 #ifdef BOARD_HAS_PSRAM
@@ -105,8 +107,8 @@ private:
   void drainRingBuffer();
 
   void playAudio();
-  size_t readRingBuffer(int maxBytesToRead);
-  void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
+  size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
+  void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
   bool writeI2S(uint8_t* data, size_t size);
   void updateI2SConfig(uint32_t rate, uint16_t channels);
 
