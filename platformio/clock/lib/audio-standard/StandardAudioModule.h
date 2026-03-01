@@ -95,6 +95,7 @@ private:
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
   bool writeI2S(uint8_t* data, size_t size);
+  void initI2SConfig();
   void updateI2SConfig(uint32_t rate, uint16_t channels);
 
 #if DEBUG_AUDIO == 1
