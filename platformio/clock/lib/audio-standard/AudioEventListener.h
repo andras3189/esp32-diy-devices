@@ -6,6 +6,6 @@ class AudioEventListener {
 public:
   virtual ~AudioEventListener() = default;
 
-  virtual void onPlayingChanged(bool playing) {}
+  virtual void onPlayStateChanged(const char* playState) {}
   virtual void onVolumeChanged(uint8_t volume) {}
 };

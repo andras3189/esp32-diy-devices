@@ -13,7 +13,7 @@
 #include "StandardAudioConfig.h"
 #include "wav/WavHeader.h"
 #include "types/DownloadSource.h"
-#include "types/DownloadState.h"
+#include "types/AudioTaskState.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -30,8 +30,8 @@ public:
   uint8_t getVolume() const override {
     return _targetVolume;
   }
-  bool isPlaying() const override {
-    return _playState != AudioTaskState::STOPPED;
+  const char* getPlayState() const override {
+    return AudioTaskStateUtil::getTaskStateName(_playState);
   }
   int getBufferUsed() const override {
     return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);

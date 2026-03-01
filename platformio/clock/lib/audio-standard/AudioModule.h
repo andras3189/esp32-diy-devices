@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "AudioEventListener.h"
+#include "types/AudioTaskState.h"
 
 class AudioModule {
 public:
@@ -15,7 +16,7 @@ public:
   virtual void increaseVolume() {}
   virtual void decreaseVolume() {}
   virtual uint8_t getVolume() const { return 0; }
-  virtual bool isPlaying() const { return false; }
+  virtual const char* getPlayState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
   virtual void setEventListener(AudioEventListener* listener) {
     _eventListener = listener;
   }

@@ -8,7 +8,7 @@ class MqttAudioEventListener : public AudioEventListener {
 
 public:
   explicit MqttAudioEventListener(MqttModule& mqtt, AudioStatusCollector& audioStatusCollector);
-  void onPlayingChanged(bool playing) override;
+  void onPlayStateChanged(const char* playState) override;
   void onVolumeChanged(uint8_t volume) override;
 
 private:

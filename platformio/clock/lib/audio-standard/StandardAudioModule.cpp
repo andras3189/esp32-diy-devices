@@ -172,17 +172,15 @@ void StandardAudioModule::decreaseVolume() {
 }
 
 void StandardAudioModule::setPlaying(AudioTaskState playState) {
-  bool changed = (playState == AudioTaskState::STOPPED && _playState != AudioTaskState::STOPPED) ||
-                 (playState != AudioTaskState::STOPPED && _playState == AudioTaskState::STOPPED);
+  bool changed = playState != _playState;
 #if DEBUG_AUDIO == 1
   if (playState != _playState) {
     Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
   }
 #endif
   _playState = playState;
-  // TODO dont use boolean in event listener, but string, also for download state
   if (_eventListener && changed) {
-    _eventListener->onPlayingChanged(_playState != AudioTaskState::STOPPED);
+    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
 }
 

@@ -6,7 +6,7 @@
 MqttAudioEventListener::MqttAudioEventListener(MqttModule& mqtt, AudioStatusCollector& audioStatusCollector)
     : _mqttModule(mqtt), _audioStatusCollector(audioStatusCollector) {}
 
-void MqttAudioEventListener::onPlayingChanged(bool playing) {
+void MqttAudioEventListener::onPlayStateChanged(const char* playState) {
   sendStatusUpdate();
 }
 

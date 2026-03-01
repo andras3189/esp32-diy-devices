@@ -122,6 +122,6 @@ void ExtendedAudioModule::setPlaying(bool playing) {
   bool changed = playing != _playing;
   _playing = playing;
   if (_eventListener && changed) {
-    _eventListener->onPlayingChanged(_playing);
+    _eventListener->onPlayStateChanged(_playing ? "RUNNING" : "STOPPED");
   }
 }

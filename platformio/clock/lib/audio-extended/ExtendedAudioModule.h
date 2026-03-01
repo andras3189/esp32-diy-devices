@@ -23,8 +23,8 @@ public:
   uint8_t getVolume() const override {
     return _volume;
   }
-  bool isPlaying() const override {
-    return _playing;
+  const char* getPlayState() const override {
+    return AudioTaskStateUtil::getTaskStateName(_playing ? AudioTaskState::RUNNING : AudioTaskState::STOPPED);
   }
   int getBufferUsed() const override {
     return 0;

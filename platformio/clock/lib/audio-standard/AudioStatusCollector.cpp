@@ -5,6 +5,6 @@ AudioStatusCollector::AudioStatusCollector(AudioModule& audioModule) : _audioMod
 
 void AudioStatusCollector::getStatus(JsonDocument& doc) {
   doc["audio"]["volume"] = _audioModule.getVolume();
-  doc["audio"]["playing"] = _audioModule.isPlaying();
+  doc["audio"]["playState"] = _audioModule.getPlayState();
   doc["audio"]["bufferUsed"] = _audioModule.getBufferUsed();
 }
