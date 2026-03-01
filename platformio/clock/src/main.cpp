@@ -394,6 +394,7 @@ void loop() {
 
   // audio
   audioModule.loop();
+  audioEventListener.loop();
 
 #if ALL_PERIPHERIALS == 1
   // inputs

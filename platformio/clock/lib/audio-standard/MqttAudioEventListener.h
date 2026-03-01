@@ -11,9 +11,14 @@ public:
   void onPlayStateChanged(const char* playState) override;
   void onDownloadStateChanged(const char* downloadState) override;
   void onVolumeChanged(uint8_t volume) override;
+  void loop();
 
 private:
   MqttModule& _mqttModule;
   AudioStatusCollector& _audioStatusCollector;
+  unsigned long nextStatusUpdateMillis = 0;
+  bool sendStatusUpdateScheduled = false;
+  unsigned long statusUpdateDebounceMs = 500;
+  void scheduleSendStatusUpdate();
   void sendStatusUpdate();
 };

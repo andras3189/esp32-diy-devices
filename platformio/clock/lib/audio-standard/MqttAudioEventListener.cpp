@@ -6,16 +6,27 @@
 MqttAudioEventListener::MqttAudioEventListener(MqttModule& mqtt, AudioStatusCollector& audioStatusCollector)
     : _mqttModule(mqtt), _audioStatusCollector(audioStatusCollector) {}
 
+void MqttAudioEventListener::loop() {
+  if (sendStatusUpdateScheduled && nextStatusUpdateMillis < millis()) {
+    sendStatusUpdateScheduled = false;
+    sendStatusUpdate();
+  }
+}
 void MqttAudioEventListener::onPlayStateChanged(const char* playState) {
-  sendStatusUpdate();
+  scheduleSendStatusUpdate();
 }
 
 void MqttAudioEventListener::onDownloadStateChanged(const char* downloadState) {
-  sendStatusUpdate();
+  scheduleSendStatusUpdate();
 }
 
 void MqttAudioEventListener::onVolumeChanged(uint8_t volume) {
-  sendStatusUpdate();
+  scheduleSendStatusUpdate();
+}
+
+void MqttAudioEventListener::scheduleSendStatusUpdate() {
+  nextStatusUpdateMillis = millis() + statusUpdateDebounceMs;
+  sendStatusUpdateScheduled = true;
 }
 
 void MqttAudioEventListener::sendStatusUpdate() {
