@@ -231,8 +231,6 @@ void StandardAudioModule::downloadTask(void* arg) {
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   int bytesToDownload = 0;
-  // TODO move to constant
-  int maxZeroRead = 2048;
   int zeroRead = 0;
 
   _fileSize = dataStream.openStream();
@@ -242,7 +240,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   bytesToDownload = _fileSize;
 
   setDownloadState(AudioTaskState::RUNNING);
-  while (_downloadState != AudioTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 && zeroRead < maxZeroRead) {
+  while (_downloadState != AudioTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 && zeroRead < MAX_STREAM_ZERO_READ) {
 
     if (_downloadState == AudioTaskState::REQUEST_STOP) {
       if (bytesToDownload > xRingbufferGetCurFreeSize(_buf_handle)) {
@@ -391,8 +389,6 @@ void StandardAudioModule::playAudio() {
 
   int bytesToPlay = _fileSize;
   int bytesPlayed = 0;
-  // TODO move to constant
-  int maxZeroRead = 2048;
   int zeroRead = 0;
 
 #if DEBUG_AUDIO == 1
@@ -416,7 +412,7 @@ void StandardAudioModule::playAudio() {
   // read wav header
   WavHeader header;
   size_t headerRead = 0;
-  while (_playState != AudioTaskState::STOPPED && headerRead < 44 && zeroRead < maxZeroRead) {
+  while (_playState != AudioTaskState::STOPPED && headerRead < 44 && zeroRead < MAX_PLAY_ZERO_READ) {
     size_t br = readRingBuffer(44 - headerRead, _buf);
     if (br > 0) {
       memcpy(((uint8_t*)&header) + headerRead, _buf, br);
@@ -442,7 +438,7 @@ void StandardAudioModule::playAudio() {
 
   bytesToPlay -= headerRead;
 
-  while (_playState != AudioTaskState::STOPPED && bytesToPlay > 0 && zeroRead < maxZeroRead) {
+  while (_playState != AudioTaskState::STOPPED && bytesToPlay > 0 && zeroRead < MAX_PLAY_ZERO_READ) {
 
     if (_playState == AudioTaskState::REQUEST_STOP) {
       if (bytesToPlay > RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle)) {

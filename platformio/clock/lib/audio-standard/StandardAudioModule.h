@@ -70,6 +70,8 @@ private:
   const size_t RING_BUF_SIZE = 16 * 1024;
   const size_t PREBUFFER_SIZE = 2048;
 #endif
+  const size_t MAX_STREAM_ZERO_READ = 2048;
+  const size_t MAX_PLAY_ZERO_READ = 2048;
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
 
