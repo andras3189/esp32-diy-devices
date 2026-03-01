@@ -12,6 +12,9 @@
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
 #include "wav/WavHeader.h"
+#include "types/DownloadSource.h"
+#include "types/DownloadState.h"
+#include "types/PlayState.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -36,27 +39,6 @@ public:
   }
 
 private:
-  enum class DownloadSource {
-    EMPTY,
-    FILE,
-    HOST
-  };
-  enum class PlayState {
-    REQUEST_PLAYING,
-    PREPARE,
-    PLAYING,
-    REQUEST_STOP,
-    STOPPING,
-    STOPPED
-  };
-  enum class DownloadState {
-    REQUEST_DOWNLOAD,
-    PREPARE,
-    DOWNLOADING,
-    REQUEST_STOP,
-    STOPPING,
-    STOPPED
-  };
   StandardAudioConfig _config;
   Preferences _preferences;
 
@@ -112,9 +94,6 @@ private:
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
   bool writeI2S(uint8_t* data, size_t size);
   void updateI2SConfig(uint32_t rate, uint16_t channels);
-
-  const char* getDownloadStateName(DownloadState state);
-  const char* getPlayStateName(PlayState state);
 
 #if DEBUG_AUDIO == 1
   size_t _totalBufferReadCounter = 0;

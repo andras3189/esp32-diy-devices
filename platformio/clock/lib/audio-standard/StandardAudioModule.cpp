@@ -176,7 +176,7 @@ void StandardAudioModule::setPlaying(PlayState playState) {
                  (playState != PlayState::STOPPED && _playState == PlayState::STOPPED);
 #if DEBUG_AUDIO == 1
   if (playState != _playState) {
-    Serial.printf("Play state: %s\n", getPlayStateName(playState));
+    Serial.printf("Play state: %s\n", PlayStateUtil::getPlayStateName(playState));
   }
 #endif
   _playState = playState;
@@ -191,7 +191,7 @@ void StandardAudioModule::setDownloadState(DownloadState downloadState) {
                  (downloadState != DownloadState::STOPPED && _downloadState == DownloadState::STOPPED);
 #if DEBUG_AUDIO == 1
   if (downloadState != _downloadState) {
-    Serial.printf("Download state: %s\n", getDownloadStateName(downloadState));
+    Serial.printf("Download state: %s\n", DownloadStateUtil::getDownloadStateName(downloadState));
   }
 #endif
   _downloadState = downloadState;
@@ -734,42 +734,4 @@ void StandardAudioModule::updateI2SConfig(uint32_t rate, uint16_t channels) {
   i2s_channel_reconfig_std_clock(_txChan, &std_cfg.clk_cfg);
   i2s_channel_reconfig_std_slot(_txChan, &std_cfg.slot_cfg);
   i2s_channel_enable(_txChan);
-}
-
-const char* StandardAudioModule::getDownloadStateName(DownloadState state) {
-  switch (state) {
-  case DownloadState::REQUEST_DOWNLOAD:
-    return "REQUEST_DOWNLOAD";
-  case DownloadState::PREPARE:
-    return "PREPARE";
-  case DownloadState::DOWNLOADING:
-    return "DOWNLOADING";
-  case DownloadState::REQUEST_STOP:
-    return "REQUEST_STOP";
-  case DownloadState::STOPPING:
-    return "STOPPING";
-  case DownloadState::STOPPED:
-    return "STOPPED";
-  default:
-    return "UNKNOWN";
-  }
-}
-
-const char* StandardAudioModule::getPlayStateName(PlayState state) {
-  switch (state) {
-  case PlayState::REQUEST_PLAYING:
-    return "REQUEST_PLAYING";
-  case PlayState::PREPARE:
-    return "PREPARE";
-  case PlayState::PLAYING:
-    return "PLAYING";
-  case PlayState::REQUEST_STOP:
-    return "REQUEST_STOP";
-  case PlayState::STOPPING:
-    return "STOPPING";
-  case PlayState::STOPPED:
-    return "STOPPED";
-  default:
-    return "UNKNOWN";
-  }
 }
