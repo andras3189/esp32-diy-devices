@@ -7,6 +7,7 @@
 #include <freertos/task.h>
 #include <Preferences.h>
 #include <freertos/ringbuf.h>
+#include <FS.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
@@ -29,26 +30,41 @@ public:
   bool isPlaying() const override {
     return _playState != PlayState::STOPPED;
   }
+  int getBufferUsed() const override {
+    return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+  }
 
 private:
-  enum class PlaySource {
+  enum class DownloadSource {
     EMPTY,
     FILE,
     HOST
   };
   enum class PlayState {
+    REQUEST_PLAYING,
+    PREPARE,
     PLAYING,
+    REQUEST_STOP,
+    STOPPING,
+    STOPPED
+  };
+  enum class DownloadState {
+    REQUEST_DOWNLOAD,
+    PREPARE,
+    DOWNLOADING,
     REQUEST_STOP,
     STOPPING,
     STOPPED
   };
   StandardAudioConfig _config;
   Preferences _preferences;
-  unsigned long _lastPrintLoop = 0;
 
   i2s_chan_handle_t _txChan;
+  TaskHandle_t _downloadTaskHandle = NULL;
   TaskHandle_t _audioTaskHandle = NULL;
   volatile PlayState _playState = PlayState::STOPPED;
+  volatile DownloadState _downloadState = DownloadState::STOPPED;
+  volatile int _fileSize = 0;
   volatile uint8_t _volume = 3;
   uint8_t _startVolume = 3;
   uint8_t _targetVolume = 3;
@@ -58,30 +74,46 @@ private:
   uint8_t* _buf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
-  const size_t IN_BUF_SIZE = 4096;
+  const size_t IN_BUF_SIZE = 8192;
   const size_t BUF_SIZE = 2048;
 #ifdef BOARD_HAS_PSRAM
-  const size_t RING_BUF_SIZE = 2 * 1024 * 1024;
+  const size_t RING_BUF_SIZE = 4 * 1024 * 1024;
+  const size_t PREBUFFER_SIZE = 16 * 1024;
 #else
-  const size_t RING_BUF_SIZE = 8 * 1024;
+  const size_t RING_BUF_SIZE = 16 * 1024;
+  const size_t PREBUFFER_SIZE = 2048;
 #endif
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
-  void audioTask(void* arg);
 
   static constexpr size_t PATH_MAX_LEN = 256;
   char _pathBuf[PATH_MAX_LEN] = {0};
-  volatile PlaySource _playSource = PlaySource::EMPTY;
+  volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 
   void setPlaying(PlayState playState);
-  void playFromFile();
-  void playFromHost();
-  bool openHttp(HTTPClient& http, WiFiClient*& stream, int& len);
-  bool skipWavHeader(WiFiClient* stream, int& len);
-  size_t readStreamChunk(WiFiClient* stream);
-  size_t readRingBuffer(int& zeroRead, int maxBytesToRead);
+  void setDownloadState(DownloadState downloadState);
+
+  void downloadTask(void* arg);
+  void audioTask(void* arg);
+
+  void downloadFromFile();
+  void downloadFromHost();
+  int openHttp(HTTPClient& http, WiFiClient*& stream);
+  size_t readStreamChunk(WiFiClient* stream, int maxBytesToDownload);
+  size_t readFileChunk(File& file, int maxBytesToDownload);
+  void drainRingBuffer();
+
+  void playAudio();
+  size_t readRingBuffer(int maxBytesToRead);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
-  void drainRingBuffer();
+
+  const char* getDownloadStateName(DownloadState state);
+  const char* getPlayStateName(PlayState state);
+
+#if DEBUG_AUDIO == 1
+  size_t _totalBufferReadCounter = 0;
+  size_t _totalHttpReadCounter = 0;
+#endif
 };

@@ -26,6 +26,9 @@ public:
   bool isPlaying() const override {
     return _playing;
   }
+  int getBufferUsed() const override {
+    return 0;
+  }
 
 private:
   Audio _audio;

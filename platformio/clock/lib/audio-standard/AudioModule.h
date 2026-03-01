@@ -19,6 +19,7 @@ public:
   virtual void setEventListener(AudioEventListener* listener) {
     _eventListener = listener;
   }
+  virtual int getBufferUsed() const { return 0; }
 
 protected:
   AudioEventListener* _eventListener = nullptr;
