@@ -40,6 +40,9 @@ public:
   int getBufferUsed() const override {
     return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
   }
+  uint32_t getBufferReadErrorCount() const override {
+    return _bufReadErrorCount;
+  }
 
 private:
   StandardAudioConfig _config;
@@ -61,6 +64,7 @@ private:
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
+  uint32_t _bufReadErrorCount = 0;
   const size_t IN_BUF_SIZE = 8192;
   const size_t BUF_SIZE = 2048;
 #ifdef BOARD_HAS_PSRAM

@@ -686,6 +686,7 @@ void sendTelemetry() {
   doc["freeheap_percent"] = heapPercent;
   doc["mqtt_errors"] = mqttModule.getMqttErrorCount();
   doc["wifi_errors"] = wifiModule.getWifiErrorCount();
+  doc["audio_buf_errors"] = audioModule.getBufferReadErrorCount();
   doc["sht40_errors"] = sht40Module.getErrorCount();
   doc["temp_internal"] = tempC;
 

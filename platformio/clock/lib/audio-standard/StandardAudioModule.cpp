@@ -459,6 +459,14 @@ void StandardAudioModule::playAudio() {
 
     size_t br = readRingBuffer(maxBytesToRead, bufFreeBlockStartPointer);
 
+    if (br % 2) {
+      Serial.printf("Received odd number of bytes from ringbuffer: %i ring buffer available: %i\n",
+                    br, RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle));
+      _bufReadErrorCount++;
+      setDownloadState(AudioTaskState::STOPPED);
+      break;
+    }
+
     _bufUsed += br;
 
     uint16_t frameSize = (header.bitsPerSample / 8) * header.numChannels;
@@ -526,15 +534,6 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
     memcpy(target, received, bytesRead);
     vRingbufferReturnItem(_buf_handle, (void*)received);
   } else {
-    return 0;
-  }
-
-  // TODO move to caller
-  if (bytesRead % 2) {
-    Serial.printf("Received odd number of bytes from ringbuffer: %i ring buffer available: %i\n", bytesRead, ringBufferAvailable);
-    // TODO store odd read errors in variable and send in mqtt state
-    setPlayState(AudioTaskState::STOPPED);
-    setDownloadState(AudioTaskState::STOPPED);
     return 0;
   }
 

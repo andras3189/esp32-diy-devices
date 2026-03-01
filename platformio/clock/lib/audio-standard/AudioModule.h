@@ -22,6 +22,7 @@ public:
     _eventListener = listener;
   }
   virtual int getBufferUsed() const { return 0; }
+  virtual uint32_t getBufferReadErrorCount() const { return 0; }
 
 protected:
   AudioEventListener* _eventListener = nullptr;
