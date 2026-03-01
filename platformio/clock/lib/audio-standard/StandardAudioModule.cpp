@@ -173,30 +173,28 @@ void StandardAudioModule::decreaseVolume() {
 
 void StandardAudioModule::setPlaying(AudioTaskState playState) {
   bool changed = playState != _playState;
+  _playState = playState;
+  if (_eventListener && changed) {
+    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
+  }
 #if DEBUG_AUDIO == 1
   if (playState != _playState) {
     Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
   }
 #endif
-  _playState = playState;
-  if (_eventListener && changed) {
-    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
-  }
 }
 
 void StandardAudioModule::setDownloadState(AudioTaskState downloadState) {
-  bool changed = (downloadState == AudioTaskState::STOPPED && _downloadState != AudioTaskState::STOPPED) ||
-                 (downloadState != AudioTaskState::STOPPED && _downloadState == AudioTaskState::STOPPED);
+  bool changed = downloadState != _downloadState;
+  _downloadState = downloadState;
+  if (_eventListener && changed) {
+    _eventListener->onDownloadStateChanged(AudioTaskStateUtil::getTaskStateName(_downloadState));
+  }
 #if DEBUG_AUDIO == 1
-  if (downloadState != _downloadState) {
+  if (changed) {
     Serial.printf("Download state: %s\n", AudioTaskStateUtil::getTaskStateName(downloadState));
   }
 #endif
-  _downloadState = downloadState;
-  if (_eventListener && changed) {
-    // TODO implement
-    // _eventListener->onDownloadStateChanged(_downloadState != DownloadState::STOPPED);
-  }
 }
 
 // DOWNLOAD METHODS

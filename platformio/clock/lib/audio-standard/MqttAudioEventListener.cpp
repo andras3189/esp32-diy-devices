@@ -10,6 +10,10 @@ void MqttAudioEventListener::onPlayStateChanged(const char* playState) {
   sendStatusUpdate();
 }
 
+void MqttAudioEventListener::onDownloadStateChanged(const char* downloadState) {
+  sendStatusUpdate();
+}
+
 void MqttAudioEventListener::onVolumeChanged(uint8_t volume) {
   sendStatusUpdate();
 }

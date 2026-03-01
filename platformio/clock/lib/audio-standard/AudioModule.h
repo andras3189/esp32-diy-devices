@@ -17,6 +17,7 @@ public:
   virtual void decreaseVolume() {}
   virtual uint8_t getVolume() const { return 0; }
   virtual const char* getPlayState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
+  virtual const char* getDownloadState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
   virtual void setEventListener(AudioEventListener* listener) {
     _eventListener = listener;
   }

@@ -33,6 +33,9 @@ public:
   const char* getPlayState() const override {
     return AudioTaskStateUtil::getTaskStateName(_playState);
   }
+  const char* getDownloadState() const override {
+    return AudioTaskStateUtil::getTaskStateName(_downloadState);
+  }
   int getBufferUsed() const override {
     return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
   }
