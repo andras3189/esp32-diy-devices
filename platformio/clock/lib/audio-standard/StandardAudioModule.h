@@ -67,12 +67,14 @@ private:
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
   uint32_t _bufReadErrorCount = 0;
+#ifdef BOARD_HAS_PSRAM
   const size_t IN_BUF_SIZE = 8192;
   const size_t BUF_SIZE = 2048;
-#ifdef BOARD_HAS_PSRAM
   const size_t RING_BUF_SIZE = 4 * 1024 * 1024;
   const size_t PREBUFFER_SIZE = 16 * 1024;
 #else
+  const size_t IN_BUF_SIZE = 4096;
+  const size_t BUF_SIZE = 2048;
   const size_t RING_BUF_SIZE = 16 * 1024;
   const size_t PREBUFFER_SIZE = 2048;
 #endif
