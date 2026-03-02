@@ -25,6 +25,8 @@
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
 
+#include "sdkconfig.h"
+
 #if ESP_ID == 2
 #include "secrets-mqtt-client-prod-02.h"
 #elif ESP_ID == 3
@@ -282,6 +284,7 @@ static void handleClick(int);
 static void handleDoubleClick(int);
 static void handleLongPressStart(int);
 const char* resetReasonToStr(esp_reset_reason_t reason);
+void checkMenuconfigSettings();
 
 void setup() {
   lastResetReason = esp_reset_reason();
@@ -290,6 +293,7 @@ void setup() {
   delay(100);
   printDeviceData();
   // aquireMacAddress();
+  checkMenuconfigSettings();
 
   // display
 #if ALL_PERIPHERIALS == 1
@@ -761,4 +765,52 @@ const char* resetReasonToStr(esp_reset_reason_t reason) {
     case ESP_RST_SDIO:      return "SDIO";
     default:                return "UNKNOWN";
   }
+}
+
+void checkMenuconfigSettings() {
+    Serial.println("--- Menuconfig settings ---");
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET
+        Serial.printf("Brownout flag: %d\n", CONFIG_ESP_BROWNOUT_DET);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL
+        Serial.printf("Brownout level setting: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1);
+    #endif
+
+    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0
+        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0);
+    #endif
+
+    #ifdef CONFIG_ESP_INT_WDT_TIMEOUT_MS
+        Serial.printf("Interrupt WDT timeout: %d ms\n", CONFIG_ESP_INT_WDT_TIMEOUT_MS);
+    #endif
 }
