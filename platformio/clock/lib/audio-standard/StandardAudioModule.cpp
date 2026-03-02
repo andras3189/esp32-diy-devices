@@ -170,7 +170,7 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
 #if DEBUG_AUDIO == 1
-  if (playState != _playState) {
+  if (changed) {
     Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
   }
 #endif
