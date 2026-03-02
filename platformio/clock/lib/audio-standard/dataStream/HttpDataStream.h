@@ -19,6 +19,4 @@ private:
     const char* _url;
     HTTPClient _http;
     WiFiClient* _stream = nullptr;
-    size_t _contentLength = 0;
-    size_t _bytesRead = 0;
 };

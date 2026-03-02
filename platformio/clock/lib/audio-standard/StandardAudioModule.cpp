@@ -289,7 +289,7 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytes
   }
 
   int bytesRead = dataStream.read(_inBuf, available);
-  if (bytesRead < 0) {
+  if (bytesRead <= 0) {
     return 0;
   }
 
