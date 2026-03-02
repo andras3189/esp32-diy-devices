@@ -552,30 +552,29 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
 
   bool fadeIn = false;
   bool fadeOut = false;
-  uint32_t correctedMaxFade = MAX_FADE * wavHeader.numChannels;
-  uint32_t fadeCount = correctedMaxFade;
+  uint32_t fadeCount = MAX_FADE;
 
-  if (bytesPlayed <= (int)correctedMaxFade) {
+  if (bytesPlayed <= (int)MAX_FADE) {
     fadeCount = bytesPlayed;
     fadeIn = true;
     // Serial.printf("Fade in from %i bytes\n", fadeCount);
-  } else if (bytesLeftToPlay <= (int)correctedMaxFade) {
+  } else if (bytesLeftToPlay <= (int)MAX_FADE) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
     // Serial.printf("Fade out from %i bytes\n", fadeCount);
   }
 
-  // shiftAmount == log(2, MAX_FADE * wavHeader.numChannels)
-  uint8_t shiftAmount = 13 + wavHeader.numChannels;
+  // shiftAmount == log(2, MAX_FADE)
+  uint8_t shiftAmount = 14;
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
       s[i] = ((int32_t)scaleSample(s[i], _volume) * fadeCount) >> shiftAmount;
       if (i % wavHeader.numChannels == 0) {
         if (fadeIn) {
-          if (fadeCount + 2 * wavHeader.numChannels <= correctedMaxFade) {
+          if (fadeCount + 2 * wavHeader.numChannels <= MAX_FADE) {
             fadeCount = fadeCount + 2 * wavHeader.numChannels;
           } else {
-            fadeCount = correctedMaxFade;
+            fadeCount = MAX_FADE;
           }
         } else if (fadeOut) {
           if (fadeCount >= 2 * wavHeader.numChannels) {
