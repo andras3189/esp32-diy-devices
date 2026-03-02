@@ -1,20 +1,20 @@
 #pragma once
 
+#include <FS.h>
 #include <HTTPClient.h>
+#include <Preferences.h>
 #include <WiFi.h>
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
-#include <Preferences.h>
 #include <freertos/ringbuf.h>
-#include <FS.h>
+#include <freertos/task.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
-#include "wav/WavHeader.h"
-#include "types/DownloadSource.h"
-#include "types/AudioTaskState.h"
 #include "dataStream/DataStream.h"
+#include "types/AudioTaskState.h"
+#include "types/DownloadSource.h"
+#include "wav/WavHeader.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -45,6 +45,8 @@ public:
   }
 
 private:
+  static constexpr size_t WAV_HEADER_SIZE = 44;
+
   StandardAudioConfig _config;
   Preferences _preferences;
 
@@ -95,7 +97,8 @@ private:
   void drainRingBuffer();
 
   void play(const char* path, const DownloadSource downloadSource);
-  void playAudio();
+  void playAudio(WavHeader& wavHeader);
+  bool readWavHeader(WavHeader& wavHeader);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
   void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
   bool writeI2S(uint8_t* data, size_t size);

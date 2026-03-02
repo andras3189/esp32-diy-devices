@@ -257,7 +257,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 
     if (br == 0) {
       zeroRead++;
-      vTaskDelay(pdMS_TO_TICKS(50));
+      vTaskDelay(pdMS_TO_TICKS(10));
     } else {
       zeroRead = 0;
       vTaskDelay(pdMS_TO_TICKS(5));
@@ -358,7 +358,34 @@ void StandardAudioModule::audioTask(void* arg) {
     Serial.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
     Serial.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
-    self->playAudio();
+
+    // wait for download running
+    while (_downloadState == AudioTaskState::REQUEST_START || _downloadState == AudioTaskState::STARTING) {
+      vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    // wait for prebuffer
+    unsigned long waitStart = millis();
+    while (true) {
+      int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+      // file size is known here already from download task
+      if (ringBufferAvailable >= PREBUFFER_SIZE || ringBufferAvailable == _fileSize || _downloadState == AudioTaskState::STOPPED) {
+        break;
+      }
+      vTaskDelay(pdMS_TO_TICKS(50));
+    }
+    unsigned long waitEnd = millis();
+    Serial.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
+
+    setPlayState(AudioTaskState::RUNNING);
+
+    // read wav header
+    WavHeader wavHeader;
+    bool wavHeaderRead = readWavHeader(wavHeader);
+    if (wavHeaderRead) {
+      updateI2SConfig(wavHeader.sampleRate, wavHeader.numChannels);
+      self->playAudio(wavHeader);
+    }
 
     // dma_desc_num * dma_frame_num * bytes per frame
     // 10 * 300 * (mono ? 2 : 4)
@@ -380,63 +407,11 @@ void StandardAudioModule::audioTask(void* arg) {
   }
 }
 
-void StandardAudioModule::playAudio() {
-  size_t targetSize;
-
-  while (_downloadState == AudioTaskState::REQUEST_START || _downloadState == AudioTaskState::STARTING) {
-    vTaskDelay(pdMS_TO_TICKS(50));
-  }
-
-  int bytesToPlay = _fileSize;
+void StandardAudioModule::playAudio(WavHeader& wavHeader) {
+  int bytesToPlay = _fileSize - WAV_HEADER_SIZE;
   int bytesPlayed = 0;
   int zeroRead = 0;
-
-#if DEBUG_AUDIO == 1
-  unsigned long waitStart = millis();
-#endif
-  while (true) {
-    int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-    if (ringBufferAvailable >= PREBUFFER_SIZE || ringBufferAvailable == bytesToPlay || _downloadState == AudioTaskState::STOPPED) {
-      break;
-    }
-    vTaskDelay(pdMS_TO_TICKS(50));
-  }
-#if DEBUG_AUDIO == 1
-  unsigned long waitEnd = millis();
-  Serial.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
-#endif
-
-  setPlayState(AudioTaskState::RUNNING);
   _bufUsed = 0;
-
-  // read wav header
-  WavHeader header;
-  size_t headerRead = 0;
-  while (_playState != AudioTaskState::STOPPED && headerRead < 44 && zeroRead < MAX_PLAY_ZERO_READ) {
-    size_t br = readRingBuffer(44 - headerRead, _buf);
-    if (br > 0) {
-      memcpy(((uint8_t*)&header) + headerRead, _buf, br);
-      headerRead += br;
-      zeroRead = 0;
-    }
-    if (br == 0) {
-      vTaskDelay(pdMS_TO_TICKS(10));
-      zeroRead++;
-    }
-    if (_playState == AudioTaskState::REQUEST_STOP) {
-      break;
-    }
-  }
-  if (headerRead != 44) {
-    Serial.println("Failed to read wav header");
-    return;
-  }
-
-  Serial.printf("WAV: %u Hz, %u channels, %u bits\n", header.sampleRate, header.numChannels, header.bitsPerSample);
-
-  updateI2SConfig(header.sampleRate, header.numChannels);
-
-  bytesToPlay -= headerRead;
 
   while (_playState != AudioTaskState::STOPPED && bytesToPlay > 0 && zeroRead < MAX_PLAY_ZERO_READ) {
 
@@ -469,13 +444,12 @@ void StandardAudioModule::playAudio() {
 
     _bufUsed += br;
 
-    uint16_t frameSize = (header.bitsPerSample / 8) * header.numChannels;
+    uint16_t frameSize = (wavHeader.bitsPerSample / 8) * wavHeader.numChannels;
     size_t bytesToProcess = (_bufUsed / frameSize) * frameSize;
-
-    // vTaskDelay(pdMS_TO_TICKS(300));
+    size_t targetSize;
 
     if (bytesToProcess > 0) {
-      processSamples(bytesToProcess, bytesToPlay, bytesPlayed, header);
+      processSamples(bytesToProcess, bytesToPlay, bytesPlayed, wavHeader);
       _targetBuf = _buf;
       targetSize = bytesToProcess;
       zeroRead = 0;
@@ -491,6 +465,7 @@ void StandardAudioModule::playAudio() {
       break;
     }
 
+    // copy remaining data to beginning of buffer
     if (bytesToProcess > 0) {
       size_t leftover = _bufUsed - bytesToProcess;
       if (leftover > 0) {
@@ -504,6 +479,34 @@ void StandardAudioModule::playAudio() {
     bytesToPlay -= bytesToProcess;
     bytesPlayed += bytesToProcess;
   }
+}
+
+bool StandardAudioModule::readWavHeader(WavHeader& wavHeader) {
+  int zeroRead = 0;
+  size_t headerRead = 0;
+
+  while (_playState != AudioTaskState::STOPPED && headerRead < WAV_HEADER_SIZE && zeroRead < MAX_PLAY_ZERO_READ) {
+    size_t br = readRingBuffer(WAV_HEADER_SIZE - headerRead, _buf);
+    if (br > 0) {
+      memcpy(((uint8_t*)&wavHeader) + headerRead, _buf, br);
+      headerRead += br;
+      zeroRead = 0;
+    }
+    if (br == 0) {
+      vTaskDelay(pdMS_TO_TICKS(10));
+      zeroRead++;
+    }
+    if (_playState == AudioTaskState::REQUEST_STOP) {
+      return false;
+    }
+  }
+  if (headerRead != WAV_HEADER_SIZE) {
+    Serial.println("Failed to read wav header");
+    return false;
+  }
+
+  Serial.printf("WAV: %u Hz, %u channels, %u bits\n", wavHeader.sampleRate, wavHeader.numChannels, wavHeader.bitsPerSample);
+  return true;
 }
 
 size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) {
