@@ -500,6 +500,10 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     if (strcmp(buf, "status_update") == 0) {
       sendStatusUpdate();
     }
+
+    if (strcmp(buf, "telemetry_update") == 0) {
+      sendTelemetry();
+    }
   }
 }
 
