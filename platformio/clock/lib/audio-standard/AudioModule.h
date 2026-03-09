@@ -8,8 +8,8 @@
 class AudioModule {
 public:
   virtual ~AudioModule() = default;
-  virtual void playFile(const char* path) {}
-  virtual void playHost(const char* url) {}
+  virtual void playFile(const char* path, int sinkIndex) {}
+  virtual void playHost(const char* url, int sinkIndex) {}
   virtual void pause() {}
   virtual void stop() {}
   virtual void setVolume(uint8_t volume) {}

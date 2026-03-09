@@ -35,7 +35,7 @@ void ExtendedAudioModule::loop() {
   }
 }
 
-void ExtendedAudioModule::playFile(const char* path) {
+void ExtendedAudioModule::playFile(const char* path, int sinkIndex) {
   if (!path) {
     return;
   }
@@ -49,7 +49,7 @@ void ExtendedAudioModule::playFile(const char* path) {
   setPlayState(AudioTaskState::RUNNING);
 }
 
-void ExtendedAudioModule::playHost(const char* url) {
+void ExtendedAudioModule::playHost(const char* url, int sinkIndex) {
   if (!url) {
     return;
   }

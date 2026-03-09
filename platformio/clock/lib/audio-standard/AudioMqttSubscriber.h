@@ -25,4 +25,6 @@ protected:
   char _playFileTopic[50];
   char _playHostTopic[50];
   char _setVolumeTopic[50];
+private:
+  int getSinkIndex(const char* topic, const char* baseTopic);
 };

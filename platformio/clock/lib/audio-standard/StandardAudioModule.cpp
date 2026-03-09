@@ -107,22 +107,32 @@ void StandardAudioModule::loop() {
 
 // MAIN METHODS
 
-void StandardAudioModule::playFile(const char* path) {
-  play(path, DownloadSource::FILE);
+void StandardAudioModule::playFile(const char* path, int sinkIndex) {
+  play(path, DownloadSource::FILE, sinkIndex);
 }
 
-void StandardAudioModule::playHost(const char* url) {
-  play(url, DownloadSource::HOST);
+void StandardAudioModule::playHost(const char* url, int sinkIndex) {
+  play(url, DownloadSource::HOST, sinkIndex);
 }
 
-void StandardAudioModule::play(const char* path, const DownloadSource downloadSource) {
+void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex) {
   if (path == nullptr) {
     return;
   }
-  strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
-  _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
+  if (sinkIndex >= SINK_COUNT) {
+    return;
+  }
+  if (sinkIndex == -1) {
+    sinkIndex = SINK_COUNT - 1;
+  }
+  if ((_nextPlayingOnSink == -1 || _nextPlayingOnSink >= sinkIndex) &&
+      (_playingOnSink == -1 || _playingOnSink >= sinkIndex)) {
+    strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
+    _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
 
-  _nextDownloadSource = downloadSource;
+    _nextDownloadSource = downloadSource;
+    _nextPlayingOnSink = sinkIndex;
+  }
 }
 
 void StandardAudioModule::playNext() {
@@ -130,10 +140,15 @@ void StandardAudioModule::playNext() {
   _pathBuf[PATH_MAX_LEN - 1] = '\0';
 
   _downloadSource = _nextDownloadSource;
+  _playingOnSink = _nextPlayingOnSink;
+
   _nextPathBuf[0] = '\0';
   _nextDownloadSource = DownloadSource::EMPTY;
+  _nextPlayingOnSink = -1;
+
   setDownloadState(AudioTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);
+
   xTaskNotifyGive(_downloadTaskHandle);
   xTaskNotifyGive(_audioTaskHandle);
 }
@@ -219,6 +234,7 @@ void StandardAudioModule::downloadTask(void* arg) {
     if (_pathBuf[0] == '\0') {
       self->_downloadSource = DownloadSource::EMPTY;
       self->setDownloadState(AudioTaskState::STOPPED);
+      self->_playingOnSink = -1;
       continue;
     }
 
@@ -245,6 +261,7 @@ void StandardAudioModule::downloadTask(void* arg) {
 
     self->_downloadSource = DownloadSource::EMPTY;
     self->setDownloadState(AudioTaskState::STOPPED);
+    self->_playingOnSink = -1;
   }
 }
 
