@@ -61,7 +61,7 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
 
     _audioModule.playFile(path, sinkIndex);
   }
-  if (strncmp(topic, _playHostTopic, strlen(_playFileTopic)) == 0) {
+  if (strncmp(topic, _playHostTopic, strlen(_playHostTopic)) == 0) {
     if (length == 0) {
       Serial.println("Error: Play audio: empty payload");
       return;
@@ -77,13 +77,13 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
     memcpy(url, payload, length);
     url[length] = '\0';
 
-    int sinkIndex = getSinkIndex(topic, _playFileTopic);
+    int sinkIndex = getSinkIndex(topic, _playHostTopic);
 
     Serial.printf("Playing file from url: %s on Sink: %d\n", url, sinkIndex);
 
     _audioModule.playHost(url, sinkIndex);
   }
-  if (strcmp(topic, _setVolumeTopic) == 0) {
+  if (strncmp(topic, _setVolumeTopic, strlen(_setVolumeTopic)) == 0) {
     if (length == 0) {
       Serial.println("Error: Set volume: empty payload");
       return;
@@ -100,8 +100,10 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
     memcpy(volumeStr, payload, length);
     volumeStr[length] = '\0';
 
+    int sinkIndex = getSinkIndex(topic, _setVolumeTopic);
+
     int volume = atoi(volumeStr);
-    _audioModule.setVolume((uint8_t)volume);
+    _audioModule.setVolume((uint8_t)volume, sinkIndex);
   }
 }
 

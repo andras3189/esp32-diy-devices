@@ -12,10 +12,10 @@ public:
   virtual void playHost(const char* url, int sinkIndex) {}
   virtual void pause() {}
   virtual void stop() {}
-  virtual void setVolume(uint8_t volume) {}
-  virtual void increaseVolume() {}
-  virtual void decreaseVolume() {}
-  virtual uint8_t getVolume() const { return 0; }
+  virtual void setVolume(uint8_t volume, int sinkIndex) {}
+  virtual void increaseVolume(int sinkIndex) {}
+  virtual void decreaseVolume(int sinkIndex) {}
+  virtual uint8_t getVolume(int sinkIndex) const { return 0; }
   virtual const char* getPlayState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
   virtual const char* getDownloadState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
   virtual void setEventListener(AudioEventListener* listener) {
@@ -23,6 +23,7 @@ public:
   }
   virtual int getBufferUsed() const { return 0; }
   virtual uint32_t getBufferReadErrorCount() const { return 0; }
+  virtual uint8_t getSinkCount() const = 0;
 
 protected:
   AudioEventListener* _eventListener = nullptr;

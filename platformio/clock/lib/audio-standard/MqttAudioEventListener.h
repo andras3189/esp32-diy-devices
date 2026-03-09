@@ -10,7 +10,7 @@ public:
   explicit MqttAudioEventListener(MqttModule& mqtt, AudioStatusCollector& audioStatusCollector);
   void onPlayStateChanged(const char* playState) override;
   void onDownloadStateChanged(const char* downloadState) override;
-  void onVolumeChanged(uint8_t volume) override;
+  void onVolumeChanged(uint8_t volume, int sinkIndex) override;
   void loop();
 
 private:

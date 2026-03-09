@@ -20,7 +20,7 @@ void MqttAudioEventListener::onDownloadStateChanged(const char* downloadState) {
   scheduleSendStatusUpdate();
 }
 
-void MqttAudioEventListener::onVolumeChanged(uint8_t volume) {
+void MqttAudioEventListener::onVolumeChanged(uint8_t volume, int sinkIndex) {
   scheduleSendStatusUpdate();
 }
 

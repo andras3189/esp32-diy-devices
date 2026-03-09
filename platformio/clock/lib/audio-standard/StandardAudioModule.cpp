@@ -36,6 +36,14 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
   if (_buf_handle == NULL) {
     Serial.printf("Failed to create ring buffer\n");
   }
+
+  for (int i = 0; i < SINK_COUNT; i++) {
+    _volume[i] = 3;
+    _startVolume[i] = 3;
+    _targetVolume[i] = 3;
+    _lastTargetVolume[i] = 3;
+    _volumeChangeStartMs[i] = 0;
+  }
 }
 
 void StandardAudioModule::setup() {
@@ -63,38 +71,49 @@ void StandardAudioModule::setup() {
   digitalWrite(_config.sdPin, LOW);
 
   _preferences.begin("standardaudio", false);
-  _volume = _preferences.getUInt("volume", 5U);
-  _targetVolume = _volume;
-  _lastTargetVolume = _volume;
+
+  for (uint8_t i = 0; i < SINK_COUNT; i++) {
+    char key[10];
+    snprintf(key, sizeof(key), "volume%d", i);
+
+    _volume[i] = _preferences.getUInt(key, 5U);
+    _targetVolume[i] = _volume[i];
+    _lastTargetVolume[i] = _volume[i];
+    _startVolume[i] = _volume[i];
+    _volumeChangeStartMs[i] = 0;
+  }
 
   SPIFFS.begin();
 }
 
 void StandardAudioModule::loop() {
-  if (_targetVolume != _lastTargetVolume) {
-    _volumeChangeStartMs = millis();
-    _startVolume = _volume;
-    _lastTargetVolume = _targetVolume;
-  }
+  unsigned long now = millis();
 
-  if (_volume != _targetVolume) {
-    unsigned long elapsed = millis() - _volumeChangeStartMs;
+  for (uint8_t i = 0; i < SINK_COUNT; i++) {
+    if (_targetVolume[i] != _lastTargetVolume[i]) {
+      _volumeChangeStartMs[i] = now;
+      _startVolume[i] = _volume[i];
+      _lastTargetVolume[i] = _targetVolume[i];
+    }
 
-    if (elapsed >= _config.volumeChangeDurationMs) {
-      _volume = _targetVolume;
-      // Serial.printf("volume = %u\n", _volume);
-    } else {
-      int32_t totalChange = (int32_t)_targetVolume - _startVolume;
-      int32_t currentOffset = (totalChange * (int32_t)elapsed) / (int32_t)_config.volumeChangeDurationMs;
+    if (_volume[i] != _targetVolume[i]) {
+      unsigned long elapsed = now - _volumeChangeStartMs[i];
 
-      _volume = (uint8_t)(_startVolume + currentOffset);
-      // if (currentOffset != 0) {
-      //   Serial.printf("volume = %u\n", _volume);
-      // }
+      if (elapsed >= _config.volumeChangeDurationMs) {
+        _volume[i] = _targetVolume[i];
+        // Serial.printf("volume = %u\n", _volume[i]);
+      } else {
+        int32_t totalChange = (int32_t)_targetVolume[i] - _startVolume[i];
+        int32_t currentOffset = (totalChange * (int32_t)elapsed) / (int32_t)_config.volumeChangeDurationMs;
+
+        _volume[i] = (uint8_t)(_startVolume[i] + currentOffset);
+        // if (currentOffset != 0) {
+        //   Serial.printf("volume = %u\n", _volume[i]);
+        // }
+      }
     }
   }
 
-  unsigned long now = millis();
   if (_nextPathBuf[0] != '\0' && now - lastPlayCheckLoopMillis > PLAY_CHECK_LOOP_INTERVAL_MS) {
     if (_playState != AudioTaskState::STOPPED || _downloadState != AudioTaskState::STOPPED) {
       stop();
@@ -171,30 +190,52 @@ void StandardAudioModule::stop() {
   }
 }
 
-void StandardAudioModule::setVolume(uint8_t volume) {
-  if (volume == _targetVolume) {
+
+uint8_t StandardAudioModule::getVolume(int sinkIndex) const {
+  if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
+    sinkIndex = SINK_COUNT - 1;
+  }
+  return _targetVolume[sinkIndex];
+}
+
+void StandardAudioModule::setVolume(uint8_t volume, int sinkIndex) {
+  if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
+    sinkIndex = SINK_COUNT - 1;
+  }
+
+  if (volume == _targetVolume[sinkIndex]) {
     return;
   }
   if (volume > MAX_VOLUME) {
-    _targetVolume = MAX_VOLUME;
+    _targetVolume[sinkIndex] = MAX_VOLUME;
   } else if (volume < 0) {
-    _targetVolume = 0;
+    _targetVolume[sinkIndex] = 0;
   } else {
-    _targetVolume = volume;
+    _targetVolume[sinkIndex] = volume;
   }
   if (_eventListener) {
-    _eventListener->onVolumeChanged(_targetVolume);
+    _eventListener->onVolumeChanged(_targetVolume[sinkIndex], sinkIndex);
   }
-  _preferences.putUInt("volume", _targetVolume);
-  Serial.printf("Volume: %d\n", _targetVolume);
+  char volKey[10];
+  snprintf(volKey, sizeof(volKey), "volume%d", sinkIndex);
+  _preferences.putUInt(volKey, _targetVolume[sinkIndex]);
+  Serial.printf("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
 }
 
-void StandardAudioModule::increaseVolume() {
-  setVolume(_targetVolume + 1);
+void StandardAudioModule::increaseVolume(int sinkIndex) {
+  if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
+    sinkIndex = SINK_COUNT - 1;
+  }
+
+  setVolume(_targetVolume[sinkIndex] + 1, sinkIndex);
 }
 
-void StandardAudioModule::decreaseVolume() {
-  setVolume(_targetVolume - 1);
+void StandardAudioModule::decreaseVolume(int sinkIndex) {
+  if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
+    sinkIndex = SINK_COUNT - 1;
+  }
+
+  setVolume(_targetVolume[sinkIndex] - 1, sinkIndex);
 }
 
 void StandardAudioModule::setPlayState(AudioTaskState playState) {
@@ -203,11 +244,14 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
   if (_eventListener && changed) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
-#if DEBUG_AUDIO == 1
   if (changed) {
+    if (_playState == AudioTaskState::STOPPED) {
+      _playingOnSink = -1;
+    }
+#if DEBUG_AUDIO == 1
     Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
-  }
 #endif
+  }
 }
 
 void StandardAudioModule::setDownloadState(AudioTaskState downloadState) {
@@ -216,11 +260,14 @@ void StandardAudioModule::setDownloadState(AudioTaskState downloadState) {
   if (_eventListener && changed) {
     _eventListener->onDownloadStateChanged(AudioTaskStateUtil::getTaskStateName(_downloadState));
   }
-#if DEBUG_AUDIO == 1
   if (changed) {
+    if (_downloadState == AudioTaskState::STOPPED) {
+      _downloadSource = DownloadSource::EMPTY;
+    }
+#if DEBUG_AUDIO == 1
     Serial.printf("Download state: %s\n", AudioTaskStateUtil::getTaskStateName(downloadState));
-  }
 #endif
+  }
 }
 
 // DOWNLOAD METHODS
@@ -232,9 +279,7 @@ void StandardAudioModule::downloadTask(void* arg) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
     if (_pathBuf[0] == '\0') {
-      self->_downloadSource = DownloadSource::EMPTY;
       self->setDownloadState(AudioTaskState::STOPPED);
-      self->_playingOnSink = -1;
       continue;
     }
 
@@ -259,9 +304,7 @@ void StandardAudioModule::downloadTask(void* arg) {
     }
     }
 
-    self->_downloadSource = DownloadSource::EMPTY;
     self->setDownloadState(AudioTaskState::STOPPED);
-    self->_playingOnSink = -1;
   }
 }
 
@@ -604,7 +647,7 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
   uint8_t shiftAmount = 14;
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
-      s[i] = ((int32_t)scaleSample(s[i], _volume) * fadeCount) >> shiftAmount;
+      s[i] = ((int32_t)scaleSample(s[i], _volume[_playingOnSink]) * fadeCount) >> shiftAmount;
       if (i % wavHeader.numChannels == 0) {
         if (fadeIn) {
           if (fadeCount + 2 * wavHeader.numChannels <= MAX_FADE) {
@@ -621,7 +664,7 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
         }
       }
     } else {
-      s[i] = scaleSample(s[i], _volume);
+      s[i] = scaleSample(s[i], _volume[_playingOnSink]);
     }
   }
 }

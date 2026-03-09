@@ -94,7 +94,7 @@ void ExtendedAudioModule::stop() {
   _audio.stopSong();
 }
 
-void ExtendedAudioModule::setVolume(uint8_t volume) {
+void ExtendedAudioModule::setVolume(uint8_t volume, int sinkIndex) {
   if (volume > 21) {
     _volume = 21;
   } else if (volume < 0) {
@@ -104,18 +104,18 @@ void ExtendedAudioModule::setVolume(uint8_t volume) {
   }
   _audio.setVolume(_volume);
   if (_eventListener) {
-    _eventListener->onVolumeChanged(_volume);
+    _eventListener->onVolumeChanged(_volume, sinkIndex);
   }
   _preferences.putUInt("volume", _volume);
   Serial.printf("Volume: %d\n", _volume);
 }
 
-void ExtendedAudioModule::increaseVolume() {
-  setVolume(_volume + 1);
+void ExtendedAudioModule::increaseVolume(int sinkIndex) {
+  setVolume(_volume + 1, sinkIndex);
 }
 
-void ExtendedAudioModule::decreaseVolume() {
-  setVolume(_volume - 1);
+void ExtendedAudioModule::decreaseVolume(int sinkIndex) {
+  setVolume(_volume - 1, sinkIndex);
 }
 
 void ExtendedAudioModule::setPlayState(AudioTaskState playState) {

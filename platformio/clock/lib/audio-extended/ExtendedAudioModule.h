@@ -17,10 +17,10 @@ public:
   void playSpeechOpenAi(const char* apiKey, const char* text);
   void pause() override;
   void stop() override;
-  void setVolume(uint8_t volume) override;
-  void increaseVolume() override;
-  void decreaseVolume() override;
-  uint8_t getVolume() const override {
+  void setVolume(uint8_t volume, int sinkIndex) override;
+  void increaseVolume(int sinkIndex) override;
+  void decreaseVolume(int sinkIndex) override;
+  uint8_t getVolume(int sinkIndex) const override {
     return _volume;
   }
   const char* getPlayState() const override {

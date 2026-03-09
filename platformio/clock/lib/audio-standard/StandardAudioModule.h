@@ -25,12 +25,10 @@ public:
   void playHost(const char* url, int sinkIndex) override;
   void pause() override;
   void stop() override;
-  void setVolume(uint8_t volume) override;
-  void increaseVolume() override;
-  void decreaseVolume() override;
-  uint8_t getVolume() const override {
-    return _targetVolume;
-  }
+  void setVolume(uint8_t volume, int sinkIndex) override;
+  void increaseVolume(int sinkIndex) override;
+  void decreaseVolume(int sinkIndex) override;
+  uint8_t getVolume(int sinkIndex) const override;
   const char* getPlayState() const override {
     return AudioTaskStateUtil::getTaskStateName(_playState);
   }
@@ -43,9 +41,13 @@ public:
   uint32_t getBufferReadErrorCount() const override {
     return _bufReadErrorCount;
   }
+  uint8_t getSinkCount() const override {
+    return SINK_COUNT;
+  }
 
 private:
   static constexpr size_t WAV_HEADER_SIZE = 44;
+  static constexpr int SINK_COUNT = 5;
 
   StandardAudioConfig _config;
   Preferences _preferences;
@@ -56,11 +58,11 @@ private:
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile AudioTaskState _downloadState = AudioTaskState::STOPPED;
   volatile int _fileSize = 0;
-  volatile uint8_t _volume = 3;
-  uint8_t _startVolume = 3;
-  uint8_t _targetVolume = 3;
-  uint8_t _lastTargetVolume = 3;
-  unsigned long _volumeChangeStartMs = 0;
+  volatile uint8_t _volume[SINK_COUNT];
+  uint8_t _startVolume[SINK_COUNT];
+  uint8_t _targetVolume[SINK_COUNT];
+  uint8_t _lastTargetVolume[SINK_COUNT];
+  unsigned long _volumeChangeStartMs[SINK_COUNT];
   uint8_t* _inBuf;
   uint8_t* _buf;
   uint8_t* _zeroBuf;
@@ -82,7 +84,6 @@ private:
   const size_t MAX_PLAY_ZERO_READ = 2048;
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
-  static constexpr int SINK_COUNT = 5;
 
   unsigned long lastPlayCheckLoopMillis = 0;
   static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;
@@ -90,8 +91,8 @@ private:
   char _pathBuf[PATH_MAX_LEN] = {0};
   char _nextPathBuf[PATH_MAX_LEN] = {0};
   volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
-  volatile DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
-  int _playingOnSink = -1;
+  DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
+  volatile int _playingOnSink = -1;
   int _nextPlayingOnSink = -1;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 

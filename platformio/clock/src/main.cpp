@@ -622,10 +622,10 @@ static void handleClick(int index) {
     audioModule.stop();
   }
   if (index == 3) {
-    audioModule.decreaseVolume();
+    audioModule.decreaseVolume(-1);
   }
   if (index == 4) {
-    audioModule.increaseVolume();
+    audioModule.increaseVolume(-1);
   }
 
   /*if (index == 0) {
@@ -645,10 +645,10 @@ static void handleDoubleClick(int index) {
 
   // TODO replace buttons for audio with mqtt
   if (index == 3) {
-    audioModule.setVolume(audioModule.getVolume() - 5);
+    audioModule.setVolume(audioModule.getVolume(-1) - 5, -1);
   }
   if (index == 4) {
-    audioModule.setVolume(audioModule.getVolume() + 5);
+    audioModule.setVolume(audioModule.getVolume(-1) + 5, -1);
   }
 }
 
