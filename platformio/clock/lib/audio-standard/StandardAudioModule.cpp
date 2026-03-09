@@ -93,6 +93,16 @@ void StandardAudioModule::loop() {
       // }
     }
   }
+
+  unsigned long now = millis();
+  if (_nextPathBuf[0] != '\0' && now - lastPlayCheckLoopMillis > PLAY_CHECK_LOOP_INTERVAL_MS) {
+    if (_playState != AudioTaskState::STOPPED || _downloadState != AudioTaskState::STOPPED) {
+      stop();
+    } else {
+      playNext();
+    }
+    lastPlayCheckLoopMillis = now;
+  }
 }
 
 // MAIN METHODS
@@ -106,13 +116,22 @@ void StandardAudioModule::playHost(const char* url) {
 }
 
 void StandardAudioModule::play(const char* path, const DownloadSource downloadSource) {
-  if (_playState != AudioTaskState::STOPPED || _downloadState != AudioTaskState::STOPPED || path == nullptr) {
+  if (path == nullptr) {
     return;
   }
-  strncpy(_pathBuf, path, PATH_MAX_LEN - 1);
+  strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
+  _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
+
+  _nextDownloadSource = downloadSource;
+}
+
+void StandardAudioModule::playNext() {
+  strncpy(_pathBuf, _nextPathBuf, PATH_MAX_LEN - 1);
   _pathBuf[PATH_MAX_LEN - 1] = '\0';
 
-  _downloadSource = downloadSource;
+  _downloadSource = _nextDownloadSource;
+  _nextPathBuf[0] = '\0';
+  _nextDownloadSource = DownloadSource::EMPTY;
   setDownloadState(AudioTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);
   xTaskNotifyGive(_downloadTaskHandle);

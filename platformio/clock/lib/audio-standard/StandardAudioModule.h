@@ -83,9 +83,13 @@ private:
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
 
+  unsigned long lastPlayCheckLoopMillis = 0;
+  static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;
   static constexpr size_t PATH_MAX_LEN = 256;
   char _pathBuf[PATH_MAX_LEN] = {0};
+  char _nextPathBuf[PATH_MAX_LEN] = {0};
   volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
+  volatile DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
 
   void setPlayState(AudioTaskState playState);
@@ -99,6 +103,7 @@ private:
   void drainRingBuffer();
 
   void play(const char* path, const DownloadSource downloadSource);
+  void playNext();
   void playAudio(WavHeader& wavHeader);
   bool readWavHeader(WavHeader& wavHeader);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
