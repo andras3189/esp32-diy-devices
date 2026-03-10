@@ -138,14 +138,11 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
   if (path == nullptr) {
     return;
   }
-  if (sinkIndex >= SINK_COUNT) {
-    return;
-  }
-  if (sinkIndex == -1) {
+  if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
     sinkIndex = SINK_COUNT - 1;
   }
-  if ((_nextPlayingOnSink == -1 || _nextPlayingOnSink >= sinkIndex) &&
-      (_playingOnSink == -1 || _playingOnSink >= sinkIndex)) {
+  if ((_nextPlayingOnSink == -1 || _nextPlayingOnSink > sinkIndex) &&
+      (_playingOnSink == -1 || _playingOnSink > sinkIndex)) {
     strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
     _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
 
