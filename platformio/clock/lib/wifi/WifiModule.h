@@ -23,9 +23,12 @@ public:
 private:
   const char* _ssid;
   const char* _password;
+  uint8_t _bestBssid[6];
   unsigned long _wifiLoopInterval;
   unsigned long _lastWifiLoop = 0;
   uint32_t _wifiErrorCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
   bool _connected = false;
+
+  bool scanForBestBssid();
 };

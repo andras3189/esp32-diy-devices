@@ -17,10 +17,15 @@ void WifiModule::connectToWifi() {
       if (firstLoop || (previousWifiStatus != WL_DISCONNECTED && previousWifiStatus != WL_NO_SHIELD && previousWifiStatus != WL_STOPPED)) {
         Serial.println("Connecting to WiFi");
         WiFi.mode(WIFI_MODE_STA);
-        WiFi.begin(_ssid, _password);
+        if (scanForBestBssid()) {
+          WiFi.begin(_ssid, _password, 0, _bestBssid);
+        } else {
+          WiFi.begin(_ssid, _password);
+        }
+
         WiFi.setAutoReconnect(true);
-        // disabling sleep will increase rssi but also device
-        // temperature WiFi.setSleep(false);
+        // disabling sleep will increase rssi but also device temperature
+        // WiFi.setSleep(false);
       } else {
         delay(1000);
         failures++;
@@ -117,4 +122,64 @@ void WifiModule::loopWifi() {
 
 void WifiModule::setConnectionCallback(ConnectionCallback connectionCallback) {
   _connectionCallback = connectionCallback;
+}
+
+bool WifiModule::scanForBestBssid() {
+  Serial.println("Scanning wifi networks...");
+
+  int n = WiFi.scanNetworks(false, true, false, 300, 0, _ssid);
+  Serial.println("Wifi scan finished");
+
+  int bestRssi = -100;
+  bool found = false;
+
+  if (n <= 0) {
+    Serial.println("No networks found.");
+    return false;
+  } else {
+    Serial.printf("%i networks found:\n", n);
+    for (int i = 0; i < n; ++i) {
+      Serial.print(i);
+      Serial.print(": ");
+      Serial.print(WiFi.SSID(i));
+      Serial.print(" (");
+      Serial.print(WiFi.RSSI(i));
+      Serial.print(")");
+      Serial.print(" BSSID:");
+      Serial.print(WiFi.BSSIDstr(i).c_str());
+      Serial.println((WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? " " : "*");
+      delay(10);
+    }
+    Serial.println("");
+  }
+
+  for (int i = 0; i < n; ++i) {
+    int currentRssi = WiFi.RSSI(i);
+
+    if (currentRssi > bestRssi) {
+      bestRssi = currentRssi;
+
+      uint8_t* bssidPtr = WiFi.BSSID(i);
+      memcpy(_bestBssid, bssidPtr, 6);
+
+      found = true;
+    }
+  }
+
+  WiFi.scanDelete();
+
+  if (found) {
+    Serial.print("Best BSSID: ");
+    for (int i = 0; i < 6; i++) {
+      if (_bestBssid[i] < 0x10) {
+        Serial.print("0");
+      }
+      Serial.print(_bestBssid[i], HEX);
+      if (i < 5) {
+        Serial.print(":");
+      }
+    }
+    Serial.println();
+  }
+  return found;
 }

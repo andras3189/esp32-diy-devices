@@ -40,8 +40,8 @@
 #endif
 #include "secrets-mqtt-server-prod-ssl.h"
 // #include "secrets-mqtt-server-prod.h"
-#include "secrets-network-iot.h"
-// #include "secrets-network.h"
+// #include "secrets-network-iot.h"
+#include "secrets-network.h"
 #include "secrets-openai.h"
 
 // 0: play wav files with esp idf
