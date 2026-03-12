@@ -47,7 +47,7 @@ public:
 
 private:
   static constexpr size_t WAV_HEADER_SIZE = 44;
-  static constexpr int SINK_COUNT = 5;
+  static constexpr int SINK_COUNT = 10;
 
   StandardAudioConfig _config;
   Preferences _preferences;
