@@ -567,6 +567,11 @@ bool StandardAudioModule::readWavHeader(WavHeader& wavHeader) {
   int zeroRead = 0;
   size_t headerRead = 0;
 
+  int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+  if (_downloadState == AudioTaskState::STOPPED && ringBufferAvailable < WAV_HEADER_SIZE) {
+    return false;
+  }
+
   while (_playState != AudioTaskState::STOPPED && headerRead < WAV_HEADER_SIZE && zeroRead < MAX_PLAY_ZERO_READ) {
     size_t br = readRingBuffer(WAV_HEADER_SIZE - headerRead, _buf);
     if (br > 0) {
