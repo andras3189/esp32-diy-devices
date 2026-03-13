@@ -138,6 +138,12 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
   if (path == nullptr) {
     return;
   }
+
+  size_t len = strlen(path);
+  if (len < 4 || strcasecmp(path + len - 4, ".wav") != 0) {
+    Serial.println("Error: Only wav files are supported");
+    return;
+  }
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
     sinkIndex = SINK_COUNT - 1;
   }
