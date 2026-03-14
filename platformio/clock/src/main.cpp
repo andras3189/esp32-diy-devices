@@ -8,6 +8,14 @@
 
 #include <esp_system.h>
 
+#if NEOPIXEL == 1
+#include <Adafruit_NeoPixel.h>
+#include "RgbLedModule.h"
+#include "RgbLedMqttSubscriber.h"
+#include "MqttRgbLedEventListener.h"
+#include "RgbLedStatusCollector.h"
+#endif
+
 #include "ClockModule.h"
 #include "ClockMqttSubscriber.h"
 #include "ClockStatusCollector.h"
@@ -61,11 +69,11 @@
 #endif
 
 #ifndef DEBUG_RING_BUFFER
-  #define DEBUG_RING_BUFFER 0
+#define DEBUG_RING_BUFFER 0
 #endif
 
 #ifndef DEBUG_AUDIO
-  #define DEBUG_AUDIO 0
+#define DEBUG_AUDIO 0
 #endif
 
 #if EXTENDED_AUDIO == 1
@@ -264,6 +272,13 @@ AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
 AudioStatusCollector audioStatusCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
+#if NEOPIXEL == 1
+RgbLedModule onBoardRgbLedModule(1, 48, "rgbLed");
+RgbLedMqttSubscriber onBoardRgbLedMqttSubsriber(mqttModule, onBoardRgbLedModule, MQTT_TOPIC);
+RgbLedStatusCollector onBoardRgbLedStatusCollector(onBoardRgbLedModule);
+MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStatusCollector);
+#endif
+
 // function definitions
 void printDeviceData();
 void aquireMacAddress();
@@ -275,7 +290,7 @@ void sendStatusUpdate();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
 void mqttConnectionCallback(MqttModule::ConnectionResult);
 void mqttMessageSendCallback(bool);
-void updateErrorMessage();
+void updateErrorDisplay();
 void greenLedTurnOn();
 void greenLedTurnOff();
 // void testUpdateErrorMessage();
@@ -294,6 +309,11 @@ void setup() {
   printDeviceData();
   // aquireMacAddress();
   checkMenuconfigSettings();
+
+#if NEOPIXEL == 1
+  // neopixel
+  onBoardRgbLedModule.setup();
+#endif
 
   // display
 #if ALL_PERIPHERIALS == 1
@@ -319,11 +339,17 @@ void setup() {
 #if ALL_PERIPHERIALS == 1
   clockModule.setText("WIFI", true);
 #endif
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.setColor(0, 255, 0, 0);
+#endif
   wifiModule.connectToWifi();
 
   // system time
 #if ALL_PERIPHERIALS == 1
   clockModule.setText("NTP ", true);
+#endif
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.setColor(0, 0, 0, 255);
 #endif
   systemTimeModule.setup(wifiModule);
 
@@ -331,10 +357,17 @@ void setup() {
 #if ALL_PERIPHERIALS == 1
   clockModule.setText("MQTT", true);
 #endif
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.setColor(0, 255, 255, 0);
+#endif
   espClientSsl.setCACert(MQTT_CA_CERT);
   // espClientSsl.setInsecure(); // when MQTT_BROKER is an ip, only works with insecure
   mqttModule.setup();
   setupMqttTopics();
+
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.clear();
+#endif
 
   mqttModule.setConnectionCallback(mqttConnectionCallback);
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
@@ -352,6 +385,11 @@ void setup() {
 
   // sht40
   sht40Module.setup();
+#endif
+
+#if NEOPIXEL == 1
+  // neopixel
+  onBoardRgbLedModule.setEventListener(&onBoardRgbLedEventListener);
 #endif
 
   // audio
@@ -407,6 +445,11 @@ void loop() {
   }
 #endif
 
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.loop();
+  onBoardRgbLedEventListener.loop();
+#endif
+
   // outputs
   if (millis() - greenLedLastOnTime > greenLedKeepOnTime) {
     greenLedTurnOff();
@@ -424,7 +467,8 @@ void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
     Serial.println("red on");
     break;
   }
-  updateErrorMessage();
+  updateErrorDisplay();
+
 }
 
 void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
@@ -436,7 +480,7 @@ void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
     Serial.println("yellow on");
     break;
   }
-  updateErrorMessage();
+  updateErrorDisplay();
 }
 
 void mqttMessageSendCallback(bool success) {
@@ -472,6 +516,13 @@ void setupMqttTopics() {
   audioMqttSubscriber.getTopics(&audioTopics, &audioTopicCount);
   mqttModule.addTopics(audioTopics, audioTopicCount);
 
+#if NEOPIXEL == 1
+  const char** onBoardRgbLedTopics;
+  size_t onBoardRgbLedTopicCount;
+  onBoardRgbLedMqttSubsriber.getTopics(&onBoardRgbLedTopics, &onBoardRgbLedTopicCount);
+  mqttModule.addTopics(onBoardRgbLedTopics, onBoardRgbLedTopicCount);
+#endif
+
   // general topics
   static const char* generalTopics[1];
   snprintf(generalCommandTopic, sizeof(generalCommandTopic), "%s/%s", MQTT_TOPIC, "command");
@@ -483,6 +534,9 @@ void setupMqttTopics() {
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
 #if ALL_PERIPHERIALS == 1
   clockMqttSubscriber.mqttCallback(topic, payload, length);
+#endif
+#if NEOPIXEL == 1
+  onBoardRgbLedMqttSubsriber.mqttCallback(topic, payload, length);
 #endif
   commonAudioMqttSubscriber.mqttCallback(topic, payload, length);
   audioMqttSubscriber.mqttCallback(topic, payload, length);
@@ -520,6 +574,10 @@ void sendStatusUpdate() {
 #endif
   audioStatusCollector.getStatus(doc);
 
+#if NEOPIXEL == 1
+  onBoardRgbLedStatusCollector.getStatus(doc);
+#endif
+
   doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
   char statusPayload[512];
@@ -527,13 +585,23 @@ void sendStatusUpdate() {
   mqttModule.sendMqttMessageSilent("status", statusPayload);
 }
 
-void updateErrorMessage() {
+void updateErrorDisplay() {
 #if ALL_PERIPHERIALS == 1
   if (!wifiModule.isConnected()) {
     clockModule.setText("WIFI", true);
+#if NEOPIXEL == 1
+    onBoardRgbLedModule.setColor(0, 255, 0, 0);
+#endif
   } else if (!mqttModule.isConnected()) {
     clockModule.setText("MQTT", true);
+#if NEOPIXEL == 1
+    onBoardRgbLedModule.setColor(0, 255, 255, 0);
+#endif
   } else {
+#if NEOPIXEL == 1
+    onBoardRgbLedModule.clear();
+
+#endif
     clockModule.setText("");
   }
 #endif
@@ -772,49 +840,49 @@ const char* resetReasonToStr(esp_reset_reason_t reason) {
 }
 
 void checkMenuconfigSettings() {
-    Serial.println("--- Menuconfig settings ---");
+  Serial.println("--- Menuconfig settings ---");
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET
-        Serial.printf("Brownout flag: %d\n", CONFIG_ESP_BROWNOUT_DET);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET
+  Serial.printf("Brownout flag: %d\n", CONFIG_ESP_BROWNOUT_DET);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL
-        Serial.printf("Brownout level setting: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL
+  Serial.printf("Brownout level setting: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1);
+#endif
 
-    #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0
-        Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0);
-    #endif
+#ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0
+  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0);
+#endif
 
-    #ifdef CONFIG_ESP_INT_WDT_TIMEOUT_MS
-        Serial.printf("Interrupt WDT timeout: %d ms\n", CONFIG_ESP_INT_WDT_TIMEOUT_MS);
-    #endif
+#ifdef CONFIG_ESP_INT_WDT_TIMEOUT_MS
+  Serial.printf("Interrupt WDT timeout: %d ms\n", CONFIG_ESP_INT_WDT_TIMEOUT_MS);
+#endif
 }
