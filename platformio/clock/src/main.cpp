@@ -9,11 +9,11 @@
 #include <esp_system.h>
 
 #if NEOPIXEL == 1
-#include <Adafruit_NeoPixel.h>
+#include "MqttRgbLedEventListener.h"
 #include "RgbLedModule.h"
 #include "RgbLedMqttSubscriber.h"
-#include "MqttRgbLedEventListener.h"
 #include "RgbLedStatusCollector.h"
+#include <Adafruit_NeoPixel.h>
 #endif
 
 #include "ClockModule.h"
@@ -248,14 +248,14 @@ StandardAudioConfig audioConfig{
     .bclkPin = 12,
     .lrcPin = 13,
     .sdPin = 27,
-    .volumeChangeDurationMs=volumeChangeDurationMs};
+    .volumeChangeDurationMs = volumeChangeDurationMs};
 #else
 StandardAudioConfig audioConfig{
     .doutPin = 25,
     .bclkPin = 27,
     .lrcPin = 26,
     .sdPin = 17,
-    .volumeChangeDurationMs=volumeChangeDurationMs};
+    .volumeChangeDurationMs = volumeChangeDurationMs};
 #endif
 #elif ESP_TARGET == 1
 StandardAudioConfig audioConfig{
@@ -263,7 +263,7 @@ StandardAudioConfig audioConfig{
     .bclkPin = 13,
     .lrcPin = 14,
     .sdPin = 11,
-    .volumeChangeDurationMs=volumeChangeDurationMs};
+    .volumeChangeDurationMs = volumeChangeDurationMs};
 #endif
 StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC);
@@ -468,7 +468,6 @@ void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
     break;
   }
   updateErrorDisplay();
-
 }
 
 void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
@@ -826,16 +825,26 @@ void greenLedTurnOff() {
 
 const char* resetReasonToStr(esp_reset_reason_t reason) {
   switch (reason) {
-    case ESP_RST_POWERON:   return "POWERON";
-    case ESP_RST_SW:        return "SOFTWARE";
-    case ESP_RST_PANIC:     return "PANIC";
-    case ESP_RST_INT_WDT:   return "INT_WDT";
-    case ESP_RST_TASK_WDT:  return "TASK_WDT";
-    case ESP_RST_WDT:       return "WDT";
-    case ESP_RST_DEEPSLEEP: return "DEEPSLEEP";
-    case ESP_RST_BROWNOUT:  return "BROWNOUT";
-    case ESP_RST_SDIO:      return "SDIO";
-    default:                return "UNKNOWN";
+  case ESP_RST_POWERON:
+    return "POWERON";
+  case ESP_RST_SW:
+    return "SOFTWARE";
+  case ESP_RST_PANIC:
+    return "PANIC";
+  case ESP_RST_INT_WDT:
+    return "INT_WDT";
+  case ESP_RST_TASK_WDT:
+    return "TASK_WDT";
+  case ESP_RST_WDT:
+    return "WDT";
+  case ESP_RST_DEEPSLEEP:
+    return "DEEPSLEEP";
+  case ESP_RST_BROWNOUT:
+    return "BROWNOUT";
+  case ESP_RST_SDIO:
+    return "SDIO";
+  default:
+    return "UNKNOWN";
   }
 }
 
