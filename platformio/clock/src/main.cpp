@@ -557,6 +557,10 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
     if (strcmp(buf, "telemetry_update") == 0) {
       sendTelemetry();
     }
+
+    if (strcmp(buf, "restart") == 0) {
+      ESP.restart();
+    }
   }
 }
 
