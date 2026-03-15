@@ -52,12 +52,6 @@
 #include "secrets-network.h"
 #include "secrets-openai.h"
 
-// 0: play wav files with esp idf
-// 1: use ESP32-AudioI2S library
-#ifndef EXTENDED_AUDIO
-#define EXTENDED_AUDIO 0
-#endif
-
 // 0: esp32-wroom-32d
 // 1: esp32-s3-n16r8
 #ifndef ESP_TARGET
@@ -76,15 +70,9 @@
 #define DEBUG_AUDIO 0
 #endif
 
-#if EXTENDED_AUDIO == 1
-#include "ExtendedAudioConfig.h"
-#include "ExtendedAudioModule.h"
-#include "ExtendedAudioMqttSubscriber.h"
-#else
 #include "AudioMqttSubscriber.h"
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
-#endif
 #include "AudioStatusCollector.h"
 #include "MqttAudioEventListener.h"
 
@@ -215,32 +203,6 @@ PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
 
 // audio module
-#if EXTENDED_AUDIO == 1
-#if ESP_TARGET == 0
-#if ALL_PERIPHERIALS == 0
-ExtendedAudioConfig audioConfig{
-    .doutPin = 14,
-    .bclkPin = 12,
-    .lrcPin = 13,
-    .sdPin = 27};
-#else
-ExtendedAudioConfig audioConfig{
-    .doutPin = 25,
-    .bclkPin = 27,
-    .lrcPin = 26,
-    .sdPin = 17};
-#endif
-#elif ESP_TARGET == 1
-ExtendedAudioConfig audioConfig{
-    .doutPin = 12,
-    .bclkPin = 13,
-    .lrcPin = 14,
-    .sdPin = 11};
-#endif
-ExtendedAudioModule audioModule(audioConfig);
-ExtendedAudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC, OPENAI_API_KEY);
-ExtendedAudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC, OPENAI_API_KEY);
-#else
 #if ESP_TARGET == 0
 #if ALL_PERIPHERIALS == 0
 StandardAudioConfig audioConfig{
@@ -268,7 +230,6 @@ StandardAudioConfig audioConfig{
 StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
-#endif
 AudioStatusCollector audioStatusCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
