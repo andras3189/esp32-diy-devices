@@ -13,10 +13,7 @@ void MqttRgbLedEventListener::loop() {
   }
 }
 
-void MqttRgbLedEventListener::onEnabledChanged(bool enabled) {
-  scheduleSendStatusUpdate();
-}
-void MqttRgbLedEventListener::onBrightnessChanged(uint8_t brightness) {
+void MqttRgbLedEventListener::onOfflineBrightnessChanged(uint8_t offlineBrightness) {
   scheduleSendStatusUpdate();
 }
 void MqttRgbLedEventListener::onColorChanged(uint8_t n, uint8_t r, uint8_t g, uint8_t b) {

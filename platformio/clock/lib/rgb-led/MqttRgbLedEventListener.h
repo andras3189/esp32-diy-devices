@@ -9,8 +9,7 @@ class MqttRgbLedEventListener : public RgbLedEventListener {
 public:
   explicit MqttRgbLedEventListener(MqttModule& mqtt, RgbLedStatusCollector& statusCollector);
 
-  void onEnabledChanged(bool enabled) override;
-  void onBrightnessChanged(uint8_t brightness) override;
+  void onOfflineBrightnessChanged(uint8_t offlineBrightness) override;
   void onColorChanged(uint8_t n, uint8_t r, uint8_t g, uint8_t b) override;
 
   void loop();

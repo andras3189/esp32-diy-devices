@@ -5,8 +5,7 @@ RgbLedStatusCollector::RgbLedStatusCollector(RgbLedModule& rgbLedModule) : _rgbL
 
 void RgbLedStatusCollector::getStatus(JsonDocument& doc) {
   const char* name =_rgbLedModule.getName();
-  doc[name]["enabled"] = _rgbLedModule.isEnabled();
-  doc[name]["brightness"] = _rgbLedModule.getBrightness();
+  doc[name]["o_br"] = _rgbLedModule.getOfflineBrightness();
 
   uint32_t colorInt = _rgbLedModule.getColor(0);
 

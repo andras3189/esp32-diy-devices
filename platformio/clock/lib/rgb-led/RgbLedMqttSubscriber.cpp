@@ -4,8 +4,7 @@ RgbLedMqttSubscriber::RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule&
     : _mqttModule(mqttModule), _rgbLedModule(rgbLedModule), _baseTopic(baseTopic) {
   const char* name = rgbLedModule.getName();
   snprintf(_rootTopic, sizeof(_rootTopic), "%s/%s/%s/#", _baseTopic, "command/rgb", name);
-  snprintf(_setEnabledTopic, sizeof(_setEnabledTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "enabled");
-  snprintf(_setBrightnessTopic, sizeof(_setBrightnessTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "brightness");
+  snprintf(_setOfflineBrightnessTopic, sizeof(_setOfflineBrightnessTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "o_br");
   snprintf(_setColorTopic, sizeof(_setColorTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "color");
 
   _topics[_topicCount++] = _rootTopic;
@@ -17,27 +16,7 @@ void RgbLedMqttSubscriber::getTopics(const char*** topics, size_t* count) {
 }
 
 void RgbLedMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
-  if (strcmp(topic, _setEnabledTopic) == 0) {
-    if (length == 0) {
-      Serial.println("Error: Set rgb enabled: Empty payload");
-      return;
-    }
-
-    const size_t maxLength = 8;
-    if (length >= maxLength) {
-      Serial.println("Error: Set rgb enabled: Payload too long");
-      return;
-    }
-
-    char buf[maxLength];
-    memcpy(buf, payload, length);
-    buf[length] = '\0';
-
-    int enabled = atoi(buf);
-
-    _rgbLedModule.setEnabled(enabled != 0);
-  }
-  if (strcmp(topic, _setBrightnessTopic) == 0) {
+  if (strcmp(topic, _setOfflineBrightnessTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: Rgb led: Empty payload");
       return;
@@ -54,7 +33,7 @@ void RgbLedMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int
     buf[length] = '\0';
 
     int brightness = atoi(buf);
-    _rgbLedModule.setBrightness((uint8_t)brightness);
+    _rgbLedModule.setOfflineBrightness((uint8_t)brightness);
   }
   if (strncmp(topic, _setColorTopic, strlen(_setColorTopic)) == 0) {
     if (length == 0) {

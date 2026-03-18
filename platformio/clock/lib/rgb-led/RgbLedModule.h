@@ -12,15 +12,11 @@ public:
   void setup();
   void loop();
 
-  void setEnabled(bool enabled);
-  void setBrightness(uint8_t brightness);
+  void setOfflineBrightness(uint8_t offlineBrightness);
   void setColor(uint8_t n, uint8_t r, uint8_t g, uint8_t b);
-  void clear();
+  void setOfflineColor(uint8_t n, uint8_t r_target, uint8_t g_target, uint8_t b_target);
 
-  bool isEnabled() const {
-    return _enabled;
-  }
-  uint8_t getBrightness() const;
+  uint8_t getOfflineBrightness() const;
   uint32_t getColor(uint8_t n) const;
 
   const char* getName() {
@@ -33,7 +29,7 @@ private:
   Preferences _preferences;
   RgbLedEventListener* _eventListener = nullptr;
   Adafruit_NeoPixel _pixels;
+  uint8_t _offlineBrightness;
 
-  bool _enabled;
   const char* _name;
 };

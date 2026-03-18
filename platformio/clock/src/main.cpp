@@ -301,7 +301,7 @@ void setup() {
   clockModule.setText("WIFI", true);
 #endif
 #if NEOPIXEL == 1
-  onBoardRgbLedModule.setColor(0, 255, 0, 0);
+  onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
   wifiModule.connectToWifi();
 
@@ -310,7 +310,7 @@ void setup() {
   clockModule.setText("NTP ", true);
 #endif
 #if NEOPIXEL == 1
-  onBoardRgbLedModule.setColor(0, 0, 0, 255);
+  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 255);
 #endif
   systemTimeModule.setup(wifiModule);
 
@@ -319,7 +319,7 @@ void setup() {
   clockModule.setText("MQTT", true);
 #endif
 #if NEOPIXEL == 1
-  onBoardRgbLedModule.setColor(0, 255, 255, 0);
+  onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
   espClientSsl.setCACert(MQTT_CA_CERT);
   // espClientSsl.setInsecure(); // when MQTT_BROKER is an ip, only works with insecure
@@ -327,7 +327,7 @@ void setup() {
   setupMqttTopics();
 
 #if NEOPIXEL == 1
-  onBoardRgbLedModule.clear();
+  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
 #endif
 
   mqttModule.setConnectionCallback(mqttConnectionCallback);
@@ -554,16 +554,16 @@ void updateErrorDisplay() {
   if (!wifiModule.isConnected()) {
     clockModule.setText("WIFI", true);
 #if NEOPIXEL == 1
-    onBoardRgbLedModule.setColor(0, 255, 0, 0);
+    onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
   } else if (!mqttModule.isConnected()) {
     clockModule.setText("MQTT", true);
 #if NEOPIXEL == 1
-    onBoardRgbLedModule.setColor(0, 255, 255, 0);
+    onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
   } else {
 #if NEOPIXEL == 1
-    onBoardRgbLedModule.clear();
+    onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
 
 #endif
     clockModule.setText("");
