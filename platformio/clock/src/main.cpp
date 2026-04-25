@@ -52,14 +52,60 @@
 #include "secrets-network.h"
 #include "secrets-openai.h"
 
-// 0: esp32-wroom-32d
-// 1: esp32-s3-n16r8
-#ifndef ESP_TARGET
-#define ESP_TARGET 0
+#ifndef GREEN_LED_PIN
+#define GREEN_LED_PIN 0
 #endif
 
-#ifndef ALL_PERIPHERIALS
-#define ALL_PERIPHERIALS 0
+#ifndef CLOCK_ENABLED
+#define CLOCK_ENABLED 0
+#endif
+
+#ifndef CLOCK_CLK_PIN
+#define CLOCK_CLK_PIN 0
+#endif
+
+#ifndef CLOCK_DIO_PIN
+#define CLOCK_DIO_PIN 0
+#endif
+
+#ifndef SHT40_ENABLED
+#define SHT40_ENABLED 0
+#endif
+
+#ifndef SHT40_SDA_PIN
+#define SHT40_SDA_PIN 0
+#endif
+
+#ifndef SHT40_SCL_PIN
+#define SHT40_SCL_PIN 0
+#endif
+
+#ifndef PHOTORESISTOR_ENABLED
+#define PHOTORESISTOR_ENABLED 0
+#endif
+
+#ifndef PHOTORESISTOR_PIN
+#define PHOTORESISTOR_PIN 0
+#endif
+
+#ifndef BUTTON_COUNT
+#define BUTTON_COUNT 0
+#endif
+
+#ifndef AUDIO_DOUT_PIN
+#define AUDIO_DOUT_PIN 0
+#endif
+
+#ifndef AUDIO_BCLK_PIN
+#define AUDIO_BCLK_PIN 0
+#endif
+
+#ifndef AUDIO_LRC_PIN
+#define AUDIO_LRC_PIN 0
+#endif
+
+#ifndef AUDIO_SD_PIN
+#define AUDIO_SD_PIN 0
 #endif
 
 #ifndef DEBUG_RING_BUFFER
@@ -71,10 +117,10 @@
 #endif
 
 #include "AudioMqttSubscriber.h"
-#include "StandardAudioConfig.h"
-#include "StandardAudioModule.h"
 #include "AudioStatusCollector.h"
 #include "MqttAudioEventListener.h"
+#include "StandardAudioConfig.h"
+#include "StandardAudioModule.h"
 
 const bool debug = true;
 // const bool sendOffEvent = false;
@@ -99,39 +145,19 @@ char generalCommandTopic[50];
 // pins
 // const int redLedPin = 4;
 // const int yellowLedPin = 15;
-#if ESP_TARGET == 0
-const int greenLedPin = 2;
-const int clockClkPin = 18;
-const int clockDioPin = 19;
-const int sht40SdaPin = 21;
-const int sht40SclPin = 22;
-const int photoresistorPin = 34;
-#elif ESP_TARGET == 1
-const int greenLedPin = 41;
-const int clockClkPin = 1;
-const int clockDioPin = 2;
-const int sht40SdaPin = 40;
-const int sht40SclPin = 39;
-const int photoresistorPin = 3;
-#endif
+const int greenLedPin = GREEN_LED_PIN;
+const int clockClkPin = CLOCK_CLK_PIN;
+const int clockDioPin = CLOCK_DIO_PIN;
+const int sht40SdaPin = SHT40_SDA_PIN;
+const int sht40SclPin = SHT40_SCL_PIN;
+const int photoresistorPin = PHOTORESISTOR_PIN;
 
 // buttons
-#if ESP_TARGET == 0
-#if ALL_PERIPHERIALS == 1
-const uint8_t buttonCount = 5;
-const int buttonPins[buttonCount] = {14, 16, 32, 33, 13};
+const uint8_t buttonCount = BUTTON_COUNT;
+#if BUTTON_COUNT > 0
+const int buttonPins[buttonCount] = {BUTTON_PINS};
 #else
-const uint8_t buttonCount = 0;
-const int buttonPins[buttonCount] = {};
-#endif
-#elif ESP_TARGET == 1
-#if ALL_PERIPHERIALS == 1
-const uint8_t buttonCount = 5;
-const int buttonPins[buttonCount] = {4, 5, 6, 7, 8};
-#else
-const uint8_t buttonCount = 0;
-const int buttonPins[buttonCount] = {};
-#endif
+const int buttonPins[0] = {};
 #endif
 OneButton buttons[buttonCount];
 
@@ -203,30 +229,12 @@ PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
 
 // audio module
-#if ESP_TARGET == 0
-#if ALL_PERIPHERIALS == 0
 StandardAudioConfig audioConfig{
-    .doutPin = 14,
-    .bclkPin = 12,
-    .lrcPin = 13,
-    .sdPin = 27,
+    .doutPin = AUDIO_DOUT_PIN,
+    .bclkPin = AUDIO_BCLK_PIN,
+    .lrcPin = AUDIO_LRC_PIN,
+    .sdPin = AUDIO_SD_PIN,
     .volumeChangeDurationMs = volumeChangeDurationMs};
-#else
-StandardAudioConfig audioConfig{
-    .doutPin = 25,
-    .bclkPin = 27,
-    .lrcPin = 26,
-    .sdPin = 17,
-    .volumeChangeDurationMs = volumeChangeDurationMs};
-#endif
-#elif ESP_TARGET == 1
-StandardAudioConfig audioConfig{
-    .doutPin = 12,
-    .bclkPin = 13,
-    .lrcPin = 14,
-    .sdPin = 11,
-    .volumeChangeDurationMs = volumeChangeDurationMs};
-#endif
 StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
@@ -277,7 +285,7 @@ void setup() {
 #endif
 
   // display
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setup();
   clockModule.setText("0000", true);
 #endif
@@ -297,7 +305,7 @@ void setup() {
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setText("WIFI", true);
 #endif
 #if NEOPIXEL == 1
@@ -306,7 +314,7 @@ void setup() {
   wifiModule.connectToWifi();
 
   // system time
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setText("NTP ", true);
 #endif
 #if NEOPIXEL == 1
@@ -315,7 +323,7 @@ void setup() {
   systemTimeModule.setup(wifiModule);
 
   // mqtt
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setText("MQTT", true);
 #endif
 #if NEOPIXEL == 1
@@ -335,7 +343,7 @@ void setup() {
   mqttModule.setMqttCallback(mqttCallback);
 
   mqttModule.connectToMqttBroker(wifiModule);
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setText("8888", true);
 
   // display
@@ -358,13 +366,11 @@ void setup() {
   audioModule.setEventListener(&audioEventListener);
 
   // buttons
-#if ALL_PERIPHERIALS == 1
   for (int i = 0; i < buttonCount; i++) {
     buttons[i].setup(buttonPins[i], INPUT_PULLUP, true);
     // buttons[i].setClickMs(200);
   }
   attachButtonHandlers();
-#endif
 
   delay(200);
 
@@ -372,7 +378,7 @@ void setup() {
   sendStatusUpdate();
   sendTelemetry();
 
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockModule.setText("");
 #endif
 }
@@ -384,13 +390,17 @@ void loop() {
   // mqtt connection loop + check
   mqttModule.loopMqtt(wifiModule);
 
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   // clock
   clockModule.loop();
+#endif
 
+#if SHT40_ENABLED == 1
   // sht40
   sht40Module.loop();
+#endif
 
+#if PHOTORESISTOR_ENABLED == 1
   // photoresistor
   photoresistorModule.loop();
 #endif
@@ -399,12 +409,10 @@ void loop() {
   audioModule.loop();
   audioEventListener.loop();
 
-#if ALL_PERIPHERIALS == 1
   // inputs
   for (int i = 0; i < buttonCount; i++) {
     buttons[i].tick();
   }
-#endif
 
 #if NEOPIXEL == 1
   onBoardRgbLedModule.loop();
@@ -456,7 +464,7 @@ void mqttMessageSendCallback(bool success) {
 }
 
 void setupMqttTopics() {
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   // clock topics
   const char** clockTopics;
   size_t clockTopicCount;
@@ -492,7 +500,7 @@ void setupMqttTopics() {
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockMqttSubscriber.mqttCallback(topic, payload, length);
 #endif
 #if NEOPIXEL == 1
@@ -528,12 +536,14 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void sendStatusUpdate() {
   JsonDocument doc;
 
-#if ALL_PERIPHERIALS == 1
+#if CLOCK_ENABLED == 1
   clockStatusCollector.getStatus(doc);
+#endif
+#if SHT40_ENABLED == 1
   sht40StatusCollector.getStatus(doc);
 #endif
   systemTimeStatusCollector.getStatus(doc);
-#if ALL_PERIPHERIALS == 1
+#if PHOTORESISTOR_ENABLED == 1
   photoresistorStatusCollector.getStatus(doc);
 #endif
   audioStatusCollector.getStatus(doc);
@@ -550,28 +560,32 @@ void sendStatusUpdate() {
 }
 
 void updateErrorDisplay() {
-#if ALL_PERIPHERIALS == 1
   if (!wifiModule.isConnected()) {
+#if CLOCK_ENABLED == 1
     clockModule.setText("WIFI", true);
+#endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
   } else if (!mqttModule.isConnected()) {
+#if CLOCK_ENABLED == 1
     clockModule.setText("MQTT", true);
+#endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
   } else {
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
-
 #endif
+#if CLOCK_ENABLED == 1
     clockModule.setText("");
-  }
 #endif
+  }
 }
 
 void attachButtonHandlers() {
+#if BUTTON_COUNT > 0
   buttons[0].attachClick([]() {
     handleClick(0);
   });
@@ -581,7 +595,9 @@ void attachButtonHandlers() {
   buttons[0].attachLongPressStart([]() {
     handleLongPressStart(0);
   });
+#endif
 
+#if BUTTON_COUNT > 1
   buttons[1].attachClick([]() {
     handleClick(1);
   });
@@ -591,7 +607,9 @@ void attachButtonHandlers() {
   buttons[1].attachLongPressStart([]() {
     handleLongPressStart(1);
   });
+#endif
 
+#if BUTTON_COUNT > 0
   buttons[2].attachClick([]() {
     handleClick(2);
   });
@@ -601,7 +619,9 @@ void attachButtonHandlers() {
   buttons[2].attachLongPressStart([]() {
     handleLongPressStart(2);
   });
+#endif
 
+#if BUTTON_COUNT > 0
   buttons[3].attachClick([]() {
     handleClick(3);
   });
@@ -611,7 +631,9 @@ void attachButtonHandlers() {
   buttons[3].attachLongPressStart([]() {
     handleLongPressStart(3);
   });
+#endif
 
+#if BUTTON_COUNT > 0
   buttons[4].attachClick([]() {
     handleClick(4);
   });
@@ -621,10 +643,8 @@ void attachButtonHandlers() {
   buttons[4].attachLongPressStart([]() {
     handleLongPressStart(4);
   });
+#endif
 }
-
-// bool testFlag1 = false;
-// bool testFlag2 = false;
 
 static void handleClick(int index) {
   Serial.printf("Clicked %d\n", index);
