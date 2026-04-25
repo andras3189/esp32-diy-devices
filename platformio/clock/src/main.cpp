@@ -56,8 +56,8 @@
 #define GREEN_LED_PIN 0
 #endif
 
-#ifndef CLOCK_ENABLED
-#define CLOCK_ENABLED 0
+#ifndef CLOCK_MODULE_ENABLED
+#define CLOCK_MODULE_ENABLED 0
 #endif
 
 #ifndef CLOCK_CLK_PIN
@@ -285,7 +285,7 @@ void setup() {
 #endif
 
   // display
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setup();
   clockModule.setText("0000", true);
 #endif
@@ -305,7 +305,7 @@ void setup() {
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("WIFI", true);
 #endif
 #if NEOPIXEL == 1
@@ -314,7 +314,7 @@ void setup() {
   wifiModule.connectToWifi();
 
   // system time
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("NTP ", true);
 #endif
 #if NEOPIXEL == 1
@@ -323,7 +323,7 @@ void setup() {
   systemTimeModule.setup(wifiModule);
 
   // mqtt
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("MQTT", true);
 #endif
 #if NEOPIXEL == 1
@@ -343,15 +343,19 @@ void setup() {
   mqttModule.setMqttCallback(mqttCallback);
 
   mqttModule.connectToMqttBroker(wifiModule);
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("8888", true);
 
   // display
   clockModule.setEventListener(&mqttClockEventListener);
+#endif
 
+#if PHOTORESISTOR_ENABLED == 1
   // photoresistor
   photoresistorModule.setEventListener(&mqttPhotoresistorEventListener);
+#endif
 
+#if SHT40_ENABLED == 1
   // sht40
   sht40Module.setup();
 #endif
@@ -378,7 +382,7 @@ void setup() {
   sendStatusUpdate();
   sendTelemetry();
 
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("");
 #endif
 }
@@ -390,7 +394,7 @@ void loop() {
   // mqtt connection loop + check
   mqttModule.loopMqtt(wifiModule);
 
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   // clock
   clockModule.loop();
 #endif
@@ -464,7 +468,7 @@ void mqttMessageSendCallback(bool success) {
 }
 
 void setupMqttTopics() {
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   // clock topics
   const char** clockTopics;
   size_t clockTopicCount;
@@ -500,7 +504,7 @@ void setupMqttTopics() {
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockMqttSubscriber.mqttCallback(topic, payload, length);
 #endif
 #if NEOPIXEL == 1
@@ -536,7 +540,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void sendStatusUpdate() {
   JsonDocument doc;
 
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
   clockStatusCollector.getStatus(doc);
 #endif
 #if SHT40_ENABLED == 1
@@ -561,14 +565,14 @@ void sendStatusUpdate() {
 
 void updateErrorDisplay() {
   if (!wifiModule.isConnected()) {
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
     clockModule.setText("WIFI", true);
 #endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
   } else if (!mqttModule.isConnected()) {
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
     clockModule.setText("MQTT", true);
 #endif
 #if NEOPIXEL == 1
@@ -578,7 +582,7 @@ void updateErrorDisplay() {
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
 #endif
-#if CLOCK_ENABLED == 1
+#if CLOCK_MODULE_ENABLED == 1
     clockModule.setText("");
 #endif
   }
