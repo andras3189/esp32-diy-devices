@@ -651,42 +651,6 @@ static void handleClick(int index) {
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "click");
-
-  // TODO replace buttons for audio with mqtt
-  if (index == 0) {
-    // audioModule.playFile("/PourCoffee02.wav");
-    // audioModule.playFile("/CTU24D.MP3");
-    // audioModule.playFile("/oldphone.wav");
-    // audioModule.playFile("/final_duel.wav");
-    // audioModule.playHost("http://192.168.1.7:38080/final_duel_sd.wav");
-    // audioModule.playHost("http://192.168.1.7:38080/final_duel.wav");
-    audioModule.playHost("http://192.168.1.7:38080/launch.wav", -1);
-
-    // audioModule.playHost("https://dl.espressif.com/dl/audio/ff-16b-2c-44100hz.mp3");
-    // audioModule.playHost("https://dl.espressif.com/dl/audio/gs-16b-1c-44100hz.wav");
-    // audioModule.playSpeech("Teszt hang", "hu");
-    // audioModule.playSpeech2(OPENAI_API_KEY, "Teszt hang", "hu");
-  }
-  if (index == 1) {
-    audioModule.pause();
-  }
-  if (index == 2) {
-    audioModule.stop();
-  }
-  if (index == 3) {
-    audioModule.decreaseVolume(-1);
-  }
-  if (index == 4) {
-    audioModule.increaseVolume(-1);
-  }
-
-  /*if (index == 0) {
-    testFlag1 = !testFlag1;
-    testUpdateErrorMessage();
-  } else if (index == 1) {
-    testFlag2 = !testFlag2;
-    testUpdateErrorMessage();
-  }*/
 }
 
 static void handleDoubleClick(int index) {
@@ -694,14 +658,6 @@ static void handleDoubleClick(int index) {
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "doubleClick");
-
-  // TODO replace buttons for audio with mqtt
-  if (index == 3) {
-    audioModule.setVolume(audioModule.getVolume(-1) - 5, -1);
-  }
-  if (index == 4) {
-    audioModule.setVolume(audioModule.getVolume(-1) + 5, -1);
-  }
 }
 
 static void handleLongPressStart(int index) {
@@ -709,22 +665,7 @@ static void handleLongPressStart(int index) {
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "longPressStart");
-
-  if (index == 4) {
-    Serial.println("Restarting device");
-    ESP.restart();
-  }
 }
-
-// void testUpdateErrorMessage() {
-//   if (!testFlag1) {
-//     clockModule.setText("WIFI");
-//   } else if (!testFlag2) {
-//     clockModule.setText("MQTT");
-//   } else {
-//     clockModule.setText("");
-//   }
-// }
 
 void loopTelemetry() {
   if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
