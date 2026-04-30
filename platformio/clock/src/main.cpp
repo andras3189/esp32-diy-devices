@@ -50,6 +50,7 @@
 // #include "secrets-mqtt-server-prod.h"
 // #include "secrets-network-iot.h"
 #include "secrets-network.h"
+#include "secrets-ntp.h"
 #include "secrets-openai.h"
 
 #ifndef GREEN_LED_PIN
@@ -185,8 +186,9 @@ WifiModule wifiModule(ssid, password, wifiLoopInterval);
 
 // system time module
 SystemTimeConfig systemTimeConfig{
-    .ntpServer = "pool.ntp.org",
-    .timeZone = "CET-1CEST,M3.5.0/2,M10.5.0/3"};
+    .ntpServer1 = NTP_SERVER_1,
+    .ntpServer2 = NTP_SERVER_2,
+    .timeZone = DEVICE_TIMEZONE};
 SystemTimeModule systemTimeModule(systemTimeConfig);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 

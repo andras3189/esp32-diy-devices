@@ -7,7 +7,7 @@ static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 SystemTimeModule::SystemTimeModule(const SystemTimeConfig& config) : _config(config) {}
 
 bool SystemTimeModule::setup(WifiModule& wifiModule) {
-  configTime(0, 0, _config.ntpServer);
+  configTime(0, 0, _config.ntpServer1, _config.ntpServer2);
   setenv("TZ", _config.timeZone, 1);
   tzset();
 
@@ -23,12 +23,19 @@ bool SystemTimeModule::setup(WifiModule& wifiModule) {
     if (failures % 10 == 0) {
       delay(4000);
     }
-    if (failures % 30 == 0) {
+    if (failures % 50 == 0) {
       Serial.println("Restarting device");
       ESP.restart();
     }
   }
   Serial.println("Time set from ntp server");
+
+  time_t now = time(nullptr);
+  struct tm timeinfo;
+  localtime_r(&now, &timeinfo);
+
+  Serial.print("Current time: ");
+  Serial.println(asctime(&timeinfo));
 
   return true;
 }
