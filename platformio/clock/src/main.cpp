@@ -615,7 +615,7 @@ void attachButtonHandlers() {
   });
 #endif
 
-#if BUTTON_COUNT > 0
+#if BUTTON_COUNT > 2
   buttons[2].attachClick([]() {
     handleClick(2);
   });
@@ -627,7 +627,7 @@ void attachButtonHandlers() {
   });
 #endif
 
-#if BUTTON_COUNT > 0
+#if BUTTON_COUNT > 3
   buttons[3].attachClick([]() {
     handleClick(3);
   });
@@ -639,7 +639,7 @@ void attachButtonHandlers() {
   });
 #endif
 
-#if BUTTON_COUNT > 0
+#if BUTTON_COUNT > 4
   buttons[4].attachClick([]() {
     handleClick(4);
   });
