@@ -1,6 +1,8 @@
 #pragma once
 #include <Arduino.h>
 #include <WiFi.h>
+#include <Preferences.h>
+#include <DNSServer.h>
 
 class WifiModule {
 public:
@@ -11,24 +13,30 @@ public:
 
   using ConnectionCallback = void (*)(ConnectionResult);
 
-  WifiModule(const char* ssid, const char* password,
-             unsigned long wifiLoopInterval);
+  WifiModule(unsigned long wifiLoopInterval);
 
-  void connectToWifi();
-  void loopWifi();
+  void setup(bool forceAPMode);
+  void loop();
   void setConnectionCallback(ConnectionCallback connectionCallback);
   uint32_t getWifiErrorCount() const { return _wifiErrorCount; }
   bool isConnected() const { return _connected; }
+  bool isAPMode() const { return _apMode; }
 
 private:
-  const char* _ssid;
-  const char* _password;
+  char _ssid[33];
+  char _password[65];
   uint8_t _bestBssid[6];
   unsigned long _wifiLoopInterval;
   unsigned long _lastWifiLoop = 0;
   uint32_t _wifiErrorCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
   bool _connected = false;
+  bool _apMode = false;
+  Preferences _preferences;
+  DNSServer _dnsServer; 
 
+  void startAP();
+  void connectToWifi();
+  void loopWifi();
   bool scanForBestBssid();
 };

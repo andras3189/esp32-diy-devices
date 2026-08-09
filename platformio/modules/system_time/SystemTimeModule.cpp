@@ -17,7 +17,7 @@ bool SystemTimeModule::setup(WifiModule& wifiModule) {
   while ((unixTimestamp = time(nullptr)) < MIN_VALID_UNIX_TIMESTAMP) {
     Serial.printf("Loading system time from ntp server failed %d time%s\n", failures + 1, failures == 0 ? "" : "s");
     delay(1000);
-    wifiModule.loopWifi();
+    wifiModule.loop();
     failures++;
 
     if (failures % 10 == 0) {

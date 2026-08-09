@@ -126,10 +126,6 @@
 const bool debug = true;
 // const bool sendOffEvent = false;
 
-// wifi
-const char* ssid = WIFI_SSID;
-const char* password = WIFI_PASSWORD;
-
 // mqtt
 MqttConfig mqttConfig{
     .broker = MQTT_BROKER,
@@ -182,7 +178,7 @@ const unsigned long volumeChangeDurationMs = 500;
 esp_reset_reason_t lastResetReason;
 
 // wifi module
-WifiModule wifiModule(ssid, password, wifiLoopInterval);
+WifiModule wifiModule(wifiLoopInterval);
 
 // system time module
 SystemTimeConfig systemTimeConfig{
@@ -304,6 +300,8 @@ void setup() {
   // digitalWrite(yellowLedPin, 1);
   digitalWrite(greenLedPin, 0);
 
+  bool forceAPMode = buttonCount > 0 && digitalRead(buttonPins[0]) == LOW;
+
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
@@ -313,7 +311,17 @@ void setup() {
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
-  wifiModule.connectToWifi();
+  wifiModule.setup(forceAPMode);
+
+  if (wifiModule.isAPMode()) {
+#if CLOCK_MODULE_ENABLED == 1
+    clockModule.setText("  AP", true);
+#endif
+#if NEOPIXEL == 1
+    onBoardRgbLedModule.setOfflineColor(0, 255, 0, 255);
+#endif
+    return;
+  }
 
   // system time
 #if CLOCK_MODULE_ENABLED == 1
@@ -391,7 +399,11 @@ void setup() {
 
 void loop() {
   // wifi connection check
-  wifiModule.loopWifi();
+  wifiModule.loop();
+
+  if (wifiModule.isAPMode()) {
+    return;
+  }
 
   // mqtt connection loop + check
   mqttModule.loopMqtt(wifiModule);

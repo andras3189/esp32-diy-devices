@@ -1,7 +1,32 @@
 #include "WifiModule.h"
 
-WifiModule::WifiModule(const char* ssid, const char* password, unsigned long wifiLoopInterval)
-    : _ssid(ssid), _password(password), _wifiLoopInterval(wifiLoopInterval) {}
+WifiModule::WifiModule(unsigned long wifiLoopInterval) : _wifiLoopInterval(wifiLoopInterval) {}
+
+void WifiModule::setup(bool forceAPMode) {
+  _preferences.begin("wifi", true);
+  memset(_ssid, 0, sizeof(_ssid));
+  memset(_password, 0, sizeof(_password));
+  size_t bytesRead = _preferences.getBytes("ssid", _ssid, sizeof(_ssid) - 1);
+  _preferences.getBytes("pw", _password, sizeof(_password) - 1);
+  _preferences.end();
+
+  _apMode = bytesRead <= 0 || forceAPMode;
+
+  if (_apMode) {
+    startAP();
+  } else {
+    connectToWifi();
+  }
+}
+
+void WifiModule::startAP() {
+  WiFi.mode(WIFI_AP);
+  char apSSID[32];
+  snprintf(apSSID, sizeof(apSSID), "ESP32_AP_%02d", ESP_ID);
+  WiFi.softAP(apSSID);
+
+  _dnsServer.start(53, "*", WiFi.softAPIP());
+}
 
 void WifiModule::connectToWifi() {
   int failures = 0;
@@ -101,6 +126,14 @@ void WifiModule::connectToWifi() {
     }
     firstLoop = false;
     previousWifiStatus = currentWifiStatus;
+  }
+}
+
+void WifiModule::loop() {
+  if (_apMode) {
+    _dnsServer.processNextRequest();
+  } else {
+    loopWifi();
   }
 }
 

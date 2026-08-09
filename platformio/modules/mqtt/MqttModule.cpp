@@ -29,7 +29,7 @@ void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {
     } else {
       Serial.printf("Connecting to mqtt broker failed with state: %d\n", _client.state());
       delay(1000);
-      wifiModule.loopWifi();
+      wifiModule.loop();
       failures++;
       if (failures % 10 == 0) {
         delay(4000);
