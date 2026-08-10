@@ -10,6 +10,9 @@ void MqttModule::setup() {
 }
 
 void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {
+  if (!_config.active) {
+    return;
+  }
   Serial.println("Connecting to MQTT broker...");
   int failures = 0;
   while (!_client.connected()) {
@@ -43,6 +46,9 @@ void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {
 }
 
 void MqttModule::loopMqtt(WifiModule& wifiModule) {
+  if (!_config.active) {
+    return;
+  }
   if (millis() - _lastMqttLoop > _loopInterval) {
     if (!_client.connected()) {
       Serial.println("MQTT connection is lost. Trying to reconnect.");
@@ -59,9 +65,12 @@ void MqttModule::loopMqtt(WifiModule& wifiModule) {
 }
 
 void MqttModule::sendMqttMessage(const char* topicSuffix, const char* message) {
+  if (!_config.active) {
+    return;
+  }
   char fullTopic[50];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
-  if (!_config.active || _client.publish(fullTopic, message)) {
+  if (_client.publish(fullTopic, message)) {
     Serial.print("Mqtt sent: ");
     Serial.print("topic: ");
     Serial.print(fullTopic);
@@ -79,6 +88,9 @@ void MqttModule::sendMqttMessage(const char* topicSuffix, const char* message) {
 }
 
 void MqttModule::sendMqttMessageSilent(const char* topicSuffix, const char* message) {
+  if (!_config.active) {
+    return;
+  }
   char fullTopic[50];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
   _client.publish(fullTopic, message);

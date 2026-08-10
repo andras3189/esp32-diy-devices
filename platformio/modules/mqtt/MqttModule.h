@@ -36,6 +36,7 @@ public:
   const char* getCommonBaseMqttTopic() const {
     return _config.commonBaseTopic;
   }
+  bool isActive() const { return _config.active; }
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics

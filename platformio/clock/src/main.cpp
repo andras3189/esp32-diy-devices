@@ -590,7 +590,7 @@ void updateErrorDisplay() {
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
-  } else if (!mqttModule.isConnected()) {
+  } else if (mqttModule.isActive() && !mqttModule.isConnected()) {
 #if CLOCK_MODULE_ENABLED == 1
     clockModule.setText("MQTT", true);
 #endif
