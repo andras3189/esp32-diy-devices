@@ -32,6 +32,7 @@
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
+#include "SettingsModule.h"
 
 #include "sdkconfig.h"
 
@@ -235,6 +236,9 @@ RgbLedStatusCollector onBoardRgbLedStatusCollector(onBoardRgbLedModule);
 MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStatusCollector);
 #endif
 
+// settings module
+SettingsModule settingsModule = SettingsModule();
+
 // function definitions
 void printDeviceData();
 void aquireMacAddress();
@@ -302,6 +306,10 @@ void setup() {
 #endif
   wifiModule.setup(forceAPMode);
 
+  // settings server
+  settingsModule.setup();
+
+  // wifi AP mode
   if (wifiModule.isAPMode()) {
 #if CLOCK_MODULE_ENABLED == 1
     clockModule.setText("  AP", true);
@@ -389,6 +397,9 @@ void setup() {
 void loop() {
   // wifi connection check
   wifiModule.loop();
+
+  // settings server
+  settingsModule.loop();
 
   if (wifiModule.isAPMode()) {
     return;
