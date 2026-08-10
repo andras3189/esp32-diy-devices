@@ -1,10 +1,10 @@
 #include "MqttModule.h"
 
-MqttModule::MqttModule(const MqttConfig& config, unsigned long loopInterval)
-    : _config(config), _loopInterval(loopInterval) {}
+MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval) {}
 
 
 void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
+  loadFromPreferences();
   if (_config.ssl) {
     _client.setClient(espClientSsl);
   } else {
@@ -13,6 +13,57 @@ void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   _client.setServer(_config.broker, _config.port);
   _client.setKeepAlive(_config.keepAliveSeconds);
   _client.setBufferSize(_config.bufferSize);
+}
+
+
+void MqttModule::loadFromPreferences() {
+  _preferences.begin("mqtt", true);
+
+  char broker[65] = "";
+  char baseTopic[65] = "";
+  char commonBaseTopic[65] = "";
+  char clientId[65] = "";
+  char user[65] = "";
+  char password[65] = "";
+
+  size_t brokerRead = _preferences.getBytes("broker", broker, sizeof(broker) - 1);
+  _config.port = _preferences.getInt("port", _config.port);
+  size_t baseTopicRead = _preferences.getBytes("baseTopic", baseTopic, sizeof(baseTopic) - 1);
+  size_t commonBaseTopicRead = _preferences.getBytes("cBaseTopic", commonBaseTopic, sizeof(commonBaseTopic) - 1);
+  size_t clientIdRead = _preferences.getBytes("clientId", clientId, sizeof(clientId) - 1);
+  size_t userRead = _preferences.getBytes("user", user, sizeof(user) - 1);
+  size_t passwordRead = _preferences.getBytes("pw", password, sizeof(password) - 1);
+  _config.keepAliveSeconds = _preferences.getInt("keepAliveSec", _config.keepAliveSeconds);
+  _config.bufferSize = _preferences.getInt("bufferSize", _config.bufferSize);
+  _config.active = _preferences.getBool("active", false);
+  _config.ssl = _preferences.getBool("ssl", false);
+
+  _preferences.end();
+
+  if (brokerRead > 0) {
+    strncpy(_config.broker, broker, sizeof(_config.broker) - 1);
+    _config.broker[sizeof(_config.broker) - 1] = '\0';
+  }
+  if (baseTopicRead > 0) {
+    strncpy(_config.baseTopic, baseTopic, sizeof(_config.baseTopic) - 1);
+    _config.baseTopic[sizeof(_config.baseTopic) - 1] = '\0';
+  }
+  if (commonBaseTopicRead > 0) {
+    strncpy(_config.commonBaseTopic, commonBaseTopic, sizeof(_config.commonBaseTopic) - 1);
+    _config.commonBaseTopic[sizeof(_config.commonBaseTopic) - 1] = '\0';
+  }
+  if (clientIdRead > 0) {
+    strncpy(_config.clientId, clientId, sizeof(_config.clientId) - 1);
+    _config.clientId[sizeof(_config.clientId) - 1] = '\0';
+  }
+  if (userRead > 0) {
+    strncpy(_config.user, user, sizeof(_config.user) - 1);
+    _config.user[sizeof(_config.user) - 1] = '\0';
+  }
+  if (passwordRead > 0) {
+    strncpy(_config.password, password, sizeof(_config.password) - 1);
+    _config.password[sizeof(_config.password) - 1] = '\0';
+  }
 }
 
 void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {

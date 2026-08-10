@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <PubSubClient.h>
+#include <Preferences.h>
 #include <WiFiClientSecure.h>
 
 #include "MqttConfig.h"
@@ -17,7 +18,7 @@ public:
   using MqttCallback = void (*)(char*, byte*, unsigned int);
   using MessageSendCallback = void (*)(bool);
 
-  explicit MqttModule(const MqttConfig& config, unsigned long loopInterval);
+  explicit MqttModule(unsigned long loopInterval);
 
   void setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl);
   void setMqttCallback(MqttCallback callback);
@@ -41,7 +42,11 @@ public:
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
-  const MqttConfig _config;
+  MqttConfig _config;
+  Preferences _preferences;
+
+  void loadFromPreferences();
+
   unsigned long _loopInterval;
   unsigned long _lastMqttLoop = 0;
   uint32_t _mqttErrorCount = 0;

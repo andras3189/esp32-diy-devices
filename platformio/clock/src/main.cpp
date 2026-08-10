@@ -127,18 +127,6 @@ const bool debug = true;
 // const bool sendOffEvent = false;
 
 // mqtt
-MqttConfig mqttConfig{
-    .broker = MQTT_BROKER,
-    .port = MQTT_PORT,
-    .ssl = true,
-    .baseTopic = MQTT_TOPIC,
-    .commonBaseTopic = COMMON_MQTT_TOPIC,
-    .clientId = MQTT_CLIENT_ID,
-    .user = MQTT_USER,
-    .password = MQTT_PASSWORD,
-    .keepAliveSeconds = 30,
-    .active = true,
-    .bufferSize = 512};
 char generalCommandTopic[50];
 
 // pins
@@ -193,7 +181,7 @@ SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 // mqtt module
 WiFiClient espClient; // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
-MqttModule mqttModule(mqttConfig, mqttLoopInterval);
+MqttModule mqttModule(mqttLoopInterval);
 
 // clock module
 ClockConfig clockConfig{
