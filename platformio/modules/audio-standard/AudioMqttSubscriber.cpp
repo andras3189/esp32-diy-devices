@@ -1,7 +1,11 @@
 #include "AudioMqttSubscriber.h"
 
-AudioMqttSubscriber::AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule, const char* baseTopic)
-    : _mqttModule(mqttModule), _audioModule(audioModule), _baseTopic(baseTopic) {
+AudioMqttSubscriber::AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule)
+    : _mqttModule(mqttModule), _audioModule(audioModule) {
+}
+
+void AudioMqttSubscriber::setup(const char* baseTopic) {
+  _baseTopic = baseTopic;
   snprintf(_rootTopic, sizeof(_rootTopic), "%s/%s", _baseTopic, "command/audio/#");
   snprintf(_generalCommandTopic, sizeof(_generalCommandTopic), "%s/%s", _baseTopic, "command/audio");
   snprintf(_playFileTopic, sizeof(_playFileTopic), "%s/%s", _baseTopic, "command/audio/playFile");

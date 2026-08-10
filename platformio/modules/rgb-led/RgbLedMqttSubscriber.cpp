@@ -1,8 +1,12 @@
 #include "RgbLedMqttSubscriber.h"
 
-RgbLedMqttSubscriber::RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule, const char* baseTopic)
-    : _mqttModule(mqttModule), _rgbLedModule(rgbLedModule), _baseTopic(baseTopic) {
-  const char* name = rgbLedModule.getName();
+RgbLedMqttSubscriber::RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule)
+    : _mqttModule(mqttModule), _rgbLedModule(rgbLedModule) {
+}
+
+void RgbLedMqttSubscriber::setup(const char* baseTopic) {
+  _baseTopic = baseTopic;
+  const char* name = _rgbLedModule.getName();
   snprintf(_rootTopic, sizeof(_rootTopic), "%s/%s/%s/#", _baseTopic, "command/rgb", name);
   snprintf(_setOfflineBrightnessTopic, sizeof(_setOfflineBrightnessTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "o_br");
   snprintf(_setColorTopic, sizeof(_setColorTopic), "%s/%s/%s/%s", _baseTopic, "command/rgb", name, "color");

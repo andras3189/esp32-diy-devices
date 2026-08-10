@@ -6,7 +6,9 @@
 
 class ClockMqttSubscriber : public MqttSubscriber {
 public:
-  explicit ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, const char* baseTopic);
+  explicit ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule);
+
+  void setup(const char* baseTopic) override;
 
   void getTopics(const char*** topics, size_t* count) override;
 

@@ -131,6 +131,7 @@ MqttConfig mqttConfig{
     .broker = MQTT_BROKER,
     .port = MQTT_PORT,
     .baseTopic = MQTT_TOPIC,
+    .commonBaseTopic = COMMON_MQTT_TOPIC,
     .clientId = MQTT_CLIENT_ID,
     .user = MQTT_USER,
     .password = MQTT_PASSWORD,
@@ -200,7 +201,7 @@ ClockConfig clockConfig{
     .dioPin = clockDioPin,
     .loopInterval = clockLoopInterval};
 ClockModule clockModule(clockConfig);
-ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, MQTT_TOPIC);
+ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule);
 ClockStatusCollector clockStatusCollector(clockModule);
 MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
 
@@ -234,14 +235,14 @@ StandardAudioConfig audioConfig{
     .sdPin = AUDIO_SD_PIN,
     .volumeChangeDurationMs = volumeChangeDurationMs};
 StandardAudioModule audioModule(audioConfig);
-AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, COMMON_MQTT_TOPIC);
-AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, MQTT_TOPIC);
+AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule);
+AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule);
 AudioStatusCollector audioStatusCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
 #if NEOPIXEL == 1
 RgbLedModule onBoardRgbLedModule(1, 48, "rgbLed");
-RgbLedMqttSubscriber onBoardRgbLedMqttSubsriber(mqttModule, onBoardRgbLedModule, MQTT_TOPIC);
+RgbLedMqttSubscriber onBoardRgbLedMqttSubsriber(mqttModule, onBoardRgbLedModule);
 RgbLedStatusCollector onBoardRgbLedStatusCollector(onBoardRgbLedModule);
 MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStatusCollector);
 #endif
@@ -484,6 +485,7 @@ void mqttMessageSendCallback(bool success) {
 void setupMqttTopics() {
 #if CLOCK_MODULE_ENABLED == 1
   // clock topics
+  clockMqttSubscriber.setup(mqttModule.getBaseMqttTopic());
   const char** clockTopics;
   size_t clockTopicCount;
   clockMqttSubscriber.getTopics(&clockTopics, &clockTopicCount);
@@ -491,18 +493,21 @@ void setupMqttTopics() {
 #endif
 
   // common audio topics
+  commonAudioMqttSubscriber.setup(mqttModule.getCommonBaseMqttTopic());
   const char** commonAudioTopics;
   size_t commonAudioTopicCount;
   commonAudioMqttSubscriber.getTopics(&commonAudioTopics, &commonAudioTopicCount);
   mqttModule.addTopics(commonAudioTopics, commonAudioTopicCount);
 
   // audio topics
+  audioMqttSubscriber.setup(mqttModule.getBaseMqttTopic());
   const char** audioTopics;
   size_t audioTopicCount;
   audioMqttSubscriber.getTopics(&audioTopics, &audioTopicCount);
   mqttModule.addTopics(audioTopics, audioTopicCount);
 
 #if NEOPIXEL == 1
+  onBoardRgbLedMqttSubsriber.setup(mqttModule.getBaseMqttTopic());
   const char** onBoardRgbLedTopics;
   size_t onBoardRgbLedTopicCount;
   onBoardRgbLedMqttSubsriber.getTopics(&onBoardRgbLedTopics, &onBoardRgbLedTopicCount);
@@ -511,7 +516,7 @@ void setupMqttTopics() {
 
   // general topics
   static const char* generalTopics[1];
-  snprintf(generalCommandTopic, sizeof(generalCommandTopic), "%s/%s", MQTT_TOPIC, "command");
+  mqttModule.getMqttTopic(generalCommandTopic, sizeof(generalCommandTopic), "command");
   generalTopics[0] = generalCommandTopic;
 
   mqttModule.addTopics(generalTopics, 1);
@@ -698,7 +703,7 @@ void sendTelemetry() {
   int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
   float tempC = temperatureRead();
 
-  doc["name"] = MQTT_TOPIC;
+  doc["name"] = mqttModule.getBaseMqttTopic();
   doc["ip"] = WiFi.localIP().toString();
   doc["rssi"] = WiFi.RSSI();
   doc["uptime"] = millis();

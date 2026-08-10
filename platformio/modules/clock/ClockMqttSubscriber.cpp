@@ -1,7 +1,11 @@
 #include "ClockMqttSubscriber.h"
 
-ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, const char* baseTopic)
-    : _mqttModule(mqttModule), _clockModule(clockModule), _baseTopic(baseTopic) {
+ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule)
+    : _mqttModule(mqttModule), _clockModule(clockModule) {
+}
+
+void ClockMqttSubscriber::setup(const char* baseTopic) {
+  _baseTopic = baseTopic;
   snprintf(_brightnessTopic, sizeof(_brightnessTopic), "%s/%s", _baseTopic, "command/brightness");
 
   _topics[_topicCount++] = _brightnessTopic;

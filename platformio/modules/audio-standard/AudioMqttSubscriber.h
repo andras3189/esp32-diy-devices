@@ -6,7 +6,9 @@
 
 class AudioMqttSubscriber : public MqttSubscriber {
 public:
-  explicit AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule, const char* baseTopic);
+  explicit AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule);
+
+  void setup(const char* baseTopic) override;
 
   void getTopics(const char*** topics, size_t* count) override;
 

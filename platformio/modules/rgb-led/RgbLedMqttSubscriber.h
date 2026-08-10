@@ -6,7 +6,9 @@
 
 class RgbLedMqttSubscriber : public MqttSubscriber {
 public:
-  explicit RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule, const char* baseTopic);
+  explicit RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule);
+
+  void setup(const char* baseTopic) override;
 
   void getTopics(const char*** topics, size_t* count) override;
 

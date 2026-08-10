@@ -30,6 +30,12 @@ public:
   uint32_t getMqttErrorCount() const { return _mqttErrorCount; }
   void getMqttTopic(char* out, size_t size, const char* suffix);
   bool isConnected() const { return _connected; }
+  const char* getBaseMqttTopic() const {
+    return _config.baseTopic;
+  }
+  const char* getCommonBaseMqttTopic() const {
+    return _config.commonBaseTopic;
+  }
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
