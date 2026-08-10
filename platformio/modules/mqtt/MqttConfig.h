@@ -5,6 +5,7 @@
 struct MqttConfig {
   const char* broker;
   int port;
+  bool ssl;
   const char* baseTopic;
   const char* commonBaseTopic;
   const char* clientId;

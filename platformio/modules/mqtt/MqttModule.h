@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <PubSubClient.h>
+#include <WiFiClientSecure.h>
 
 #include "MqttConfig.h"
 #include "WifiModule.h"
@@ -16,9 +17,9 @@ public:
   using MqttCallback = void (*)(char*, byte*, unsigned int);
   using MessageSendCallback = void (*)(bool);
 
-  explicit MqttModule(const MqttConfig& config, WiFiClient& espClient, unsigned long loopInterval);
+  explicit MqttModule(const MqttConfig& config, unsigned long loopInterval);
 
-  void setup();
+  void setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl);
   void setMqttCallback(MqttCallback callback);
   void connectToMqttBroker(WifiModule& wifiModule);
   void loopMqtt(WifiModule& wifiModule);

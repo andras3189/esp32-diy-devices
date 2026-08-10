@@ -1,9 +1,15 @@
 #include "MqttModule.h"
 
-MqttModule::MqttModule(const MqttConfig& config, WiFiClient& espClient, unsigned long loopInterval)
-    : _config(config), _loopInterval(loopInterval), _client(espClient) {}
+MqttModule::MqttModule(const MqttConfig& config, unsigned long loopInterval)
+    : _config(config), _loopInterval(loopInterval) {}
 
-void MqttModule::setup() {
+
+void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
+  if (_config.ssl) {
+    _client.setClient(espClientSsl);
+  } else {
+    _client.setClient(espClient);
+  }
   _client.setServer(_config.broker, _config.port);
   _client.setKeepAlive(_config.keepAliveSeconds);
   _client.setBufferSize(_config.bufferSize);

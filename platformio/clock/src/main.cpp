@@ -130,6 +130,7 @@ const bool debug = true;
 MqttConfig mqttConfig{
     .broker = MQTT_BROKER,
     .port = MQTT_PORT,
+    .ssl = true,
     .baseTopic = MQTT_TOPIC,
     .commonBaseTopic = COMMON_MQTT_TOPIC,
     .clientId = MQTT_CLIENT_ID,
@@ -190,10 +191,9 @@ SystemTimeModule systemTimeModule(systemTimeConfig);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module
-// WiFiClient espClient; // mqtt - no ssl
-// MqttModule mqttModule(mqttConfig, espClient, mqttLoopInterval);
+WiFiClient espClient; // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
-MqttModule mqttModule(mqttConfig, espClientSsl, mqttLoopInterval);
+MqttModule mqttModule(mqttConfig, mqttLoopInterval);
 
 // clock module
 ClockConfig clockConfig{
@@ -342,7 +342,7 @@ void setup() {
 #endif
   espClientSsl.setCACert(MQTT_CA_CERT);
   // espClientSsl.setInsecure(); // when MQTT_BROKER is an ip, only works with insecure
-  mqttModule.setup();
+  mqttModule.setup(espClient, espClientSsl);
   setupMqttTopics();
 
 #if NEOPIXEL == 1
