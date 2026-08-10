@@ -61,7 +61,7 @@ void MqttModule::loopMqtt(WifiModule& wifiModule) {
 void MqttModule::sendMqttMessage(const char* topicSuffix, const char* message) {
   char fullTopic[50];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
-  if (_config.deactivated || _client.publish(fullTopic, message)) {
+  if (!_config.active || _client.publish(fullTopic, message)) {
     Serial.print("Mqtt sent: ");
     Serial.print("topic: ");
     Serial.print(fullTopic);

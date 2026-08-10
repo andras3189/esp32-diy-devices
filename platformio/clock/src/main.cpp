@@ -136,7 +136,7 @@ MqttConfig mqttConfig{
     .user = MQTT_USER,
     .password = MQTT_PASSWORD,
     .keepAliveSeconds = 30,
-    .deactivated = false,
+    .active = true,
     .bufferSize = 512};
 char generalCommandTopic[50];
 
