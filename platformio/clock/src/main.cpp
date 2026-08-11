@@ -336,8 +336,6 @@ void setup() {
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
-  espClientSsl.setCACert(MQTT_CA_CERT);
-  // espClientSsl.setInsecure(); // when MQTT_BROKER is an ip, only works with insecure
   mqttModule.setup(espClient, espClientSsl);
   setupMqttTopics();
 

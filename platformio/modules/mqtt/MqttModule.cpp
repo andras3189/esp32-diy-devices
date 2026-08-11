@@ -1,11 +1,34 @@
 #include "MqttModule.h"
 
-MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval) {}
-
+MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval) {
+  memset(_caCertBuffer, 0, sizeof(_caCertBuffer));
+}
 
 void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   loadFromPreferences();
   if (_config.ssl) {
+    memset(_caCertBuffer, 0, sizeof(_caCertBuffer)); // Buffer nullázása
+
+    if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
+      File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
+      if (certFile) {
+        size_t size = certFile.size();
+        if (size >= sizeof(_caCertBuffer)) {
+          size = sizeof(_caCertBuffer) - 1;
+        }
+        certFile.readBytes(_caCertBuffer, size);
+        _caCertBuffer[size] = '\0'; 
+        certFile.close();
+      }
+    }
+
+    if (strlen(_caCertBuffer) > 0) {
+      espClientSsl.setCACert(_caCertBuffer);
+      Serial.println("MQTT SSL: Using custom CA certificate from SPIFFS");
+    } else {
+      espClientSsl.setInsecure();
+      Serial.println("MQTT SSL: Insecure mode (no CA certificate)");
+    }
     _client.setClient(espClientSsl);
   } else {
     _client.setClient(espClient);

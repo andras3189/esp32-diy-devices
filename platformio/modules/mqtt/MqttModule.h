@@ -4,6 +4,7 @@
 #include <PubSubClient.h>
 #include <Preferences.h>
 #include <WiFiClientSecure.h>
+#include <SPIFFS.h>
 
 #include "MqttConfig.h"
 #include "WifiModule.h"
@@ -42,8 +43,11 @@ public:
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
+  static constexpr size_t MAX_CERT_SIZE = 4096; // Maximum CA cert méret
+
   MqttConfig _config;
   Preferences _preferences;
+  char _caCertBuffer[MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
   void loadFromPreferences();
 
