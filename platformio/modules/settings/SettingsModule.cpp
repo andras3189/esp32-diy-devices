@@ -45,6 +45,7 @@ void SettingsModule::setup() {
   _server.on("/factory-reset", HTTP_GET, [this]() { handleFactoryResetConfirm(); });
   _server.on("/factory-reset", HTTP_POST, [this]() { handleFactoryReset(); });
   _server.on("/restart", HTTP_POST, [this]() { handleRestart(); });
+  _server.on("/restarted", [this]() { handleRestarted(); });
   _server.onNotFound([this]() { handleMenu(); });
 
   _server.begin();
@@ -56,12 +57,18 @@ void SettingsModule::handleMenu() {
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
+    <div id="menuContent">
     <h2>Device Menu</h2>
     <a class="btn" href="/settings">Settings</a>
     <a class="btn-secondary" href="/factory-reset">Factory Reset</a>
     <form id="restartForm" action="/restart" method="POST">
-      <button type="button" class="btn-secondary" onclick="if(confirm('Restart the device now?')){document.getElementById('restartForm').submit();}">Restart Device</button>
+      <button type="button" class="btn-secondary" onclick="if(confirm('Restart the device now?')){document.getElementById('menuContent').style.display='none';document.getElementById('restartingMsg').style.display='block';document.getElementById('restartForm').submit();}">Restart Device</button>
     </form>
+    </div>
+    <div id="restartingMsg" style="display:none;text-align:center;">
+      <h2>Restarting device...</h2>
+      <p>Please wait...</p>
+    </div>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
@@ -377,7 +384,7 @@ void SettingsModule::handleFactoryResetConfirm() {
     <h2>Factory Reset</h2>
     <p>This will erase all saved settings (Wi-Fi, MQTT, NTP, and other device preferences) and restart the device in AP setup mode. This cannot be undone.</p>
     <form id="factoryResetForm" action="/factory-reset" method="POST">
-      <button type="button" class="btn-danger" onclick="if(confirm('This will erase ALL settings and cannot be undone. Continue?')){document.getElementById('factoryResetForm').submit();}">Yes, Factory Reset</button>
+      <button type="button" class="btn-danger" onclick="if(confirm('This will erase ALL settings and cannot be undone. Continue?')){document.getElementById('factoryResetForm').submit();}">Factory Reset</button>
     </form>
     <a class="btn-secondary" href="/">Back to Menu</a>
 )rawhtml");
@@ -409,19 +416,23 @@ void SettingsModule::handleFactoryReset() {
 }
 
 void SettingsModule::handleRestart() {
+  _server.sendHeader("Location", "/restarted");
+  _server.send(303);
+
+  delay(1000);
+  ESP.restart();
+}
+
+void SettingsModule::handleRestarted() {
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-    <h2>Restarting...</h2>
-    <p>The device will be back shortly.</p>
+    <h2>Device Restarted</h2>
     <a class="btn-secondary" href="/">Back to Menu</a>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
-
-  delay(1000);
-  ESP.restart();
 }
 
 void SettingsModule::handleNotFound() {

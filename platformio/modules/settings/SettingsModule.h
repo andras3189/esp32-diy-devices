@@ -27,5 +27,6 @@ private:
   void handleFactoryResetConfirm();
   void handleFactoryReset();
   void handleRestart();
+  void handleRestarted();
   void handleNotFound();
 };
