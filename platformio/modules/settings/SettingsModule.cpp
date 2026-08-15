@@ -168,13 +168,13 @@ void SettingsModule::handleRoot() {
       <label for="wifi_ssid">SSID</label>
       <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
 
-  _server.sendContent(wifiSsid);
+  sendValue(wifiSsid);
   _server.sendContent(R"rawhtml(" required>
 
       <label for="wifi_pw">Password</label>
       <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
-  _server.sendContent(strlen(wifiPw) > 0 ? "********" : "");
+  sendValue(strlen(wifiPw) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
       <h3>MQTT Settings</h3>
@@ -188,7 +188,7 @@ void SettingsModule::handleRoot() {
       <label for="mqtt_broker">Broker</label>
       <input type="text" id="mqtt_broker" name="mqtt_broker" value=")rawhtml");
 
-  _server.sendContent(mqttBroker);
+  sendValue(mqttBroker);
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_port">Port</label>
@@ -217,31 +217,31 @@ void SettingsModule::handleRoot() {
       <label for="mqtt_basetopic">Base Topic</label>
       <input type="text" id="mqtt_basetopic" name="mqtt_basetopic" value=")rawhtml");
 
-  _server.sendContent(mqttBaseTopic);
+  sendValue(mqttBaseTopic);
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_commonbasetopic">Common Base Topic</label>
       <input type="text" id="mqtt_commonbasetopic" name="mqtt_commonbasetopic" value=")rawhtml");
 
-  _server.sendContent(mqttCommonBaseTopic);
+  sendValue(mqttCommonBaseTopic);
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_clientid">Client ID</label>
       <input type="text" id="mqtt_clientid" name="mqtt_clientid" value=")rawhtml");
 
-  _server.sendContent(mqttClientId);
+  sendValue(mqttClientId);
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_user">Username</label>
       <input type="text" id="mqtt_user" name="mqtt_user" value=")rawhtml");
 
-  _server.sendContent(mqttUser);
+  sendValue(mqttUser);
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_password">Password</label>
       <input type="password" id="mqtt_password" name="mqtt_password" value="" placeholder=")rawhtml");
 
-  _server.sendContent(strlen(mqttPassword) > 0 ? "********" : "");
+  sendValue(strlen(mqttPassword) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_keepalive">Keep Alive (seconds)</label>
@@ -261,32 +261,32 @@ void SettingsModule::handleRoot() {
       <label for="mqtt_cert">CA Certificate (PEM)</label>
       <textarea id="mqtt_cert" name="mqtt_cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;background-color:#2c2c2c;color:#fff;box-sizing:border-box;font-family:monospace;font-size:12px;">)rawhtml");
 
-  _server.sendContent(_mqttCaCert);
+  sendValue(_mqttCaCert);
   _server.sendContent(R"rawhtml(</textarea>
 
       <h3>NTP Settings</h3>
       <label for="ntp_server1">NTP Server 1</label>
       <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
 
-  _server.sendContent(ntpServer1);
+  sendValue(ntpServer1);
   _server.sendContent(R"rawhtml(" required>
 
       <label for="ntp_server2">NTP Server 2</label>
       <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
 
-  _server.sendContent(ntpServer2);
+  sendValue(ntpServer2);
   _server.sendContent(R"rawhtml(" required>
 
       <label for="ntp_server3">NTP Server 3</label>
       <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
 
-  _server.sendContent(ntpServer3);
+  sendValue(ntpServer3);
   _server.sendContent(R"rawhtml(" required>
 
       <label for="ntp_timezone">Timezone (POSIX TZ format)</label>
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
-  _server.sendContent(ntpTimeZone);
+  sendValue(ntpTimeZone);
   _server.sendContent(R"rawhtml(" required>
 
       <button type="submit">Save &amp; Restart</button>
@@ -437,4 +437,10 @@ void SettingsModule::handleRestarted() {
 
 void SettingsModule::handleNotFound() {
   handleMenu();
+}
+
+void SettingsModule::sendValue(const char* value) {
+  if (value != nullptr && value[0] != '\0') {
+    _server.sendContent(value);
+  }
 }
