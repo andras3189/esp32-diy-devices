@@ -94,9 +94,9 @@ void SettingsModule::handleRoot() {
   _server.sendContent(R"rawhtml(" required>
 
       <label for="wifi_pw">Password</label>
-      <input type="password" id="wifi_pw" name="wifi_pw" value=")rawhtml");
+      <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
-  _server.sendContent(wifiPw);
+  _server.sendContent(strlen(wifiPw) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
       <h3>MQTT Settings</h3>
@@ -154,9 +154,9 @@ void SettingsModule::handleRoot() {
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_password">Password</label>
-      <input type="password" id="mqtt_password" name="mqtt_password" value=")rawhtml");
+      <input type="password" id="mqtt_password" name="mqtt_password" value="" placeholder=")rawhtml");
 
-  _server.sendContent(mqttPassword);
+  _server.sendContent(strlen(mqttPassword) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
       <label for="mqtt_keepalive">Keep Alive (seconds)</label>
@@ -192,7 +192,9 @@ void SettingsModule::handleRoot() {
 void SettingsModule::handleSave() {
   _preferences.begin("wifi", false);
   _preferences.putBytes("ssid", _server.arg("wifi_ssid").c_str(), _server.arg("wifi_ssid").length() + 1);
-  _preferences.putBytes("pw", _server.arg("wifi_pw").c_str(), _server.arg("wifi_pw").length() + 1);
+  if (_server.arg("wifi_pw").length() > 0) {
+    _preferences.putBytes("pw", _server.arg("wifi_pw").c_str(), _server.arg("wifi_pw").length() + 1);
+  }
   _preferences.end();
 
   _preferences.begin("mqtt", false);
@@ -205,8 +207,10 @@ void SettingsModule::handleSave() {
   _preferences.putBytes("cBaseTopic", _server.arg("mqtt_commonbasetopic").c_str(), _server.arg("mqtt_commonbasetopic").length() + 1);
   _preferences.putBytes("clientId", _server.arg("mqtt_clientid").c_str(), _server.arg("mqtt_clientid").length() + 1);
   _preferences.putBytes("user", _server.arg("mqtt_user").c_str(), _server.arg("mqtt_user").length() + 1);
-  _preferences.putBytes("pw", _server.arg("mqtt_password").c_str(), _server.arg("mqtt_password").length() + 1);
-  
+  if (_server.arg("mqtt_password").length() > 0) {
+    _preferences.putBytes("pw", _server.arg("mqtt_password").c_str(), _server.arg("mqtt_password").length() + 1);
+  }
+
   int mqttKeepAlive = atoi(_server.arg("mqtt_keepalive").c_str());
   _preferences.putInt("keepAliveSec", mqttKeepAlive > 0 ? mqttKeepAlive : 30);
   
