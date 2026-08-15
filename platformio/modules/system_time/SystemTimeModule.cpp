@@ -11,23 +11,22 @@ bool SystemTimeModule::setup(WifiModule& wifiModule) {
   setenv("TZ", _config.timeZone, 1);
   tzset();
 
+  static constexpr int MAX_ATTEMPTS = 10;
   int failures = 0;
   time_t unixTimestamp;
 
-  while ((unixTimestamp = time(nullptr)) < MIN_VALID_UNIX_TIMESTAMP) {
+  while ((unixTimestamp = time(nullptr)) < MIN_VALID_UNIX_TIMESTAMP && failures < MAX_ATTEMPTS) {
     Serial.printf("Loading system time from ntp server failed %d time%s\n", failures + 1, failures == 0 ? "" : "s");
     delay(1000);
     wifiModule.loop();
     failures++;
-
-    if (failures % 10 == 0) {
-      delay(4000);
-    }
-    if (failures % 50 == 0) {
-      Serial.println("Restarting device");
-      ESP.restart();
-    }
   }
+
+  if (unixTimestamp < MIN_VALID_UNIX_TIMESTAMP) {
+    Serial.println("Time not set from ntp server, continuing without valid system time");
+    return false;
+  }
+
   Serial.println("Time set from ntp server");
 
   time_t now = time(nullptr);
