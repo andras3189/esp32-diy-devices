@@ -1,17 +1,70 @@
 #include "SettingsModule.h"
 #include <SPIFFS.h>
+#include <nvs_flash.h>
+
+static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Device Settings</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; }
+    .card { background-color: #1e1e1e; max-width: 450px; margin: 0 auto; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+    h2 { color: #4caf50; margin-top: 0; text-align: center; }
+    h3 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }
+    label { display: block; margin: 10px 0 4px 0; font-size: 14px; color: #b0bec5; }
+    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px; }
+    input:focus { outline: none; border-color: #4caf50; }
+    button, a.btn, a.btn-secondary, a.btn-danger { display: block; width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; color: #fff; }
+    button, a.btn { background-color: #4caf50; }
+    button:hover, a.btn:hover { background-color: #45a049; }
+    button.btn-secondary, a.btn-secondary { background-color: #555; }
+    button.btn-secondary:hover, a.btn-secondary:hover { background-color: #666; }
+    button.btn-danger, a.btn-danger { background-color: #c0392b; }
+    button.btn-danger:hover, a.btn-danger:hover { background-color: #a93226; }
+  </style>
+</head>
+<body>
+  <div class="card">
+)rawhtml";
+
+static const char* PAGE_FOOTER = R"rawhtml(
+  </div>
+</body>
+</html>
+)rawhtml";
 
 SettingsModule::SettingsModule() : _server(80) {}
 
 void SettingsModule::setup() {
-  _server.on("/", [this]() { handleRoot(); });
+  _server.on("/", [this]() { handleMenu(); });
+  _server.on("/settings", [this]() { handleRoot(); });
   _server.on("/config", [this]() { handleRoot(); });
   _server.on("/save", HTTP_POST, [this]() { handleSave(); });
   _server.on("/saved", [this]() { handleSaved(); });
-  _server.onNotFound([this]() { handleNotFound(); });
+  _server.on("/factory-reset", HTTP_GET, [this]() { handleFactoryResetConfirm(); });
+  _server.on("/factory-reset", HTTP_POST, [this]() { handleFactoryReset(); });
+  _server.on("/restart", HTTP_POST, [this]() { handleRestart(); });
+  _server.onNotFound([this]() { handleMenu(); });
 
   _server.begin();
   Serial.println("Settings WebServer started on port 80");
+}
+
+void SettingsModule::handleMenu() {
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html", "");
+  _server.sendContent(PAGE_HEAD);
+  _server.sendContent(R"rawhtml(
+    <h2>Device Menu</h2>
+    <a class="btn" href="/settings">Settings</a>
+    <a class="btn-secondary" href="/factory-reset">Factory Reset</a>
+    <form id="restartForm" action="/restart" method="POST">
+      <button type="button" class="btn-secondary" onclick="if(confirm('Restart the device now?')){document.getElementById('restartForm').submit();}">Restart Device</button>
+    </form>
+)rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
 }
 
 void SettingsModule::loop() {
@@ -99,26 +152,8 @@ void SettingsModule::handleRoot() {
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
 
+  _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-<!DOCTYPE html>
-<html>
-<head>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Device Settings</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; }
-    .card { background-color: #1e1e1e; max-width: 450px; margin: 0 auto; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
-    h2 { color: #4caf50; margin-top: 0; text-align: center; }
-    h3 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }
-    label { display: block; margin: 10px 0 4px 0; font-size: 14px; color: #b0bec5; }
-    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px; }
-    input:focus { outline: none; border-color: #4caf50; }
-    button { width: 100%; padding: 12px; margin-top: 24px; background-color: #4caf50; color: white; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; }
-    button:hover { background-color: #45a049; }
-  </style>
-</head>
-<body>
-  <div class="card">
     <div id="settingsForm">
     <h2>Device Setup</h2>
     <form action="/save" method="POST" onsubmit="document.getElementById('settingsForm').style.display='none';document.getElementById('savingMsg').style.display='block';">
@@ -249,15 +284,14 @@ void SettingsModule::handleRoot() {
 
       <button type="submit">Save &amp; Restart</button>
     </form>
+    <a class="btn-secondary" href="/">Back to Menu</a>
     </div>
     <div id="savingMsg" style="display:none;text-align:center;">
       <h2>Saving settings...</h2>
       <p>Device is restarting...</p>
     </div>
-  </div>
-</body>
-</html>
 )rawhtml");
+  _server.sendContent(PAGE_FOOTER);
 
   _server.sendContent(""); // Lezárja a chunked streamet
 }
@@ -322,15 +356,74 @@ void SettingsModule::handleSave() {
 }
 
 void SettingsModule::handleSaved() {
-  _server.send(200, "text/html",
-               "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"
-               "<body style='background-color:#121212;color:#fff;font-family:sans-serif;text-align:center;padding-top:50px;'>"
-               "<h2>Settings Saved!</h2><p>Device restarted.</p>"
-               "<button onclick=\"location.href='/'\" style='padding:12px 24px;margin-top:16px;background-color:#4caf50;"
-               "color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer;'>Refresh</button>"
-               "</body></html>");
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html", "");
+  _server.sendContent(PAGE_HEAD);
+  _server.sendContent(R"rawhtml(
+    <h2>Settings Saved!</h2>
+    <p>Device restarted.</p>
+    <a class="btn" href="/settings">Refresh</a>
+    <a class="btn-secondary" href="/">Back to Menu</a>
+)rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+}
+
+void SettingsModule::handleFactoryResetConfirm() {
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html", "");
+  _server.sendContent(PAGE_HEAD);
+  _server.sendContent(R"rawhtml(
+    <h2>Factory Reset</h2>
+    <p>This will erase all saved settings (Wi-Fi, MQTT, NTP, and other device preferences) and restart the device in AP setup mode. This cannot be undone.</p>
+    <form id="factoryResetForm" action="/factory-reset" method="POST">
+      <button type="button" class="btn-danger" onclick="if(confirm('This will erase ALL settings and cannot be undone. Continue?')){document.getElementById('factoryResetForm').submit();}">Yes, Factory Reset</button>
+    </form>
+    <a class="btn-secondary" href="/">Back to Menu</a>
+)rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+}
+
+void SettingsModule::handleFactoryReset() {
+  nvs_flash_erase();
+  nvs_flash_init();
+
+  if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
+    SPIFFS.remove("/mqtt_ca.crt");
+  }
+
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html", "");
+  _server.sendContent(PAGE_HEAD);
+  _server.sendContent(R"rawhtml(
+    <h2>Factory Reset Complete</h2>
+    <p>All settings have been erased.</p>
+    <p>The device is restarting in AP setup mode.<br>Connect to the Wi-Fi network starting with <b>ESP32_AP_</b> to set it up again.</p>
+)rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+
+  delay(1000);
+  ESP.restart();
+}
+
+void SettingsModule::handleRestart() {
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html", "");
+  _server.sendContent(PAGE_HEAD);
+  _server.sendContent(R"rawhtml(
+    <h2>Restarting...</h2>
+    <p>The device will be back shortly.</p>
+    <a class="btn-secondary" href="/">Back to Menu</a>
+)rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+
+  delay(1000);
+  ESP.restart();
 }
 
 void SettingsModule::handleNotFound() {
-  handleRoot();
+  handleMenu();
 }

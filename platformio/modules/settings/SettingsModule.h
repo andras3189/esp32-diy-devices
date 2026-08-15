@@ -20,8 +20,12 @@ private:
   Preferences _preferences;
   char _mqttCaCert[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
+  void handleMenu();
   void handleRoot();
   void handleSave();
   void handleSaved();
+  void handleFactoryResetConfirm();
+  void handleFactoryReset();
+  void handleRestart();
   void handleNotFound();
 };
