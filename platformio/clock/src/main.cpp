@@ -157,6 +157,7 @@ const unsigned long greenLedKeepOnTime = 500;
 // device status
 unsigned long lastTelemetrySendMillis = 0;
 unsigned long telemetrySendFrequency = 120000; // ms. adjust this to telemetry update mqtt message frequency
+bool initialStatusSent = false;
 
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
@@ -384,10 +385,6 @@ void setup() {
 
   delay(200);
 
-  // display
-  sendStatusUpdate();
-  sendTelemetry();
-
 #if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("");
 #endif
@@ -406,6 +403,12 @@ void loop() {
 
   // mqtt connection loop + check
   mqttModule.loopMqtt();
+
+  if (!initialStatusSent && mqttModule.isConnected()) {
+    sendStatusUpdate();
+    sendTelemetry();
+    initialStatusSent = true;
+  }
 
 #if CLOCK_MODULE_ENABLED == 1
   // clock
