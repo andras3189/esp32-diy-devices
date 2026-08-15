@@ -339,15 +339,16 @@ void setup() {
   mqttModule.setup(espClient, espClientSsl);
   setupMqttTopics();
 
-#if NEOPIXEL == 1
-  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
-#endif
-
   mqttModule.setConnectionCallback(mqttConnectionCallback);
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
 
-  mqttModule.connectToMqttBroker(wifiModule);
+  mqttModule.connectToMqttBroker();
+
+#if NEOPIXEL == 1
+  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
+#endif
+
 #if CLOCK_MODULE_ENABLED == 1
   clockModule.setText("8888", true);
 
@@ -404,7 +405,7 @@ void loop() {
   }
 
   // mqtt connection loop + check
-  mqttModule.loopMqtt(wifiModule);
+  mqttModule.loopMqtt();
 
 #if CLOCK_MODULE_ENABLED == 1
   // clock

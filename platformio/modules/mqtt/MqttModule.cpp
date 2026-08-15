@@ -38,6 +38,8 @@ void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   } else {
     _client.setClient(espClient);
   }
+  espClient.setTimeout(5000);
+  espClientSsl.setTimeout(5000);
   _client.setServer(_config.broker, _config.port);
   _client.setKeepAlive(_config.keepAliveSeconds);
   _client.setBufferSize(_config.bufferSize);
@@ -95,43 +97,30 @@ void MqttModule::loadFromPreferences() {
   }
 }
 
-void MqttModule::connectToMqttBroker(WifiModule& wifiModule) {
-  if (!_config.active) {
+void MqttModule::connectToMqttBroker() {
+  if (!_config.active || _client.connected()) {
     return;
   }
   Serial.println("Connecting to MQTT broker...");
-  int failures = 0;
-  while (!_client.connected()) {
-    char onlineTopic[50];
-    getMqttTopic(onlineTopic, sizeof(onlineTopic), "online");
-    if (_client.connect(_config.clientId, _config.user, _config.password, onlineTopic, 1, true, "false")) {
-      _client.publish(onlineTopic, "true", true);
-      Serial.println("Connected to MQTT broker");
+  char onlineTopic[50];
+  getMqttTopic(onlineTopic, sizeof(onlineTopic), "online");
+  if (_client.connect(_config.clientId, _config.user, _config.password, onlineTopic, 1, true, "false")) {
+    _client.publish(onlineTopic, "true", true);
+    Serial.println("Connected to MQTT broker");
 
-      for (size_t i = 0; i < _topicCount; i++) {
-        _client.subscribe(_topics[i]);
-      }
-      _connected = true;
-      if (_connectionCallback) {
-        _connectionCallback(ConnectionResult::CONNECTED);
-      }
-    } else {
-      Serial.printf("Connecting to mqtt broker failed with state: %d\n", _client.state());
-      delay(1000);
-      wifiModule.loop();
-      failures++;
-      if (failures % 10 == 0) {
-        delay(4000);
-      }
-      if (failures % 100 == 0) {
-        Serial.println("Restarting device");
-        ESP.restart();
-      }
+    for (size_t i = 0; i < _topicCount; i++) {
+      _client.subscribe(_topics[i]);
     }
+    _connected = true;
+    if (_connectionCallback) {
+      _connectionCallback(ConnectionResult::CONNECTED);
+    }
+  } else {
+    Serial.printf("Connecting to mqtt broker failed with state: %d\n", _client.state());
   }
 }
 
-void MqttModule::loopMqtt(WifiModule& wifiModule) {
+void MqttModule::loopMqtt() {
   if (!_config.active) {
     return;
   }
@@ -143,7 +132,7 @@ void MqttModule::loopMqtt(WifiModule& wifiModule) {
         _connectionCallback(ConnectionResult::NOT_CONNECTED);
       }
       _mqttErrorCount++;
-      connectToMqttBroker(wifiModule);
+      connectToMqttBroker();
     }
     _lastMqttLoop = millis();
   }

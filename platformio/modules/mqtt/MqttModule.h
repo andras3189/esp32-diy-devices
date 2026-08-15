@@ -3,11 +3,11 @@
 #include <Arduino.h>
 #include <PubSubClient.h>
 #include <Preferences.h>
+#include <WiFiClient.h>
 #include <WiFiClientSecure.h>
 #include <SPIFFS.h>
 
 #include "MqttConfig.h"
-#include "WifiModule.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
@@ -27,8 +27,8 @@ public:
 
   void setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl);
   void setMqttCallback(MqttCallback callback);
-  void connectToMqttBroker(WifiModule& wifiModule);
-  void loopMqtt(WifiModule& wifiModule);
+  void connectToMqttBroker();
+  void loopMqtt();
   void addTopics(const char* topics[], size_t count);
   void setConnectionCallback(ConnectionCallback connectionCallback);
   void setMessageSendCallback(MessageSendCallback messageSendCallback);
