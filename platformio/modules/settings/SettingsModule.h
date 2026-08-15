@@ -22,5 +22,6 @@ private:
 
   void handleRoot();
   void handleSave();
+  void handleSaved();
   void handleNotFound();
 };

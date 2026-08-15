@@ -30,3 +30,4 @@ You don't have to ask permission to read the `../modules` folder.
 Avoid Strings because they can cause heap fragmentation.
 Respect the formatting in `.clang-format` file.
 Avoid heap usage because of possible memory fragmentation for long uptimes.
+Keep lines shorter than 135 characters if possible.

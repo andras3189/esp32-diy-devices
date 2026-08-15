@@ -7,6 +7,7 @@ void SettingsModule::setup() {
   _server.on("/", [this]() { handleRoot(); });
   _server.on("/config", [this]() { handleRoot(); });
   _server.on("/save", HTTP_POST, [this]() { handleSave(); });
+  _server.on("/saved", [this]() { handleSaved(); });
   _server.onNotFound([this]() { handleNotFound(); });
 
   _server.begin();
@@ -85,8 +86,9 @@ void SettingsModule::handleRoot() {
 </head>
 <body>
   <div class="card">
+    <div id="settingsForm">
     <h2>Device Setup</h2>
-    <form action="/save" method="POST">
+    <form action="/save" method="POST" onsubmit="document.getElementById('settingsForm').style.display='none';document.getElementById('savingMsg').style.display='block';">
       <h3>Wi-Fi Settings</h3>
       <label for="wifi_ssid">SSID</label>
       <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
@@ -189,6 +191,11 @@ void SettingsModule::handleRoot() {
 
       <button type="submit">Save &amp; Restart</button>
     </form>
+    </div>
+    <div id="savingMsg" style="display:none;text-align:center;">
+      <h2>Saving settings...</h2>
+      <p>Device is restarting...</p>
+    </div>
   </div>
 </body>
 </html>
@@ -242,10 +249,21 @@ void SettingsModule::handleSave() {
     }
   }
 
-  _server.send(200, "text/html", "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body style='background-color:#121212;color:#fff;font-family:sans-serif;text-align:center;padding-top:50px;'><h2>Settings Saved!</h2><p>Rebooting device...</p></body></html>");
-  
+  _server.sendHeader("Location", "/saved");
+  _server.send(303);
+
   delay(1000);
   ESP.restart();
+}
+
+void SettingsModule::handleSaved() {
+  _server.send(200, "text/html",
+               "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head>"
+               "<body style='background-color:#121212;color:#fff;font-family:sans-serif;text-align:center;padding-top:50px;'>"
+               "<h2>Settings Saved!</h2><p>Device restarted.</p>"
+               "<button onclick=\"location.href='/'\" style='padding:12px 24px;margin-top:16px;background-color:#4caf50;"
+               "color:#fff;border:none;border-radius:6px;font-size:16px;font-weight:bold;cursor:pointer;'>Refresh</button>"
+               "</body></html>");
 }
 
 void SettingsModule::handleNotFound() {
