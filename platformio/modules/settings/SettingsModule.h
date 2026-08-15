@@ -4,6 +4,10 @@
 #include <WebServer.h>
 #include <Preferences.h>
 
+#ifndef MQTT_MAX_CERT_SIZE
+#define MQTT_MAX_CERT_SIZE 4096
+#endif
+
 class SettingsModule {
 public:
   SettingsModule();
@@ -14,6 +18,7 @@ public:
 private:
   WebServer _server;
   Preferences _preferences;
+  char _mqttCaCert[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
   void handleRoot();
   void handleSave();

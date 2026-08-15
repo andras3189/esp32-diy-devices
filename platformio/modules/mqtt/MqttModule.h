@@ -9,6 +9,10 @@
 #include "MqttConfig.h"
 #include "WifiModule.h"
 
+#ifndef MQTT_MAX_CERT_SIZE
+#define MQTT_MAX_CERT_SIZE 4096
+#endif
+
 class MqttModule {
 public:
   enum class ConnectionResult {
@@ -43,11 +47,10 @@ public:
 
 private:
   static constexpr size_t MAX_TOPICS = 30; // change this if needs to subscribe to more topics
-  static constexpr size_t MAX_CERT_SIZE = 4096; // Maximum CA cert méret
 
   MqttConfig _config;
   Preferences _preferences;
-  char _caCertBuffer[MAX_CERT_SIZE]; // (stored in BSS, if object is global)
+  char _caCertBuffer[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
   void loadFromPreferences();
 

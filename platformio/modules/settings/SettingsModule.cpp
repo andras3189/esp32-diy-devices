@@ -46,16 +46,16 @@ void SettingsModule::handleRoot() {
   bool mqttSsl = _preferences.getBool("ssl", true);
   _preferences.end();
 
-  char mqttCert[4096] = "";
+  memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
   if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
     File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
     if (certFile) {
       size_t size = certFile.size();
-      if (size >= sizeof(mqttCert)) {
-        size = sizeof(mqttCert) - 1;
+      if (size >= sizeof(_mqttCaCert)) {
+        size = sizeof(_mqttCaCert) - 1;
       }
-      certFile.readBytes(mqttCert, size);
-      mqttCert[size] = '\0';
+      certFile.readBytes(_mqttCaCert, size);
+      _mqttCaCert[size] = '\0';
       certFile.close();
     }
   }
@@ -176,7 +176,7 @@ void SettingsModule::handleRoot() {
       <label for="mqtt_cert">CA Certificate (PEM)</label>
       <textarea id="mqtt_cert" name="mqtt_cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;background-color:#2c2c2c;color:#fff;box-sizing:border-box;font-family:monospace;font-size:12px;">)rawhtml");
 
-  _server.sendContent(mqttCert);
+  _server.sendContent(_mqttCaCert);
   _server.sendContent(R"rawhtml(</textarea>
 
       <button type="submit">Save &amp; Restart</button>
