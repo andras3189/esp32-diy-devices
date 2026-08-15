@@ -4,10 +4,12 @@
 
 static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 
-SystemTimeModule::SystemTimeModule(const SystemTimeConfig& config) : _config(config) {}
+SystemTimeModule::SystemTimeModule() {}
 
 bool SystemTimeModule::setup(WifiModule& wifiModule) {
-  configTime(0, 0, _config.ntpServer1, _config.ntpServer2);
+  loadFromPreferences();
+
+  configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
   setenv("TZ", _config.timeZone, 1);
   tzset();
 
@@ -37,6 +39,39 @@ bool SystemTimeModule::setup(WifiModule& wifiModule) {
   Serial.println(asctime(&timeinfo));
 
   return true;
+}
+
+void SystemTimeModule::loadFromPreferences() {
+  _preferences.begin("ntp", true);
+
+  char server1[65] = "";
+  char server2[65] = "";
+  char server3[65] = "";
+  char timeZone[65] = "";
+
+  size_t server1Read = _preferences.getBytes("server1", server1, sizeof(server1) - 1);
+  size_t server2Read = _preferences.getBytes("server2", server2, sizeof(server2) - 1);
+  size_t server3Read = _preferences.getBytes("server3", server3, sizeof(server3) - 1);
+  size_t timeZoneRead = _preferences.getBytes("tz", timeZone, sizeof(timeZone) - 1);
+
+  _preferences.end();
+
+  if (server1Read > 0) {
+    strncpy(_config.ntpServer1, server1, sizeof(_config.ntpServer1) - 1);
+    _config.ntpServer1[sizeof(_config.ntpServer1) - 1] = '\0';
+  }
+  if (server2Read > 0) {
+    strncpy(_config.ntpServer2, server2, sizeof(_config.ntpServer2) - 1);
+    _config.ntpServer2[sizeof(_config.ntpServer2) - 1] = '\0';
+  }
+  if (server3Read > 0) {
+    strncpy(_config.ntpServer3, server3, sizeof(_config.ntpServer3) - 1);
+    _config.ntpServer3[sizeof(_config.ntpServer3) - 1] = '\0';
+  }
+  if (timeZoneRead > 0) {
+    strncpy(_config.timeZone, timeZone, sizeof(_config.timeZone) - 1);
+    _config.timeZone[sizeof(_config.timeZone) - 1] = '\0';
+  }
 }
 
 bool SystemTimeModule::isTimeValid() const {

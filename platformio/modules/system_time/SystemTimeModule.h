@@ -1,11 +1,13 @@
 #pragma once
 
+#include <Preferences.h>
+
 #include "SystemTimeConfig.h"
 #include "WifiModule.h"
 
 class SystemTimeModule {
 public:
-  SystemTimeModule(const SystemTimeConfig& config);
+  SystemTimeModule();
 
   bool setup(WifiModule& wifiModule);
 
@@ -17,5 +19,8 @@ public:
 
 private:
   SystemTimeConfig _config;
+  Preferences _preferences;
   int _timeZone = 0;
+
+  void loadFromPreferences();
 };

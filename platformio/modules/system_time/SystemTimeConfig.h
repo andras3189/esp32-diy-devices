@@ -1,7 +1,8 @@
 #pragma once
 
 struct SystemTimeConfig {
-  const char* ntpServer1;
-  const char* ntpServer2;
-  const char* timeZone;
+  char ntpServer1[65] = "pool.ntp.org";
+  char ntpServer2[65] = "time.nist.gov";
+  char ntpServer3[65] = "time.cloudflare.com";
+  char timeZone[65] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
 };

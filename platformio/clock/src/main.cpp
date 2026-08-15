@@ -173,11 +173,7 @@ esp_reset_reason_t lastResetReason;
 WifiModule wifiModule(wifiLoopInterval);
 
 // system time module
-SystemTimeConfig systemTimeConfig{
-    .ntpServer1 = NTP_SERVER_1,
-    .ntpServer2 = NTP_SERVER_2,
-    .timeZone = DEVICE_TIMEZONE};
-SystemTimeModule systemTimeModule(systemTimeConfig);
+SystemTimeModule systemTimeModule;
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module
