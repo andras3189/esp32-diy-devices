@@ -7,27 +7,32 @@ MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval)
 void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   loadFromPreferences();
   if (_config.ssl) {
-    memset(_caCertBuffer, 0, sizeof(_caCertBuffer)); // Buffer nullázása
-
-    if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
-      File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
-      if (certFile) {
-        size_t size = certFile.size();
-        if (size >= sizeof(_caCertBuffer)) {
-          size = sizeof(_caCertBuffer) - 1;
-        }
-        certFile.readBytes(_caCertBuffer, size);
-        _caCertBuffer[size] = '\0'; 
-        certFile.close();
-      }
-    }
-
-    if (strlen(_caCertBuffer) > 0) {
-      espClientSsl.setCACert(_caCertBuffer);
-      Serial.println("MQTT SSL: Using custom CA certificate from SPIFFS");
-    } else {
+    if (_config.sslInsecure) {
       espClientSsl.setInsecure();
-      Serial.println("MQTT SSL: Insecure mode (no CA certificate)");
+      Serial.println("MQTT SSL: Insecure mode (certificate validation disabled)");
+    } else {
+      memset(_caCertBuffer, 0, sizeof(_caCertBuffer));
+
+      if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
+        File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
+        if (certFile) {
+          size_t size = certFile.size();
+          if (size >= sizeof(_caCertBuffer)) {
+            size = sizeof(_caCertBuffer) - 1;
+          }
+          certFile.readBytes(_caCertBuffer, size);
+          _caCertBuffer[size] = '\0';
+          certFile.close();
+        }
+      }
+
+      if (strlen(_caCertBuffer) > 0) {
+        espClientSsl.setCACert(_caCertBuffer);
+        Serial.println("MQTT SSL: Using custom CA certificate from SPIFFS");
+      } else {
+        espClientSsl.setInsecure();
+        Serial.println("MQTT SSL: No CA certificate configured, falling back to insecure mode");
+      }
     }
     _client.setClient(espClientSsl);
   } else {
@@ -60,6 +65,7 @@ void MqttModule::loadFromPreferences() {
   _config.bufferSize = _preferences.getInt("bufferSize", _config.bufferSize);
   _config.active = _preferences.getBool("active", false);
   _config.ssl = _preferences.getBool("ssl", false);
+  _config.sslInsecure = _preferences.getBool("sslInsecure", false);
 
   _preferences.end();
 

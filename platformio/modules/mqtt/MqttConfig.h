@@ -6,6 +6,7 @@ struct MqttConfig {
   char broker[65] = "";
   int port = 1883;
   bool ssl = false;
+  bool sslInsecure = false;
   char baseTopic[65] = "";
   char commonBaseTopic[65] = "";
   char clientId[65] = "";

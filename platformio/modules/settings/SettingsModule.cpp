@@ -44,6 +44,7 @@ void SettingsModule::handleRoot() {
   int mqttBufferSize = _preferences.getInt("bufferSize", 512);
   bool active = _preferences.getBool("active", false);
   bool mqttSsl = _preferences.getBool("ssl", true);
+  bool mqttSslInsecure = _preferences.getBool("sslInsecure", false);
   _preferences.end();
 
   memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
@@ -127,6 +128,13 @@ void SettingsModule::handleRoot() {
 
   if (mqttSsl) _server.sendContent(" checked");
   _server.sendContent(R"rawhtml(> Use SSL
+      </label>
+
+      <label style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" name="mqtt_ssl_insecure" value="1")rawhtml");
+
+  if (mqttSslInsecure) _server.sendContent(" checked");
+  _server.sendContent(R"rawhtml(> Insecure SSL
       </label>
 
       <label for="mqtt_basetopic">Base Topic</label>
@@ -219,6 +227,7 @@ void SettingsModule::handleSave() {
   
   _preferences.putBool("active", _server.hasArg("mqtt_active"));
   _preferences.putBool("ssl", _server.hasArg("mqtt_ssl"));
+  _preferences.putBool("sslInsecure", _server.hasArg("mqtt_ssl_insecure"));
   _preferences.end();
 
   if (SPIFFS.begin(true)) {
