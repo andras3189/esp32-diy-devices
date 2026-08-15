@@ -48,6 +48,39 @@ void SettingsModule::handleRoot() {
   bool mqttSslInsecure = _preferences.getBool("sslInsecure", false);
   _preferences.end();
 
+  char ntpServer1[65] = "pool.ntp.org";
+  char ntpServer2[65] = "time.nist.gov";
+  char ntpServer3[65] = "time.cloudflare.com";
+  char ntpTimeZone[65] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
+
+  _preferences.begin("ntp", true);
+  char ntpServer1Buf[65] = "";
+  char ntpServer2Buf[65] = "";
+  char ntpServer3Buf[65] = "";
+  char ntpTimeZoneBuf[65] = "";
+  size_t ntpServer1Read = _preferences.getBytes("server1", ntpServer1Buf, sizeof(ntpServer1Buf) - 1);
+  size_t ntpServer2Read = _preferences.getBytes("server2", ntpServer2Buf, sizeof(ntpServer2Buf) - 1);
+  size_t ntpServer3Read = _preferences.getBytes("server3", ntpServer3Buf, sizeof(ntpServer3Buf) - 1);
+  size_t ntpTimeZoneRead = _preferences.getBytes("tz", ntpTimeZoneBuf, sizeof(ntpTimeZoneBuf) - 1);
+  _preferences.end();
+
+  if (ntpServer1Read > 0) {
+    strncpy(ntpServer1, ntpServer1Buf, sizeof(ntpServer1) - 1);
+    ntpServer1[sizeof(ntpServer1) - 1] = '\0';
+  }
+  if (ntpServer2Read > 0) {
+    strncpy(ntpServer2, ntpServer2Buf, sizeof(ntpServer2) - 1);
+    ntpServer2[sizeof(ntpServer2) - 1] = '\0';
+  }
+  if (ntpServer3Read > 0) {
+    strncpy(ntpServer3, ntpServer3Buf, sizeof(ntpServer3) - 1);
+    ntpServer3[sizeof(ntpServer3) - 1] = '\0';
+  }
+  if (ntpTimeZoneRead > 0) {
+    strncpy(ntpTimeZone, ntpTimeZoneBuf, sizeof(ntpTimeZone) - 1);
+    ntpTimeZone[sizeof(ntpTimeZone) - 1] = '\0';
+  }
+
   memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
   if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
     File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
@@ -189,6 +222,31 @@ void SettingsModule::handleRoot() {
   _server.sendContent(_mqttCaCert);
   _server.sendContent(R"rawhtml(</textarea>
 
+      <h3>NTP Settings</h3>
+      <label for="ntp_server1">NTP Server 1</label>
+      <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
+
+  _server.sendContent(ntpServer1);
+  _server.sendContent(R"rawhtml(" required>
+
+      <label for="ntp_server2">NTP Server 2</label>
+      <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
+
+  _server.sendContent(ntpServer2);
+  _server.sendContent(R"rawhtml(" required>
+
+      <label for="ntp_server3">NTP Server 3</label>
+      <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
+
+  _server.sendContent(ntpServer3);
+  _server.sendContent(R"rawhtml(" required>
+
+      <label for="ntp_timezone">Timezone (POSIX TZ format)</label>
+      <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
+
+  _server.sendContent(ntpTimeZone);
+  _server.sendContent(R"rawhtml(" required>
+
       <button type="submit">Save &amp; Restart</button>
     </form>
     </div>
@@ -235,6 +293,13 @@ void SettingsModule::handleSave() {
   _preferences.putBool("active", _server.hasArg("mqtt_active"));
   _preferences.putBool("ssl", _server.hasArg("mqtt_ssl"));
   _preferences.putBool("sslInsecure", _server.hasArg("mqtt_ssl_insecure"));
+  _preferences.end();
+
+  _preferences.begin("ntp", false);
+  _preferences.putBytes("server1", _server.arg("ntp_server1").c_str(), _server.arg("ntp_server1").length() + 1);
+  _preferences.putBytes("server2", _server.arg("ntp_server2").c_str(), _server.arg("ntp_server2").length() + 1);
+  _preferences.putBytes("server3", _server.arg("ntp_server3").c_str(), _server.arg("ntp_server3").length() + 1);
+  _preferences.putBytes("tz", _server.arg("ntp_timezone").c_str(), _server.arg("ntp_timezone").length() + 1);
   _preferences.end();
 
   if (SPIFFS.begin(true)) {
