@@ -32,6 +32,7 @@
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
+#include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
 #include "sdkconfig.h"
@@ -233,8 +234,11 @@ RgbLedStatusCollector onBoardRgbLedStatusCollector(onBoardRgbLedModule);
 MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStatusCollector);
 #endif
 
+// factory reset module
+FactoryResetModule factoryResetModule(greenLedPin, 10000);
+
 // settings module
-SettingsModule settingsModule = SettingsModule();
+SettingsModule settingsModule(factoryResetModule);
 
 // function definitions
 void printDeviceData();
@@ -267,16 +271,6 @@ void setup() {
   // aquireMacAddress();
   checkMenuconfigSettings();
 
-#if NEOPIXEL == 1
-  // neopixel
-  onBoardRgbLedModule.setup();
-#endif
-
-  // display
-#if CLOCK_MODULE_ENABLED == 1
-  clockModule.setup();
-  clockModule.setText("0000", true);
-#endif
   // pin modes
   // pinMode(redLedPin, OUTPUT);
   // pinMode(yellowLedPin, OUTPUT);
@@ -290,7 +284,22 @@ void setup() {
   // digitalWrite(yellowLedPin, 1);
   digitalWrite(greenLedPin, 0);
 
-  bool forceAPMode = buttonCount > 0 && digitalRead(buttonPins[0]) == LOW;
+  bool button0PressedAtStartUp = buttonCount > 0 && digitalRead(buttonPins[0]) == LOW;
+
+  if (button0PressedAtStartUp) {
+    factoryResetModule.checkAndPerformFactoryReset(buttonPins[0]);
+  }
+
+#if NEOPIXEL == 1
+  // neopixel
+  onBoardRgbLedModule.setup();
+#endif
+
+  // display
+#if CLOCK_MODULE_ENABLED == 1
+  clockModule.setup();
+  clockModule.setText("0000", true);
+#endif
 
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
@@ -301,7 +310,7 @@ void setup() {
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
-  wifiModule.setup(forceAPMode);
+  wifiModule.setup(button0PressedAtStartUp);
 
   // settings server
   settingsModule.setup();

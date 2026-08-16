@@ -1,0 +1,50 @@
+#include "FactoryResetModule.h"
+
+#include <SPIFFS.h>
+#include <nvs_flash.h>
+
+FactoryResetModule::FactoryResetModule(uint8_t ledPin, unsigned long millisToRestart)
+    : _ledPin(ledPin), _millisToRestart(millisToRestart) {}
+
+void FactoryResetModule::checkAndPerformFactoryReset(int buttonPin) {
+  unsigned long startMillis = millis();
+  unsigned long nextLedBlink = startMillis + 1000;
+
+  while (digitalRead(buttonPin) == LOW) {
+    unsigned long now = millis();
+    if (startMillis + _millisToRestart < now) {
+      factoryReset();
+
+      delay(1000);
+      ESP.restart();
+    }
+    if (nextLedBlink < now) {
+      digitalWrite(_ledPin, HIGH);
+      delay(100);
+      digitalWrite(_ledPin, LOW);
+      nextLedBlink = now + 1000;
+    } else {
+      delay(50);
+    }
+  }
+}
+
+void FactoryResetModule::factoryReset() {
+  Serial.println("Performing factory reset");
+
+  nvs_flash_erase();
+  nvs_flash_init();
+
+  if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
+    SPIFFS.remove("/mqtt_ca.crt");
+  }
+
+  for (uint8_t i = 0; i < 5; i++) {
+    digitalWrite(_ledPin, HIGH);
+    delay(100);
+    digitalWrite(_ledPin, LOW);
+    delay(100);
+  }
+
+  digitalWrite(_ledPin, HIGH);
+}

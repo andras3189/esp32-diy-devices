@@ -34,7 +34,8 @@ static const char* PAGE_FOOTER = R"rawhtml(
 </html>
 )rawhtml";
 
-SettingsModule::SettingsModule() : _server(80) {}
+SettingsModule::SettingsModule(FactoryResetModule& factoryResetModule)
+  : _server(80), _factoryResetModule(factoryResetModule) {}
 
 void SettingsModule::setup() {
   _server.on("/", [this]() { handleMenu(); });
@@ -393,12 +394,7 @@ void SettingsModule::handleFactoryResetConfirm() {
 }
 
 void SettingsModule::handleFactoryReset() {
-  nvs_flash_erase();
-  nvs_flash_init();
-
-  if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
-    SPIFFS.remove("/mqtt_ca.crt");
-  }
+  _factoryResetModule.factoryReset();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");

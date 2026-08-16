@@ -4,13 +4,15 @@
 #include <WebServer.h>
 #include <Preferences.h>
 
+#include "FactoryResetModule.h"
+
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
 #endif
 
 class SettingsModule {
 public:
-  SettingsModule();
+  SettingsModule(FactoryResetModule& factoryResetModule);
 
   void setup();
   void loop();
@@ -18,6 +20,7 @@ public:
 private:
   WebServer _server;
   Preferences _preferences;
+  FactoryResetModule& _factoryResetModule;
   char _mqttCaCert[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
   void sendValue(const char* value);
