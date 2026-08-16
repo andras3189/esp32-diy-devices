@@ -5,6 +5,7 @@
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Device Settings</title>
   <style>
@@ -64,7 +65,7 @@ void SettingsModule::handleMenu() {
   Language lang = getLanguage();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <div id="menuContent">
@@ -182,7 +183,7 @@ void SettingsModule::handleRoot() {
   }
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
 
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
@@ -464,7 +465,7 @@ void SettingsModule::handleSaved() {
   Language lang = getLanguage();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
@@ -488,7 +489,7 @@ void SettingsModule::handleFactoryResetConfirm() {
   Language lang = getLanguage();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
@@ -517,7 +518,7 @@ void SettingsModule::handleFactoryReset() {
   _factoryResetModule.factoryReset();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
@@ -549,7 +550,7 @@ void SettingsModule::handleRestarted() {
   Language lang = getLanguage();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html", "");
+  _server.send(200, "text/html; charset=utf-8", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
