@@ -13,8 +13,8 @@ static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
     h2 { color: #4caf50; margin-top: 0; text-align: center; }
     h3 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }
     label { display: block; margin: 10px 0 4px 0; font-size: 14px; color: #b0bec5; }
-    input[type=text], input[type=password], input[type=number] { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px; }
-    input:focus { outline: none; border-color: #4caf50; }
+    input[type=text], input[type=password], input[type=number], select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px; }
+    input:focus, select:focus { outline: none; border-color: #4caf50; }
     button, a.btn, a.btn-secondary, a.btn-danger { display: block; width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; color: #fff; }
     button, a.btn { background-color: #4caf50; }
     button:hover, a.btn:hover { background-color: #45a049; }
@@ -37,6 +37,13 @@ static const char* PAGE_FOOTER = R"rawhtml(
 SettingsModule::SettingsModule(FactoryResetModule& factoryResetModule)
   : _server(80), _factoryResetModule(factoryResetModule) {}
 
+Language SettingsModule::getLanguage() {
+  _preferences.begin("sys", true);
+  uint8_t lang = _preferences.getUChar("lang", static_cast<uint8_t>(DEFAULT_LANGUAGE));
+  _preferences.end();
+  return static_cast<Language>(lang);
+}
+
 void SettingsModule::setup() {
   _server.on("/", [this]() { handleMenu(); });
   _server.on("/settings", [this]() { handleRoot(); });
@@ -54,21 +61,37 @@ void SettingsModule::setup() {
 }
 
 void SettingsModule::handleMenu() {
+  Language lang = getLanguage();
+
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <div id="menuContent">
-    <h2>Device Menu</h2>
-    <a class="btn" href="/settings">Settings</a>
-    <a class="btn-secondary" href="/factory-reset">Factory Reset</a>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::deviceMenuTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+    <a class="btn" href="/settings">)rawhtml");
+  _server.sendContent(Messages::settingsBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+    <a class="btn-secondary" href="/factory-reset">)rawhtml");
+  _server.sendContent(Messages::factoryResetBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
     <form id="restartForm" action="/restart" method="POST">
-      <button type="button" class="btn-secondary" onclick="if(confirm('Restart the device now?')){document.getElementById('menuContent').style.display='none';document.getElementById('restartingMsg').style.display='block';document.getElementById('restartForm').submit();}">Restart Device</button>
+      <button type="button" class="btn-secondary" onclick="if(confirm(')rawhtml");
+  _server.sendContent(Messages::restartConfirmQuestion(lang));
+  _server.sendContent(R"rawhtml(')){document.getElementById('menuContent').style.display='none';document.getElementById('restartingMsg').style.display='block';document.getElementById('restartForm').submit();}">)rawhtml");
+  _server.sendContent(Messages::restartDeviceBtn(lang));
+  _server.sendContent(R"rawhtml(</button>
     </form>
     </div>
     <div id="restartingMsg" style="display:none;text-align:center;">
-      <h2>Restarting device...</h2>
-      <p>Please wait...</p>
+      <h2>)rawhtml");
+  _server.sendContent(Messages::restartingMsgTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+      <p>)rawhtml");
+  _server.sendContent(Messages::restartingMsgText(lang));
+  _server.sendContent(R"rawhtml(</p>
     </div>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
@@ -80,6 +103,8 @@ void SettingsModule::loop() {
 }
 
 void SettingsModule::handleRoot() {
+  Language lang = getLanguage();
+
   char wifiSsid[33] = "";
   char wifiPw[65] = "";
   char mqttBroker[65] = "";
@@ -156,43 +181,70 @@ void SettingsModule::handleRoot() {
     }
   }
 
-  // HTTP Chunked response a memóriatakarékosságért
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
 
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
     <div id="settingsForm">
-    <h2>Device Setup</h2>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::deviceSetupTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
     <form action="/save" method="POST" onsubmit="document.getElementById('settingsForm').style.display='none';document.getElementById('savingMsg').style.display='block';">
-      <h3>Wi-Fi Settings</h3>
-      <label for="wifi_ssid">SSID</label>
+      <label for="sys_lang">)rawhtml");
+  _server.sendContent(Messages::languageLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+      <select id="sys_lang" name="sys_lang">
+        <option value="0")rawhtml");
+  if (lang == Language::EN) _server.sendContent(" selected");
+  _server.sendContent(R"rawhtml(>English</option>
+        <option value="1")rawhtml");
+  if (lang == Language::HU) _server.sendContent(" selected");
+  _server.sendContent(R"rawhtml(>Magyar</option>
+      </select>
+
+      <h3>)rawhtml");
+  _server.sendContent(Messages::wifiHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>
+      <label for="wifi_ssid">)rawhtml");
+  _server.sendContent(Messages::wifiSsidLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
 
   sendValue(wifiSsid);
   _server.sendContent(R"rawhtml(" required>
 
-      <label for="wifi_pw">Password</label>
+      <label for="wifi_pw">)rawhtml");
+  _server.sendContent(Messages::wifiPwLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
   sendValue(strlen(wifiPw) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
-      <h3>MQTT Settings</h3>
+      <h3>)rawhtml");
+  _server.sendContent(Messages::mqttHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_active" value="1")rawhtml");
 
   if (active) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> MQTT Active
+  _server.sendContent(R"rawhtml(> )rawhtml");
+  _server.sendContent(Messages::mqttActiveLabel(lang));
+  _server.sendContent(R"rawhtml(
       </label>
 
-      <label for="mqtt_broker">Broker</label>
+      <label for="mqtt_broker">)rawhtml");
+  _server.sendContent(Messages::mqttBrokerLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="mqtt_broker" name="mqtt_broker" value=")rawhtml");
 
   sendValue(mqttBroker);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_port">Port</label>
+      <label for="mqtt_port">)rawhtml");
+  _server.sendContent(Messages::mqttPortLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="number" id="mqtt_port" name="mqtt_port" value=")rawhtml");
 
   char numBuf[16];
@@ -205,106 +257,151 @@ void SettingsModule::handleRoot() {
         <input type="checkbox" name="mqtt_ssl" value="1")rawhtml");
 
   if (mqttSsl) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> Use SSL
+  _server.sendContent(R"rawhtml(> )rawhtml");
+  _server.sendContent(Messages::mqttSslLabel(lang));
+  _server.sendContent(R"rawhtml(
       </label>
 
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_ssl_insecure" value="1")rawhtml");
 
   if (mqttSslInsecure) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> Insecure SSL
+  _server.sendContent(R"rawhtml(> )rawhtml");
+  _server.sendContent(Messages::mqttSslInsecureLabel(lang));
+  _server.sendContent(R"rawhtml(
       </label>
 
-      <label for="mqtt_basetopic">Base Topic</label>
+      <label for="mqtt_basetopic">)rawhtml");
+  _server.sendContent(Messages::mqttBaseTopicLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="mqtt_basetopic" name="mqtt_basetopic" value=")rawhtml");
 
   sendValue(mqttBaseTopic);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_commonbasetopic">Common Base Topic</label>
+      <label for="mqtt_commonbasetopic">)rawhtml");
+  _server.sendContent(Messages::mqttCommonBaseTopicLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="mqtt_commonbasetopic" name="mqtt_commonbasetopic" value=")rawhtml");
 
   sendValue(mqttCommonBaseTopic);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_clientid">Client ID</label>
+      <label for="mqtt_clientid">)rawhtml");
+  _server.sendContent(Messages::mqttClientIdLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="mqtt_clientid" name="mqtt_clientid" value=")rawhtml");
 
   sendValue(mqttClientId);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_user">Username</label>
+      <label for="mqtt_user">)rawhtml");
+  _server.sendContent(Messages::mqttUserLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="mqtt_user" name="mqtt_user" value=")rawhtml");
 
   sendValue(mqttUser);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_password">Password</label>
+      <label for="mqtt_password">)rawhtml");
+  _server.sendContent(Messages::mqttPasswordLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="password" id="mqtt_password" name="mqtt_password" value="" placeholder=")rawhtml");
 
   sendValue(strlen(mqttPassword) > 0 ? "********" : "");
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_keepalive">Keep Alive (seconds)</label>
+      <label for="mqtt_keepalive">)rawhtml");
+  _server.sendContent(Messages::mqttKeepAliveLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="number" id="mqtt_keepalive" name="mqtt_keepalive" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttKeepAliveSeconds);
   _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_buffersize">Buffer Size (bytes)</label>
+      <label for="mqtt_buffersize">)rawhtml");
+  _server.sendContent(Messages::mqttBufferSizeLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="number" id="mqtt_buffersize" name="mqtt_buffersize" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttBufferSize);
   _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(">
 
-      <label for="mqtt_cert">CA Certificate (PEM)</label>
+      <label for="mqtt_cert">)rawhtml");
+  _server.sendContent(Messages::mqttCertLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <textarea id="mqtt_cert" name="mqtt_cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;background-color:#2c2c2c;color:#fff;box-sizing:border-box;font-family:monospace;font-size:12px;">)rawhtml");
 
   sendValue(_mqttCaCert);
   _server.sendContent(R"rawhtml(</textarea>
 
-      <h3>NTP Settings</h3>
-      <label for="ntp_server1">NTP Server 1</label>
+      <h3>)rawhtml");
+  _server.sendContent(Messages::ntpHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>
+      <label for="ntp_server1">)rawhtml");
+  _server.sendContent(Messages::ntpServer1Label(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
 
   sendValue(ntpServer1);
   _server.sendContent(R"rawhtml(" required>
 
-      <label for="ntp_server2">NTP Server 2</label>
+      <label for="ntp_server2">)rawhtml");
+  _server.sendContent(Messages::ntpServer2Label(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
 
   sendValue(ntpServer2);
   _server.sendContent(R"rawhtml(" required>
 
-      <label for="ntp_server3">NTP Server 3</label>
+      <label for="ntp_server3">)rawhtml");
+  _server.sendContent(Messages::ntpServer3Label(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
 
   sendValue(ntpServer3);
   _server.sendContent(R"rawhtml(" required>
 
-      <label for="ntp_timezone">Timezone (POSIX TZ format)</label>
+      <label for="ntp_timezone">)rawhtml");
+  _server.sendContent(Messages::ntpTimezoneLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
   sendValue(ntpTimeZone);
   _server.sendContent(R"rawhtml(" required>
 
-      <button type="submit">Save &amp; Restart</button>
+      <button type="submit">)rawhtml");
+  _server.sendContent(Messages::saveAndRestartBtn(lang));
+  _server.sendContent(R"rawhtml(</button>
     </form>
-    <a class="btn-secondary" href="/">Back to Menu</a>
+    <a class="btn-secondary" href="/">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
     </div>
     <div id="savingMsg" style="display:none;text-align:center;">
-      <h2>Saving settings...</h2>
-      <p>Device is restarting...</p>
+      <h2>)rawhtml");
+  _server.sendContent(Messages::savingMsgTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+      <p>)rawhtml");
+  _server.sendContent(Messages::savingMsgText(lang));
+  _server.sendContent(R"rawhtml(</p>
     </div>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
 
-  _server.sendContent(""); // Lezárja a chunked streamet
+  _server.sendContent("");
 }
 
 void SettingsModule::handleSave() {
+  if (_server.hasArg("sys_lang")) {
+    _preferences.begin("sys", false);
+    uint8_t selectedLang = atoi(_server.arg("sys_lang").c_str());
+    _preferences.putUChar("lang", selectedLang);
+    _preferences.end();
+  }
+
   _preferences.begin("wifi", false);
   _preferences.putBytes("ssid", _server.arg("wifi_ssid").c_str(), _server.arg("wifi_ssid").length() + 1);
   if (_server.arg("wifi_pw").length() > 0) {
@@ -364,45 +461,74 @@ void SettingsModule::handleSave() {
 }
 
 void SettingsModule::handleSaved() {
+  Language lang = getLanguage();
+
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-    <h2>Settings Saved!</h2>
-    <p>Device restarted.</p>
-    <a class="btn" href="/settings">Refresh</a>
-    <a class="btn-secondary" href="/">Back to Menu</a>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::settingsSavedTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+    <p>)rawhtml");
+  _server.sendContent(Messages::deviceRestartedText(lang));
+  _server.sendContent(R"rawhtml(</p>
+    <a class="btn" href="/settings">)rawhtml");
+  _server.sendContent(Messages::refreshBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+    <a class="btn-secondary" href="/">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
 }
 
 void SettingsModule::handleFactoryResetConfirm() {
+  Language lang = getLanguage();
+
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-    <h2>Factory Reset</h2>
-    <p>This will erase all saved settings (Wi-Fi, MQTT, NTP, and other device preferences) and restart the device in AP setup mode. This cannot be undone.</p>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::factoryResetConfirmTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+    <p>)rawhtml");
+  _server.sendContent(Messages::factoryResetConfirmText(lang));
+  _server.sendContent(R"rawhtml(</p>
     <form id="factoryResetForm" action="/factory-reset" method="POST">
-      <button type="button" class="btn-danger" onclick="if(confirm('This will erase ALL settings and cannot be undone. Continue?')){document.getElementById('factoryResetForm').submit();}">Factory Reset</button>
+      <button type="button" class="btn-danger" onclick="if(confirm(')rawhtml");
+  _server.sendContent(Messages::factoryResetConfirmQuestion(lang));
+  _server.sendContent(R"rawhtml(')){document.getElementById('factoryResetForm').submit();}">)rawhtml");
+  _server.sendContent(Messages::factoryResetBtn(lang));
+  _server.sendContent(R"rawhtml(</button>
     </form>
-    <a class="btn-secondary" href="/">Back to Menu</a>
+    <a class="btn-secondary" href="/">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
 }
 
 void SettingsModule::handleFactoryReset() {
+  Language lang = getLanguage();
   _factoryResetModule.factoryReset();
 
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-    <h2>Factory Reset Complete</h2>
-    <p>All settings have been erased.</p>
-    <p>The device is restarting in AP setup mode.<br>Connect to the Wi-Fi network starting with <b>ESP32_AP_</b> to set it up again.</p>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::factoryResetCompleteTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+    <p>)rawhtml");
+  _server.sendContent(Messages::factoryResetCompleteText(lang));
+  _server.sendContent(R"rawhtml(</p>
+    <p>)rawhtml");
+  _server.sendContent(Messages::factoryResetApNotice(lang));
+  _server.sendContent(R"rawhtml(</p>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
@@ -420,12 +546,18 @@ void SettingsModule::handleRestart() {
 }
 
 void SettingsModule::handleRestarted() {
+  Language lang = getLanguage();
+
   _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   _server.send(200, "text/html", "");
   _server.sendContent(PAGE_HEAD);
   _server.sendContent(R"rawhtml(
-    <h2>Device Restarted</h2>
-    <a class="btn-secondary" href="/">Back to Menu</a>
+    <h2>)rawhtml");
+  _server.sendContent(Messages::deviceRestartedTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+    <a class="btn-secondary" href="/">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");

@@ -5,6 +5,7 @@
 #include <Preferences.h>
 
 #include "FactoryResetModule.h"
+#include "Messages.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
@@ -23,6 +24,7 @@ private:
   FactoryResetModule& _factoryResetModule;
   char _mqttCaCert[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
 
+  Language getLanguage();
   void sendValue(const char* value);
 
   void handleMenu();
