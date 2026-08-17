@@ -28,6 +28,7 @@ private:
   void sendValue(const char* value);
 
   void handleMenu();
+  void handleInfo();
   void handleRoot();
   void handleSave();
   void handleSaved();

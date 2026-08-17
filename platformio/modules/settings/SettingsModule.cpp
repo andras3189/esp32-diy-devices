@@ -1,6 +1,8 @@
 #include "SettingsModule.h"
 #include <SPIFFS.h>
 #include <nvs_flash.h>
+#include <WiFi.h>
+#include <esp_system.h>
 
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
 <html>
@@ -23,6 +25,9 @@ static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
     button.btn-secondary:hover, a.btn-secondary:hover { background-color: #666; }
     button.btn-danger, a.btn-danger { background-color: #c0392b; }
     button.btn-danger:hover, a.btn-danger:hover { background-color: #a93226; }
+    .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2a2a2a; font-size: 14px; align-items: center; }
+    .info-label { color: #b0bec5; font-weight: normal; }
+    .info-val { color: #fff; font-weight: 500; text-align: right; word-break: break-all; }
   </style>
 </head>
 <body>
@@ -47,6 +52,7 @@ Language SettingsModule::getLanguage() {
 
 void SettingsModule::setup() {
   _server.on("/", [this]() { handleMenu(); });
+  _server.on("/info", [this]() { handleInfo(); });
   _server.on("/settings", [this]() { handleRoot(); });
   _server.on("/config", [this]() { handleRoot(); });
   _server.on("/save", HTTP_POST, [this]() { handleSave(); });
@@ -72,6 +78,9 @@ void SettingsModule::handleMenu() {
     <h2>)rawhtml");
   _server.sendContent(Messages::deviceMenuTitle(lang));
   _server.sendContent(R"rawhtml(</h2>
+    <a class="btn" href="/info">)rawhtml");
+  _server.sendContent(Messages::infoBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
     <a class="btn" href="/settings">)rawhtml");
   _server.sendContent(Messages::settingsBtn(lang));
   _server.sendContent(R"rawhtml(</a>
@@ -95,6 +104,233 @@ void SettingsModule::handleMenu() {
   _server.sendContent(R"rawhtml(</p>
     </div>
 )rawhtml");
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+}
+
+void SettingsModule::handleInfo() {
+  Language lang = getLanguage();
+
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html; charset=utf-8", "");
+  _server.sendContent(PAGE_HEAD);
+
+  _server.sendContent(R"rawhtml(
+    <h2>)rawhtml");
+  _server.sendContent(Messages::infoPageTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+
+  auto sendRow = [this](const char* label, const char* val) {
+    _server.sendContent(R"rawhtml(<div class="info-row"><span class="info-label">)rawhtml");
+    _server.sendContent(label);
+    _server.sendContent(R"rawhtml(</span><span class="info-val">)rawhtml");
+    _server.sendContent(val);
+    _server.sendContent(R"rawhtml(</span></div>)rawhtml");
+  };
+
+  char buf[128];
+
+  // 1. System & CPU
+  _server.sendContent(R"rawhtml(<h3>)rawhtml");
+  _server.sendContent(Messages::systemCpuHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  snprintf(buf, sizeof(buf), "%s r%u (%uc)", ESP.getChipModel(), ESP.getChipRevision(), ESP.getChipCores());
+  sendRow(Messages::chipModelLabel(lang), buf);
+
+  float chipTemp = temperatureRead();
+  if (isnan(chipTemp) || chipTemp < -40.0f || chipTemp > 150.0f) {
+    sendRow(Messages::chipTempLabel(lang), "N/A");
+  } else {
+    snprintf(buf, sizeof(buf), "%.1f &deg;C", chipTemp);
+    sendRow(Messages::chipTempLabel(lang), buf);
+  }
+
+  snprintf(buf, sizeof(buf), "%u MHz", ESP.getCpuFreqMHz());
+  sendRow(Messages::cpuFreqLabel(lang), buf);
+
+  sendRow(Messages::sdkVersionLabel(lang), ESP.getSdkVersion());
+
+  // Uptime
+  uint64_t sec = esp_timer_get_time() / 1000000ULL;
+  uint32_t days = sec / 86400ULL;
+  sec %= 86400ULL;
+  uint32_t hours = sec / 3600ULL;
+  sec %= 3600ULL;
+  uint32_t mins = sec / 60ULL;
+  uint32_t secs = sec % 60ULL;
+  if (days > 0) {
+    snprintf(buf, sizeof(buf), "%ud %02uh %02um %02us", days, hours, mins, secs);
+  } else {
+    snprintf(buf, sizeof(buf), "%02uh %02um %02us", hours, mins, secs);
+  }
+  sendRow(Messages::uptimeLabel(lang), buf);
+
+  // System Time (if NTP synchronized)
+  time_t now = time(nullptr);
+  if (now > 1600000000) {
+    struct tm timeinfo;
+    localtime_r(&now, &timeinfo);
+    char timeBuf[64];
+    strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &timeinfo);
+    sendRow(Messages::systemTimeLabel(lang), timeBuf);
+  }
+
+  // Reset reason
+  esp_reset_reason_t resetReason = esp_reset_reason();
+  sendRow(Messages::resetReasonLabel(lang), Messages::resetReasonText(resetReason, lang));
+
+  // Cycle count
+  snprintf(buf, sizeof(buf), "%u", ESP.getCycleCount());
+  sendRow(Messages::cycleCountLabel(lang), buf);
+
+  // 2. Memory (SRAM / Heap)
+  _server.sendContent(R"rawhtml(<h3>)rawhtml");
+  _server.sendContent(Messages::memoryHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getHeapSize(), ESP.getHeapSize() / 1024.0);
+  sendRow(Messages::totalHeapLabel(lang), buf);
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getFreeHeap(), ESP.getFreeHeap() / 1024.0);
+  sendRow(Messages::freeHeapLabel(lang), buf);
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getMinFreeHeap(), ESP.getMinFreeHeap() / 1024.0);
+  sendRow(Messages::minFreeHeapLabel(lang), buf);
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getMaxAllocHeap(), ESP.getMaxAllocHeap() / 1024.0);
+  sendRow(Messages::maxAllocHeapLabel(lang), buf);
+
+  // 3. PSRAM
+  _server.sendContent(R"rawhtml(<h3>)rawhtml");
+  _server.sendContent(Messages::psramHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  if (psramFound()) {
+    sendRow(Messages::psramStatusLabel(lang), Messages::presentText(lang));
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getPsramSize(), ESP.getPsramSize() / (1024.0 * 1024.0));
+    sendRow(Messages::totalPsramLabel(lang), buf);
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getFreePsram(), ESP.getFreePsram() / (1024.0 * 1024.0));
+    sendRow(Messages::freePsramLabel(lang), buf);
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getMinFreePsram(), ESP.getMinFreePsram() / (1024.0 * 1024.0));
+    sendRow(Messages::minFreePsramLabel(lang), buf);
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getMaxAllocPsram(), ESP.getMaxAllocPsram() / (1024.0 * 1024.0));
+    sendRow(Messages::maxAllocPsramLabel(lang), buf);
+  } else {
+    sendRow(Messages::psramStatusLabel(lang), Messages::notPresentText(lang));
+  }
+
+  // 4. Flash & Filesystem
+  _server.sendContent(R"rawhtml(<h3>)rawhtml");
+  _server.sendContent(Messages::flashFilesystemHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  snprintf(buf, sizeof(buf), "%.2f MB", ESP.getFlashChipSize() / (1024.0 * 1024.0));
+  sendRow(Messages::flashSizeLabel(lang), buf);
+
+  const char* modeStr = (ESP.getFlashChipMode() == FM_QIO) ? "QIO" :
+                        (ESP.getFlashChipMode() == FM_QOUT) ? "QOUT" :
+                        (ESP.getFlashChipMode() == FM_DIO) ? "DIO" :
+                        (ESP.getFlashChipMode() == FM_DOUT) ? "DOUT" : "UNKNOWN";
+  snprintf(buf, sizeof(buf), "%u MHz (%s)", ESP.getFlashChipSpeed() / 1000000, modeStr);
+  sendRow(Messages::flashSpeedLabel(lang), buf);
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getSketchSize(), ESP.getSketchSize() / 1024.0);
+  sendRow(Messages::sketchSizeLabel(lang), buf);
+
+  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getFreeSketchSpace(), ESP.getFreeSketchSpace() / 1024.0);
+  sendRow(Messages::freeSketchSpaceLabel(lang), buf);
+
+  sendRow(Messages::sketchMd5Label(lang), ESP.getSketchMD5().c_str());
+
+  if (SPIFFS.begin(true)) {
+    size_t totalSpiffs = SPIFFS.totalBytes();
+    size_t usedSpiffs = SPIFFS.usedBytes();
+    size_t freeSpiffs = (totalSpiffs > usedSpiffs) ? (totalSpiffs - usedSpiffs) : 0;
+    float usedPct = (totalSpiffs > 0) ? (usedSpiffs * 100.0 / totalSpiffs) : 0.0;
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f KB)", totalSpiffs, totalSpiffs / 1024.0);
+    sendRow(Messages::spiffsTotalLabel(lang), buf);
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f%%)", usedSpiffs, usedPct);
+    sendRow(Messages::spiffsUsedLabel(lang), buf);
+
+    snprintf(buf, sizeof(buf), "%u B (%.1f KB)", freeSpiffs, freeSpiffs / 1024.0);
+    sendRow(Messages::spiffsFreeLabel(lang), buf);
+  }
+
+  // 5. Wi-Fi Information
+  _server.sendContent(R"rawhtml(<h3>)rawhtml");
+  _server.sendContent(Messages::wifiInfoHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  wifi_mode_t mode = WiFi.getMode();
+  const char* modeText = (mode == WIFI_STA) ? "STA (Station)" :
+                         (mode == WIFI_AP) ? "AP (Access Point)" :
+                         (mode == WIFI_AP_STA) ? "AP + STA" : "OFF";
+  sendRow(Messages::wifiModeLabel(lang), modeText);
+
+  if (mode == WIFI_STA || mode == WIFI_AP_STA) {
+    bool connected = (WiFi.status() == WL_CONNECTED);
+    sendRow(Messages::wifiStatusLabel(lang), connected ? "Connected" : "Disconnected");
+
+    if (connected) {
+      sendRow(Messages::wifiSsidLabel(lang), WiFi.SSID().c_str());
+
+      int rssi = WiFi.RSSI();
+      int quality = 0;
+      if (rssi <= -100) quality = 0;
+      else if (rssi >= -50) quality = 100;
+      else quality = 2 * (rssi + 100);
+
+      snprintf(buf, sizeof(buf), "%d dBm (%d%%)", rssi, quality);
+      sendRow(Messages::rssiLabel(lang), buf);
+
+      sendRow(Messages::ipAddressLabel(lang), WiFi.localIP().toString().c_str());
+      sendRow(Messages::subnetMaskLabel(lang), WiFi.subnetMask().toString().c_str());
+      sendRow(Messages::gatewayLabel(lang), WiFi.gatewayIP().toString().c_str());
+
+      IPAddress dns1 = WiFi.dnsIP(0);
+      if (dns1 != INADDR_NONE && dns1 != IPAddress(0, 0, 0, 0)) {
+        sendRow(Messages::dns1Label(lang), dns1.toString().c_str());
+      }
+      IPAddress dns2 = WiFi.dnsIP(1);
+      if (dns2 != INADDR_NONE && dns2 != IPAddress(0, 0, 0, 0)) {
+        sendRow(Messages::dns2Label(lang), dns2.toString().c_str());
+      }
+
+      sendRow(Messages::macAddressLabel(lang), WiFi.macAddress().c_str());
+      sendRow(Messages::bssidLabel(lang), WiFi.BSSIDstr().c_str());
+
+      snprintf(buf, sizeof(buf), "%d", WiFi.channel());
+      sendRow(Messages::channelLabel(lang), buf);
+
+      sendRow(Messages::hostnameLabel(lang), WiFi.getHostname());
+    }
+  }
+
+  if (mode == WIFI_AP || mode == WIFI_AP_STA) {
+    sendRow(Messages::wifiSsidLabel(lang), WiFi.softAPSSID().c_str());
+    sendRow(Messages::ipAddressLabel(lang), WiFi.softAPIP().toString().c_str());
+    sendRow(Messages::macAddressLabel(lang), WiFi.softAPmacAddress().c_str());
+
+    snprintf(buf, sizeof(buf), "%u", WiFi.softAPgetStationNum());
+    sendRow(Messages::connectedClientsLabel(lang), buf);
+  }
+
+  _server.sendContent(R"rawhtml(
+    <a class="btn" href="/info">)rawhtml");
+  _server.sendContent(Messages::refreshBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+    <a class="btn-secondary" href="/">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+)rawhtml");
+
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
 }

@@ -55,8 +55,76 @@ static const char* const STR_FACTORY_RESET_AP_NOTICE[]        = { "The device is
 static const char* const STR_DEVICE_RESTARTED_TITLE[] = { "Device Restarted", "Eszköz Újraindítva" };
 static const char* const STR_RESTART_CONFIRM_QUESTION[] = { "Restart the device now?", "Újraindítja az eszközt most?" };
 
+static const char* const STR_INFO_BTN[]               = { "Device Info", "Eszköz Információk" };
+static const char* const STR_INFO_PAGE_TITLE[]        = { "Device Information", "Eszköz Információk" };
+
+static const char* const STR_SYSTEM_CPU_HEADER[]      = { "System & CPU", "Rendszer & CPU" };
+static const char* const STR_MEMORY_HEADER[]          = { "Memory (SRAM)", "Belső Memória (SRAM)" };
+static const char* const STR_PSRAM_HEADER[]           = { "PSRAM (External RAM)", "PSRAM (Külső RAM)" };
+static const char* const STR_FLASH_FS_HEADER[]        = { "Flash & Filesystem", "Flash & Fájlrendszer" };
+static const char* const STR_WIFI_INFO_HEADER[]       = { "Wi-Fi Information", "Wi-Fi Információk" };
+
+static const char* const STR_CHIP_MODEL[]             = { "Chip Model & Rev", "Chip modell & revízió" };
+static const char* const STR_CHIP_TEMP[]              = { "Chip Temperature", "Chip Hőmérséklet" };
+static const char* const STR_CPU_FREQ[]              = { "CPU Frequency", "CPU Órajel" };
+static const char* const STR_SDK_VERSION[]           = { "SDK Version", "SDK Verzió" };
+static const char* const STR_UPTIME[]                = { "Uptime", "Működési idő (Uptime)" };
+static const char* const STR_SYSTEM_TIME[]           = { "Current System Time", "Aktuális Rendszeridő" };
+static const char* const STR_RESET_REASON[]          = { "Last Reset Reason", "Utolsó újraindítás oka" };
+static const char* const STR_CYCLE_COUNT[]           = { "CPU Cycle Count", "CPU Ciklusszámláló" };
+
+static const char* const STR_TOTAL_HEAP[]             = { "Total Heap", "Összes Heap" };
+static const char* const STR_FREE_HEAP[]              = { "Free Heap", "Szabad Heap" };
+static const char* const STR_MIN_FREE_HEAP[]          = { "Min Free Heap (Watermark)", "Legkisebb szabad Heap" };
+static const char* const STR_MAX_ALLOC_HEAP[]         = { "Max Allocatable Block", "Max egybefüggő blokk" };
+
+static const char* const STR_PSRAM_STATUS[]           = { "PSRAM Status", "PSRAM Állapot" };
+static const char* const STR_NOT_PRESENT[]            = { "Not Present", "Nincs / Kikapcsolva" };
+static const char* const STR_PRESENT[]                = { "Detected / Enabled", "Észlelve / Beállítva" };
+static const char* const STR_TOTAL_PSRAM[]            = { "Total PSRAM", "Összes PSRAM" };
+static const char* const STR_FREE_PSRAM[]             = { "Free PSRAM", "Szabad PSRAM" };
+static const char* const STR_MIN_FREE_PSRAM[]         = { "Min Free PSRAM", "Legkisebb szabad PSRAM" };
+static const char* const STR_MAX_ALLOC_PSRAM[]        = { "Max Alloc PSRAM", "Max alloc PSRAM" };
+
+static const char* const STR_FLASH_SIZE[]             = { "Flash Size", "Flash Méret" };
+static const char* const STR_FLASH_SPEED[]            = { "Flash Speed & Mode", "Flash Sebesség & Mód" };
+static const char* const STR_SKETCH_SIZE[]            = { "Sketch Size", "Program (Sketch) méret" };
+static const char* const STR_FREE_SKETCH_SPACE[]      = { "Free OTA Space", "Szabad OTA programhely" };
+static const char* const STR_SKETCH_MD5[]             = { "Sketch MD5", "Sketch MD5 Hash" };
+static const char* const STR_SPIFFS_HEADER[]          = { "SPIFFS Partition", "SPIFFS Partíció" };
+static const char* const STR_SPIFFS_TOTAL[]           = { "SPIFFS Total", "SPIFFS Összesen" };
+static const char* const STR_SPIFFS_USED[]            = { "SPIFFS Used", "SPIFFS Használt" };
+static const char* const STR_SPIFFS_FREE[]            = { "SPIFFS Free", "SPIFFS Szabad" };
+
+static const char* const STR_WIFI_MODE[]              = { "Wi-Fi Mode", "Wi-Fi Mód" };
+static const char* const STR_WIFI_STATUS[]            = { "Status", "Állapot" };
+static const char* const STR_IP_ADDRESS[]             = { "IP Address", "IP Cím" };
+static const char* const STR_SUBNET_MASK[]            = { "Subnet Mask", "Alhálózati Maszk" };
+static const char* const STR_GATEWAY[]                = { "Gateway", "Ajtó (Gateway)" };
+static const char* const STR_DNS1[]                   = { "DNS Server 1", "DNS Szerver 1" };
+static const char* const STR_DNS2[]                   = { "DNS Server 2", "DNS Szerver 2" };
+static const char* const STR_MAC_ADDRESS[]            = { "MAC Address", "MAC Cím" };
+static const char* const STR_BSSID[]                  = { "Router MAC (BSSID)", "Router MAC (BSSID)" };
+static const char* const STR_RSSI[]                   = { "Signal Strength (RSSI)", "Térerő (RSSI)" };
+static const char* const STR_CHANNEL[]                = { "Channel", "Csatorna" };
+static const char* const STR_HOSTNAME[]               = { "Hostname", "Gépnév (Hostname)" };
+static const char* const STR_CONNECTED_CLIENTS[]      = { "Connected Stations", "Csatlakozott Kliensek" };
+
+static const char* const STR_RST_UNKNOWN[]            = { "Unknown", "Ismeretlen" };
+static const char* const STR_RST_POWERON[]            = { "Power On", "Tápbekapcsolás" };
+static const char* const STR_RST_EXT[]                = { "External Pin", "Külső Láb Reset" };
+static const char* const STR_RST_SW[]                 = { "Software Reset", "Szoftveres Újraindítás" };
+static const char* const STR_RST_PANIC[]              = { "Exception / Panic", "Hiba / Pánik Reset" };
+static const char* const STR_RST_INT_WDT[]            = { "Interrupt Watchdog", "Megszakítás Watchdog" };
+static const char* const STR_RST_TASK_WDT[]           = { "Task Watchdog", "Task Watchdog" };
+static const char* const STR_RST_WDT[]                = { "Other Watchdog", "Egyéb Watchdog" };
+static const char* const STR_RST_DEEPSLEEP[]          = { "Deep Sleep Wakeup", "Mély alvásból ébredés" };
+static const char* const STR_RST_BROWNOUT[]           = { "Brownout Reset", "Feszültségesés Reset" };
+static const char* const STR_RST_SDIO[]               = { "SDIO Reset", "SDIO Reset" };
+
 const char* Messages::deviceMenuTitle(Language lang) { return STR_DEVICE_MENU_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::settingsBtn(Language lang) { return STR_SETTINGS_BTN[static_cast<uint8_t>(lang)]; }
+const char* Messages::infoBtn(Language lang) { return STR_INFO_BTN[static_cast<uint8_t>(lang)]; }
 const char* Messages::factoryResetBtn(Language lang) { return STR_FACTORY_RESET_BTN[static_cast<uint8_t>(lang)]; }
 const char* Messages::restartDeviceBtn(Language lang) { return STR_RESTART_DEVICE_BTN[static_cast<uint8_t>(lang)]; }
 const char* Messages::restartingMsgTitle(Language lang) { return STR_RESTARTING_MSG_TITLE[static_cast<uint8_t>(lang)]; }
@@ -108,3 +176,74 @@ const char* Messages::factoryResetApNotice(Language lang) { return STR_FACTORY_R
 
 const char* Messages::deviceRestartedTitle(Language lang) { return STR_DEVICE_RESTARTED_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::restartConfirmQuestion(Language lang) { return STR_RESTART_CONFIRM_QUESTION[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::infoPageTitle(Language lang) { return STR_INFO_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::systemCpuHeader(Language lang) { return STR_SYSTEM_CPU_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::memoryHeader(Language lang) { return STR_MEMORY_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::psramHeader(Language lang) { return STR_PSRAM_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::flashFilesystemHeader(Language lang) { return STR_FLASH_FS_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::wifiInfoHeader(Language lang) { return STR_WIFI_INFO_HEADER[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::chipModelLabel(Language lang) { return STR_CHIP_MODEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::chipTempLabel(Language lang) { return STR_CHIP_TEMP[static_cast<uint8_t>(lang)]; }
+const char* Messages::cpuFreqLabel(Language lang) { return STR_CPU_FREQ[static_cast<uint8_t>(lang)]; }
+const char* Messages::sdkVersionLabel(Language lang) { return STR_SDK_VERSION[static_cast<uint8_t>(lang)]; }
+const char* Messages::uptimeLabel(Language lang) { return STR_UPTIME[static_cast<uint8_t>(lang)]; }
+const char* Messages::systemTimeLabel(Language lang) { return STR_SYSTEM_TIME[static_cast<uint8_t>(lang)]; }
+const char* Messages::resetReasonLabel(Language lang) { return STR_RESET_REASON[static_cast<uint8_t>(lang)]; }
+const char* Messages::cycleCountLabel(Language lang) { return STR_CYCLE_COUNT[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::totalHeapLabel(Language lang) { return STR_TOTAL_HEAP[static_cast<uint8_t>(lang)]; }
+const char* Messages::freeHeapLabel(Language lang) { return STR_FREE_HEAP[static_cast<uint8_t>(lang)]; }
+const char* Messages::minFreeHeapLabel(Language lang) { return STR_MIN_FREE_HEAP[static_cast<uint8_t>(lang)]; }
+const char* Messages::maxAllocHeapLabel(Language lang) { return STR_MAX_ALLOC_HEAP[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::psramStatusLabel(Language lang) { return STR_PSRAM_STATUS[static_cast<uint8_t>(lang)]; }
+const char* Messages::notPresentText(Language lang) { return STR_NOT_PRESENT[static_cast<uint8_t>(lang)]; }
+const char* Messages::presentText(Language lang) { return STR_PRESENT[static_cast<uint8_t>(lang)]; }
+const char* Messages::totalPsramLabel(Language lang) { return STR_TOTAL_PSRAM[static_cast<uint8_t>(lang)]; }
+const char* Messages::freePsramLabel(Language lang) { return STR_FREE_PSRAM[static_cast<uint8_t>(lang)]; }
+const char* Messages::minFreePsramLabel(Language lang) { return STR_MIN_FREE_PSRAM[static_cast<uint8_t>(lang)]; }
+const char* Messages::maxAllocPsramLabel(Language lang) { return STR_MAX_ALLOC_PSRAM[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::flashSizeLabel(Language lang) { return STR_FLASH_SIZE[static_cast<uint8_t>(lang)]; }
+const char* Messages::flashSpeedLabel(Language lang) { return STR_FLASH_SPEED[static_cast<uint8_t>(lang)]; }
+const char* Messages::sketchSizeLabel(Language lang) { return STR_SKETCH_SIZE[static_cast<uint8_t>(lang)]; }
+const char* Messages::freeSketchSpaceLabel(Language lang) { return STR_FREE_SKETCH_SPACE[static_cast<uint8_t>(lang)]; }
+const char* Messages::sketchMd5Label(Language lang) { return STR_SKETCH_MD5[static_cast<uint8_t>(lang)]; }
+const char* Messages::spiffsHeaderLabel(Language lang) { return STR_SPIFFS_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::spiffsTotalLabel(Language lang) { return STR_SPIFFS_TOTAL[static_cast<uint8_t>(lang)]; }
+const char* Messages::spiffsUsedLabel(Language lang) { return STR_SPIFFS_USED[static_cast<uint8_t>(lang)]; }
+const char* Messages::spiffsFreeLabel(Language lang) { return STR_SPIFFS_FREE[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::wifiModeLabel(Language lang) { return STR_WIFI_MODE[static_cast<uint8_t>(lang)]; }
+const char* Messages::wifiStatusLabel(Language lang) { return STR_WIFI_STATUS[static_cast<uint8_t>(lang)]; }
+const char* Messages::ipAddressLabel(Language lang) { return STR_IP_ADDRESS[static_cast<uint8_t>(lang)]; }
+const char* Messages::subnetMaskLabel(Language lang) { return STR_SUBNET_MASK[static_cast<uint8_t>(lang)]; }
+const char* Messages::gatewayLabel(Language lang) { return STR_GATEWAY[static_cast<uint8_t>(lang)]; }
+const char* Messages::dns1Label(Language lang) { return STR_DNS1[static_cast<uint8_t>(lang)]; }
+const char* Messages::dns2Label(Language lang) { return STR_DNS2[static_cast<uint8_t>(lang)]; }
+const char* Messages::macAddressLabel(Language lang) { return STR_MAC_ADDRESS[static_cast<uint8_t>(lang)]; }
+const char* Messages::bssidLabel(Language lang) { return STR_BSSID[static_cast<uint8_t>(lang)]; }
+const char* Messages::rssiLabel(Language lang) { return STR_RSSI[static_cast<uint8_t>(lang)]; }
+const char* Messages::channelLabel(Language lang) { return STR_CHANNEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::hostnameLabel(Language lang) { return STR_HOSTNAME[static_cast<uint8_t>(lang)]; }
+const char* Messages::connectedClientsLabel(Language lang) { return STR_CONNECTED_CLIENTS[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::resetReasonText(esp_reset_reason_t reason, Language lang) {
+  uint8_t l = static_cast<uint8_t>(lang);
+  switch (reason) {
+    case ESP_RST_POWERON:   return STR_RST_POWERON[l];
+    case ESP_RST_EXT:       return STR_RST_EXT[l];
+    case ESP_RST_SW:        return STR_RST_SW[l];
+    case ESP_RST_PANIC:     return STR_RST_PANIC[l];
+    case ESP_RST_INT_WDT:   return STR_RST_INT_WDT[l];
+    case ESP_RST_TASK_WDT:  return STR_RST_TASK_WDT[l];
+    case ESP_RST_WDT:       return STR_RST_WDT[l];
+    case ESP_RST_DEEPSLEEP: return STR_RST_DEEPSLEEP[l];
+    case ESP_RST_BROWNOUT:  return STR_RST_BROWNOUT[l];
+    case ESP_RST_SDIO:      return STR_RST_SDIO[l];
+    default:                return STR_RST_UNKNOWN[l];
+  }
+}
+

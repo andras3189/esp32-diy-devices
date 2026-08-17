@@ -1,6 +1,8 @@
 #pragma once
 #include <Arduino.h>
 
+#include <esp_system.h>
+
 enum class Language : uint8_t {
   EN = 0,
   HU = 1
@@ -14,6 +16,7 @@ class Messages {
 public:
   static const char* deviceMenuTitle(Language lang);
   static const char* settingsBtn(Language lang);
+  static const char* infoBtn(Language lang);
   static const char* factoryResetBtn(Language lang);
   static const char* restartDeviceBtn(Language lang);
   static const char* restartingMsgTitle(Language lang);
@@ -65,4 +68,60 @@ public:
   
   static const char* deviceRestartedTitle(Language lang);
   static const char* restartConfirmQuestion(Language lang);
+
+  // Info Page Strings
+  static const char* infoPageTitle(Language lang);
+  static const char* systemCpuHeader(Language lang);
+  static const char* memoryHeader(Language lang);
+  static const char* psramHeader(Language lang);
+  static const char* flashFilesystemHeader(Language lang);
+  static const char* wifiInfoHeader(Language lang);
+
+  static const char* chipModelLabel(Language lang);
+  static const char* chipTempLabel(Language lang);
+  static const char* cpuFreqLabel(Language lang);
+  static const char* sdkVersionLabel(Language lang);
+  static const char* uptimeLabel(Language lang);
+  static const char* systemTimeLabel(Language lang);
+  static const char* resetReasonLabel(Language lang);
+  static const char* cycleCountLabel(Language lang);
+
+  static const char* totalHeapLabel(Language lang);
+  static const char* freeHeapLabel(Language lang);
+  static const char* minFreeHeapLabel(Language lang);
+  static const char* maxAllocHeapLabel(Language lang);
+
+  static const char* psramStatusLabel(Language lang);
+  static const char* notPresentText(Language lang);
+  static const char* presentText(Language lang);
+  static const char* totalPsramLabel(Language lang);
+  static const char* freePsramLabel(Language lang);
+  static const char* minFreePsramLabel(Language lang);
+  static const char* maxAllocPsramLabel(Language lang);
+
+  static const char* flashSizeLabel(Language lang);
+  static const char* flashSpeedLabel(Language lang);
+  static const char* sketchSizeLabel(Language lang);
+  static const char* freeSketchSpaceLabel(Language lang);
+  static const char* sketchMd5Label(Language lang);
+  static const char* spiffsHeaderLabel(Language lang);
+  static const char* spiffsTotalLabel(Language lang);
+  static const char* spiffsUsedLabel(Language lang);
+  static const char* spiffsFreeLabel(Language lang);
+
+  static const char* wifiModeLabel(Language lang);
+  static const char* wifiStatusLabel(Language lang);
+  static const char* ipAddressLabel(Language lang);
+  static const char* subnetMaskLabel(Language lang);
+  static const char* gatewayLabel(Language lang);
+  static const char* dns1Label(Language lang);
+  static const char* dns2Label(Language lang);
+  static const char* macAddressLabel(Language lang);
+  static const char* bssidLabel(Language lang);
+  static const char* rssiLabel(Language lang);
+  static const char* channelLabel(Language lang);
+  static const char* hostnameLabel(Language lang);
+  static const char* connectedClientsLabel(Language lang);
+
+  static const char* resetReasonText(esp_reset_reason_t reason, Language lang);
 };
