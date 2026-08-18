@@ -298,15 +298,11 @@ void setup() {
   // display
 #if CLOCK_MODULE_ENABLED == 1
   clockModule.setup();
-  clockModule.setText("0000", true);
 #endif
 
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
-#if CLOCK_MODULE_ENABLED == 1
-  clockModule.setText("WIFI", true);
-#endif
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
@@ -317,9 +313,6 @@ void setup() {
 
   // wifi AP mode
   if (wifiModule.isAPMode()) {
-#if CLOCK_MODULE_ENABLED == 1
-    clockModule.setText("  AP", true);
-#endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 0, 255);
 #endif
@@ -327,18 +320,12 @@ void setup() {
   }
 
   // system time
-#if CLOCK_MODULE_ENABLED == 1
-  clockModule.setText("NTP ", true);
-#endif
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 0, 0, 255);
 #endif
   systemTimeModule.setup();
 
   // mqtt
-#if CLOCK_MODULE_ENABLED == 1
-  clockModule.setText("MQTT", true);
-#endif
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
@@ -354,8 +341,6 @@ void setup() {
 #endif
 
 #if CLOCK_MODULE_ENABLED == 1
-  clockModule.setText("8888", true);
-
   // display
   clockModule.setEventListener(&mqttClockEventListener);
 #endif
@@ -387,10 +372,6 @@ void setup() {
   attachButtonHandlers();
 
   delay(200);
-
-#if CLOCK_MODULE_ENABLED == 1
-  clockModule.setText("");
-#endif
 }
 
 void loop() {
@@ -591,25 +572,16 @@ void sendStatusUpdate() {
 
 void updateErrorDisplay() {
   if (!wifiModule.isConnected()) {
-#if CLOCK_MODULE_ENABLED == 1
-    clockModule.setText("WIFI", true);
-#endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
 #endif
   } else if (mqttModule.isActive() && !mqttModule.isConnected()) {
-#if CLOCK_MODULE_ENABLED == 1
-    clockModule.setText("MQTT", true);
-#endif
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
 #endif
   } else {
 #if NEOPIXEL == 1
     onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
-#endif
-#if CLOCK_MODULE_ENABLED == 1
-    clockModule.setText("");
 #endif
   }
 }
