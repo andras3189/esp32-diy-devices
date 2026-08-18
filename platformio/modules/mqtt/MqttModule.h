@@ -57,6 +57,7 @@ private:
 
   unsigned long _loopInterval;
   unsigned long _lastMqttLoop = 0;
+  unsigned long _lastReconnectAttempt = 0;
   uint32_t _mqttErrorCount = 0;
   PubSubClient _client;
   const char* _topics[MAX_TOPICS];

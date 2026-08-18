@@ -349,8 +349,6 @@ void setup() {
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
 
-  mqttModule.connectToMqttBroker();
-
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
 #endif

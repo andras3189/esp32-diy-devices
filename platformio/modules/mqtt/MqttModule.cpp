@@ -1,5 +1,7 @@
 #include "MqttModule.h"
 
+#include <WiFi.h>
+
 MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval) {
   memset(_caCertBuffer, 0, sizeof(_caCertBuffer));
 }
@@ -43,8 +45,8 @@ void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   _client.setServer(_config.broker, _config.port);
   _client.setKeepAlive(_config.keepAliveSeconds);
   _client.setBufferSize(_config.bufferSize);
+  // _client.setSocketTimeout(15);
 }
-
 
 void MqttModule::loadFromPreferences() {
   _preferences.begin("mqtt", true);
@@ -98,7 +100,7 @@ void MqttModule::loadFromPreferences() {
 }
 
 void MqttModule::connectToMqttBroker() {
-  if (!_config.active || _client.connected()) {
+  if (!_config.active) {
     return;
   }
   Serial.println("Connecting to MQTT broker...");
@@ -118,6 +120,7 @@ void MqttModule::connectToMqttBroker() {
   } else {
     Serial.printf("Connecting to mqtt broker failed with state: %d\n", _client.state());
   }
+  _lastReconnectAttempt = millis();
 }
 
 void MqttModule::loopMqtt() {
@@ -126,13 +129,17 @@ void MqttModule::loopMqtt() {
   }
   if (millis() - _lastMqttLoop > _loopInterval) {
     if (!_client.connected()) {
-      Serial.println("MQTT connection is lost. Trying to reconnect.");
-      _connected = false;
-      if (_connectionCallback) {
-        _connectionCallback(ConnectionResult::NOT_CONNECTED);
+      if (_connected) {
+        Serial.println("MQTT connection is lost");
+        _connected = false;
+        if (_connectionCallback) {
+          _connectionCallback(ConnectionResult::NOT_CONNECTED);
+        }
+        _mqttErrorCount++;
       }
-      _mqttErrorCount++;
-      connectToMqttBroker();
+      if (WiFi.status() == WL_CONNECTED && (millis() - _lastReconnectAttempt > 30000 || _lastReconnectAttempt == 0)) {
+        connectToMqttBroker();
+      }
     }
     _lastMqttLoop = millis();
   }
