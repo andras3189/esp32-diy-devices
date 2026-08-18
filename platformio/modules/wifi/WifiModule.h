@@ -28,6 +28,7 @@ private:
   uint8_t _bestBssid[6];
   unsigned long _wifiLoopInterval;
   unsigned long _lastWifiLoop = 0;
+  unsigned long _lastConnectAttempt = 0;
   uint32_t _wifiErrorCount = 0;
   ConnectionCallback _connectionCallback = nullptr;
   bool _connected = false;
