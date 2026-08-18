@@ -333,7 +333,7 @@ void setup() {
 #if NEOPIXEL == 1
   onBoardRgbLedModule.setOfflineColor(0, 0, 0, 255);
 #endif
-  systemTimeModule.setup(wifiModule);
+  systemTimeModule.setup();
 
   // mqtt
 #if CLOCK_MODULE_ENABLED == 1
@@ -403,6 +403,9 @@ void loop() {
   if (wifiModule.isAPMode()) {
     return;
   }
+
+  // system time
+  systemTimeModule.loop();
 
   // mqtt connection loop + check
   mqttModule.loopMqtt();

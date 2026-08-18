@@ -6,39 +6,40 @@ static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 
 SystemTimeModule::SystemTimeModule() {}
 
-bool SystemTimeModule::setup(WifiModule& wifiModule) {
+void SystemTimeModule::setup() {
   loadFromPreferences();
 
   configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
   setenv("TZ", _config.timeZone, 1);
   tzset();
+}
 
-  static constexpr int MAX_ATTEMPTS = 10;
-  int failures = 0;
-  time_t unixTimestamp;
+void SystemTimeModule::loop() {
+  if (millis() - _lastCheck > CHECK_INTERVAL) {
 
-  while ((unixTimestamp = time(nullptr)) < MIN_VALID_UNIX_TIMESTAMP && failures < MAX_ATTEMPTS) {
-    Serial.printf("Loading system time from ntp server failed %d time%s\n", failures + 1, failures == 0 ? "" : "s");
-    delay(1000);
-    wifiModule.loop();
-    failures++;
+    time_t unixTimestamp;
+
+    if ((unixTimestamp = time(nullptr)) >= MIN_VALID_UNIX_TIMESTAMP) {
+      if (!_hasValidTime) {
+        Serial.println("Time set from ntp server");
+
+        time_t now = time(nullptr);
+        struct tm timeinfo;
+        localtime_r(&now, &timeinfo);
+
+        Serial.print("Current time: ");
+        Serial.println(asctime(&timeinfo));
+        _hasValidTime = true;
+      }
+    } else {
+      if (_hasValidTime) {
+        Serial.println("Invalid time set from ntp server");
+        _hasValidTime = false;
+      }
+    }
+
+    _lastCheck = millis();
   }
-
-  if (unixTimestamp < MIN_VALID_UNIX_TIMESTAMP) {
-    Serial.println("Time not set from ntp server, continuing without valid system time");
-    return false;
-  }
-
-  Serial.println("Time set from ntp server");
-
-  time_t now = time(nullptr);
-  struct tm timeinfo;
-  localtime_r(&now, &timeinfo);
-
-  Serial.print("Current time: ");
-  Serial.println(asctime(&timeinfo));
-
-  return true;
 }
 
 void SystemTimeModule::loadFromPreferences() {
