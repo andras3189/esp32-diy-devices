@@ -53,7 +53,9 @@ void WifiModule::loop() {
 
 void WifiModule::loopWifi() {
   if (millis() - _lastWifiLoop > _wifiLoopInterval) {
-    if (WiFi.status() == WL_CONNECTED) {
+    wl_status_t status = WiFi.status();
+
+    if (status == WL_CONNECTED) {
       if (!_connected) {
         Serial.println("WiFi connected");
         Serial.print("IP address: ");
@@ -65,8 +67,7 @@ void WifiModule::loopWifi() {
       }
     } else {
       if (_connected) {
-        Serial.printf("Wifi connection failed with state %d\n",
-                      WiFi.status());
+        Serial.printf("Wifi connection failed with state %d\n", status);
         _wifiErrorCount++;
         _connected = false;
         if (_connectionCallback) {
@@ -74,8 +75,11 @@ void WifiModule::loopWifi() {
         }
       }
 
-      if (millis() - _lastConnectAttempt > 30000) {
-        Serial.println("Reconnecting to WiFi...");
+      // WL_IDLE_STATUS (connecting in progress) -> 60s timeout, otherwise 30s
+      unsigned long timeout = (status == WL_IDLE_STATUS) ? 60000 : 30000;
+
+      if (millis() - _lastConnectAttempt > timeout) {
+        Serial.printf("Reconnecting to WiFi (status: %d)...\n", status);
         WiFi.disconnect();
         connectToWifi();
       }
@@ -121,12 +125,12 @@ bool WifiModule::scanForBestBssid() {
     int currentRssi = WiFi.RSSI(i);
 
     if (currentRssi > bestRssi) {
-      bestRssi = currentRssi;
-
       uint8_t* bssidPtr = WiFi.BSSID(i);
-      memcpy(_bestBssid, bssidPtr, 6);
-
-      found = true;
+      if (bssidPtr != nullptr) {
+        bestRssi = currentRssi;
+        memcpy(_bestBssid, bssidPtr, 6);
+        found = true;
+      }
     }
   }
 
