@@ -123,8 +123,8 @@ void MqttModule::connectToMqttBroker() {
   _lastReconnectAttempt = millis();
 }
 
-void MqttModule::loopMqtt() {
-  if (!_config.active) {
+void MqttModule::loopMqtt(bool isAPMode) {
+  if (!_config.active || isAPMode) {
     return;
   }
   if (millis() - _lastMqttLoop > _loopInterval) {

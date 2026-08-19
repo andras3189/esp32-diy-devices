@@ -28,7 +28,7 @@ public:
   void setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl);
   void setMqttCallback(MqttCallback callback);
   void connectToMqttBroker();
-  void loopMqtt();
+  void loopMqtt(bool isAPMode);
   void addTopics(const char* topics[], size_t count);
   void setConnectionCallback(ConnectionCallback connectionCallback);
   void setMessageSendCallback(MessageSendCallback messageSendCallback);

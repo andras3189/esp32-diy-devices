@@ -8,9 +8,9 @@ class SystemTimeModule {
 public:
   SystemTimeModule();
 
-  void setup();
+  void setup(bool isAPMode);
 
-  void loop();
+  void loop(bool isAPMode);
 
   bool isTimeValid() const;
 
@@ -23,7 +23,7 @@ private:
   Preferences _preferences;
   int _timeZone = 0;
 
-  static constexpr size_t CHECK_INTERVAL = 5000; 
+  static constexpr size_t CHECK_INTERVAL = 2500; 
   unsigned long _lastCheck = 0;
   bool _hasValidTime = false;
 

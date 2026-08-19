@@ -293,6 +293,7 @@ void setup() {
 #if NEOPIXEL == 1
   // neopixel
   onBoardRgbLedModule.setup();
+  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
 #endif
 
   // display
@@ -303,42 +304,21 @@ void setup() {
   wifiModule.setConnectionCallback(wifiConnectionCallback);
 
   // wifi
-#if NEOPIXEL == 1
-  onBoardRgbLedModule.setOfflineColor(0, 255, 0, 0);
-#endif
   wifiModule.setup(button0PressedAtStartUp);
 
   // settings server
   settingsModule.setup();
 
-  // wifi AP mode
-  if (wifiModule.isAPMode()) {
-#if NEOPIXEL == 1
-    onBoardRgbLedModule.setOfflineColor(0, 255, 0, 255);
-#endif
-    return;
-  }
-
   // system time
-#if NEOPIXEL == 1
-  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 255);
-#endif
-  systemTimeModule.setup();
+  systemTimeModule.setup(wifiModule.isAPMode());
 
   // mqtt
-#if NEOPIXEL == 1
-  onBoardRgbLedModule.setOfflineColor(0, 255, 255, 0);
-#endif
   mqttModule.setup(espClient, espClientSsl);
   setupMqttTopics();
 
   mqttModule.setConnectionCallback(mqttConnectionCallback);
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
-
-#if NEOPIXEL == 1
-  onBoardRgbLedModule.setOfflineColor(0, 0, 0, 0);
-#endif
 
 #if CLOCK_MODULE_ENABLED == 1
   // display
@@ -381,15 +361,11 @@ void loop() {
   // settings server
   settingsModule.loop();
 
-  if (wifiModule.isAPMode()) {
-    return;
-  }
-
   // system time
-  systemTimeModule.loop();
+  systemTimeModule.loop(wifiModule.isAPMode());
 
   // mqtt connection loop + check
-  mqttModule.loopMqtt();
+  mqttModule.loopMqtt(wifiModule.isAPMode());
 
   if (!initialStatusSent && mqttModule.isConnected()) {
     sendStatusUpdate();

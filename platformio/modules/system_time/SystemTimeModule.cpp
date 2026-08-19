@@ -6,15 +6,20 @@ static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 
 SystemTimeModule::SystemTimeModule() {}
 
-void SystemTimeModule::setup() {
+void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
 
-  configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
+  if (!isAPMode) {
+    configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
+  }
   setenv("TZ", _config.timeZone, 1);
   tzset();
 }
 
-void SystemTimeModule::loop() {
+void SystemTimeModule::loop(bool isAPMode) {
+  if (isAPMode) {
+    return;
+  }
   if (millis() - _lastCheck > CHECK_INTERVAL) {
 
     time_t unixTimestamp;
