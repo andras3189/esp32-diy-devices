@@ -23,7 +23,7 @@ private:
   Preferences _preferences;
   int _timeZone = 0;
 
-  static constexpr size_t CHECK_INTERVAL = 2500; 
+  static constexpr size_t CHECK_INTERVAL = 200; 
   unsigned long _lastCheck = 0;
   bool _hasValidTime = false;
 

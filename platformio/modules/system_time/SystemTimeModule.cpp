@@ -20,27 +20,24 @@ void SystemTimeModule::loop(bool isAPMode) {
   if (isAPMode) {
     return;
   }
+
+  if (_hasValidTime) {
+    return;
+  }
   if (millis() - _lastCheck > CHECK_INTERVAL) {
 
     time_t unixTimestamp;
 
     if ((unixTimestamp = time(nullptr)) >= MIN_VALID_UNIX_TIMESTAMP) {
-      if (!_hasValidTime) {
-        Serial.println("Time set from ntp server");
+      Serial.println("Time set from ntp server");
 
-        time_t now = time(nullptr);
-        struct tm timeinfo;
-        localtime_r(&now, &timeinfo);
+      time_t now = time(nullptr);
+      struct tm timeinfo;
+      localtime_r(&now, &timeinfo);
 
-        Serial.print("Current time: ");
-        Serial.println(asctime(&timeinfo));
-        _hasValidTime = true;
-      }
-    } else {
-      if (_hasValidTime) {
-        Serial.println("Invalid time set from ntp server");
-        _hasValidTime = false;
-      }
+      Serial.print("Current time: ");
+      Serial.println(asctime(&timeinfo));
+      _hasValidTime = true;
     }
 
     _lastCheck = millis();
