@@ -18,6 +18,7 @@
 // #include "secrets-mqtt-client-prod-01.h"
 #include "secrets-mqtt-client-prod-04.h"
 
+// TODO replace with debug flag
 const bool debug = false;
 const bool sendMqttMessages = true;
 const bool sendOffEvent = false;
@@ -78,8 +79,9 @@ bool greenLedState = false;
 const unsigned long greenLedKeepOnTime = 500;
 
 // device status
-unsigned long lastStatusUpdateMillis = 0;
-unsigned long statusUpdateFrequency = 120000; // ms. adjust this to status update mqtt message frequency
+unsigned long lastTelemetrySendMillis = 0;
+unsigned long telemetrySendFrequency = 120000; // ms. adjust this to telemetry update mqtt message frequency
+bool initialStatusSent = false;
 uint32_t mqttErrorCount = 0;
 
 // loop intervals
@@ -127,13 +129,14 @@ SettingsModule settingsModule(factoryResetModule);
 // function definitions
 void connectToMqttBroker();
 void sendStatusUpdate();
+void sendTelemetry();
+void loopTelemetry();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
 void loopMqtt();
 void loopEncoders();
 void loopButtons();
 void greenLedTurnOn();
 void greenLedTurnOff();
-void loopStatusUpdate();
 void sendMqttMessage(const char*, const char*);
 void buttonStateChanged(int, int, bool);
 const char* resetReasonToStr(esp_reset_reason_t reason);
@@ -212,9 +215,7 @@ void setup() {
 
   connectToMqttBroker();
 
-  delay(500);
-
-  sendStatusUpdate();
+  delay(200);
 }
 
 void loop() {
@@ -230,6 +231,13 @@ void loop() {
   // mqtt connection loop + check
   loopMqtt();
 
+  // if (!initialStatusSent && mqttModule.isConnected()) { // TODO
+  if (!initialStatusSent && client.connected()) {
+    sendStatusUpdate();
+    sendTelemetry();
+    initialStatusSent = true;
+  }
+
   // inputs
   loopEncoders();
   loopButtons();
@@ -239,16 +247,18 @@ void loop() {
     greenLedTurnOff();
   }
 
-  loopStatusUpdate();
+  loopTelemetry();
 }
 
 void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
   case WifiModule::ConnectionResult::CONNECTED:
     digitalWrite(redLedPin, 0);
+    Serial.println("red off");
     break;
   case WifiModule::ConnectionResult::NOT_CONNECTED:
     digitalWrite(redLedPin, 1);
+    Serial.println("red on");
     break;
   }
 }
@@ -392,13 +402,6 @@ void sendMqttMessage(const char* topic, const char* message) {
   }
 }
 
-void loopStatusUpdate() {
-  if (millis() - lastStatusUpdateMillis > statusUpdateFrequency) {
-    sendStatusUpdate();
-    lastStatusUpdateMillis = millis();
-  }
-}
-
 void sendStatusUpdate() {
   JsonDocument doc;
 
@@ -423,6 +426,36 @@ void sendStatusUpdate() {
   serializeJson(doc, payload);
   snprintf(topic, sizeof(topic), "%s/status", mqtt_topic);
   client.publish(topic, payload);
+}
+
+void loopTelemetry() {
+  if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
+    sendTelemetry();
+    lastTelemetrySendMillis = millis();
+  }
+}
+
+void sendTelemetry() {
+  JsonDocument doc;
+
+  int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
+  float tempC = temperatureRead();
+
+  doc["name"] = mqtt_topic; // mqttModule.getBaseMqttTopic(); // TODO
+  doc["ip"] = WiFi.localIP().toString();
+  doc["rssi"] = WiFi.RSSI();
+  doc["uptime"] = millis();
+  doc["freeheap_percent"] = heapPercent;
+  doc["mqtt_errors"] = mqttErrorCount; // mqttModule.getMqttErrorCount(); // TODO
+  doc["wifi_errors"] = wifiModule.getWifiErrorCount();
+  doc["temp_internal"] = tempC;
+
+  char payload[512];
+  char topic[50]; // TODO remove
+  serializeJson(doc, payload);
+  snprintf(topic, sizeof(topic), "%s/telemetry", mqtt_topic);  // TODO remove
+  client.publish(topic, payload);  // TODO remove
+  // mqttModule.sendMqttMessageSilent("telemetry", payload); // TODO uncomment
 }
 
 void greenLedTurnOn() {
