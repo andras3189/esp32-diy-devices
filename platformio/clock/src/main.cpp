@@ -37,25 +37,6 @@
 
 #include "sdkconfig.h"
 
-// TODO remove
-#if ESP_ID == 2
-#include "secrets-mqtt-client-prod-02.h"
-#elif ESP_ID == 3
-#include "secrets-mqtt-client-prod-03.h"
-#elif ESP_ID == 4
-#include "secrets-mqtt-client-prod-04.h"
-#elif ESP_ID == 5
-#include "secrets-mqtt-client-prod-05.h"
-#elif ESP_ID == 6
-#include "secrets-mqtt-client-prod-06.h"
-#endif
-#include "secrets-mqtt-server-prod-ssl.h"
-// #include "secrets-mqtt-server-prod.h"
-// #include "secrets-network-iot.h"
-#include "secrets-network.h"
-#include "secrets-ntp.h"
-#include "secrets-openai.h"
-
 #ifndef GREEN_LED_PIN
 #define GREEN_LED_PIN 0
 #endif

@@ -13,12 +13,6 @@
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
-// TODO remove
-#include "secrets-network-iot.h"
-#include "secrets-mqtt-server-prod.h"
-// #include "secrets-mqtt-client-prod-01.h"
-#include "secrets-mqtt-client-prod-04.h"
-
 #ifndef DEBUG_BUTTONS
 #define DEBUG_BUTTONS 0
 #endif
