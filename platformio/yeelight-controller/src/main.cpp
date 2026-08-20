@@ -1,26 +1,13 @@
-// needed libraries
-// - pubsubclient by Nick O'Leary
-// - rotaryencoder by Matthias Hertel
-// - arduinojson by Benoit Blanchon
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <PubSubClient.h>
 #include <RotaryEncoder.h>
 #include <ArduinoJson.h>
 
-// #include "secrets-network.h"
 #include "secrets-network-iot.h"
-// #include "secrets-network-tplink-150m.h"
 #include "secrets-mqtt-server-prod.h"
-// #include "secrets-mqtt-server-dev.h"
-#include "secrets-mqtt-client-prod-01.h"
-// #include "secrets-mqtt-client-prod-02.h"
-// #include "secrets-mqtt-client-prod-03.h"
-// #include "secrets-mqtt-client-prod-04.h"
-// #include "secrets-mqtt-client-dev-01.h"
-// #include "secrets-mqtt-client-dev-02.h"
-// #include "secrets-mqtt-client-dev-03.h"
-// #include "secrets-mqtt-client-dev-04.h"
+// #include "secrets-mqtt-client-prod-01.h"
+#include "secrets-mqtt-client-prod-04.h"
 
 const bool debug = false;
 const bool sendMqttMessages = true;
@@ -118,6 +105,20 @@ void IRAM_ATTR checkEncoder2Position() {
 void IRAM_ATTR checkEncoder3Position() {
   encoders[3]->tick();
 }
+
+// function definitions
+void connectToWifi();
+void connectToMqttBroker();
+void sendStatusUpdate();
+void loopWifi();
+void loopMqtt();
+void loopEncoders();
+void loopButtons();
+void greenLedTurnOn();
+void greenLedTurnOff();
+void loopStatusUpdate();
+void sendMqttMessage(const char*, const char*);
+void buttonStateChanged(int, int, bool);
 
 void setup() {
   Serial.begin(115200);
@@ -447,7 +448,7 @@ void loopStatusUpdate() {
 }
 
 void sendStatusUpdate() {
-  StaticJsonDocument<256> doc;
+  JsonDocument doc;
 
   int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
   float tempC = temperatureRead();
