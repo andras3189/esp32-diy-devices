@@ -150,7 +150,7 @@ void MqttModule::sendMqttMessage(const char* topicSuffix, const char* message) {
   if (!_config.active) {
     return;
   }
-  char fullTopic[50];
+  char fullTopic[100];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
   if (_client.publish(fullTopic, message)) {
     Serial.print("Mqtt sent: ");
@@ -173,7 +173,7 @@ void MqttModule::sendMqttMessageSilent(const char* topicSuffix, const char* mess
   if (!_config.active) {
     return;
   }
-  char fullTopic[50];
+  char fullTopic[100];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
   _client.publish(fullTopic, message);
 }

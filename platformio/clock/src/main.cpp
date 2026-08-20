@@ -129,7 +129,7 @@ const bool debug = true;
 // const bool sendOffEvent = false;
 
 // mqtt
-char generalCommandTopic[50];
+char generalCommandTopic[100];
 
 // pins
 // const int redLedPin = 4;
