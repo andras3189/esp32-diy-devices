@@ -4,6 +4,7 @@
 #include <RotaryEncoder.h>
 #include <ArduinoJson.h>
 
+#include "WifiModule.h"
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
@@ -15,10 +16,6 @@
 const bool debug = false;
 const bool sendMqttMessages = true;
 const bool sendOffEvent = false;
-
-// wifi
-const char* ssid = WIFI_SSID;
-const char* password = WIFI_PASSWORD;
 
 // mqtt
 const char* mqtt_broker = MQTT_BROKER;
@@ -79,12 +76,10 @@ const unsigned long greenLedKeepOnTime = 500;
 unsigned long lastStatusUpdateMillis = 0;
 unsigned long statusUpdateFrequency = 120000; // ms. adjust this to status update mqtt message frequency
 uint32_t mqttErrorCount = 0;
-uint32_t wifiErrorCount = 0;
 
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
-unsigned long lastWifiLoop = 0;
 unsigned long lastMqttLoop = 0;
 
 WiFiClient espClient; // mqtt - no ssl
@@ -109,6 +104,9 @@ void IRAM_ATTR checkEncoder3Position() {
   encoders[3]->tick();
 }
 
+// wifi module
+WifiModule wifiModule(wifiLoopInterval);
+
 // factory reset module
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
@@ -116,10 +114,9 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 SettingsModule settingsModule(factoryResetModule);
 
 // function definitions
-void connectToWifi();
 void connectToMqttBroker();
 void sendStatusUpdate();
-void loopWifi();
+void wifiConnectionCallback(WifiModule::ConnectionResult);
 void loopMqtt();
 void loopEncoders();
 void loopButtons();
@@ -169,10 +166,11 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(rotaryEncoderDtPins[2]), checkEncoder2Position, CHANGE);
   attachInterrupt(digitalPinToInterrupt(rotaryEncoderDtPins[3]), checkEncoder3Position, CHANGE);
 
+  bool button0PressedAtStartUp = false;
   // factory reset
   if (rowCount > 0 && columnCount > 0) {
     digitalWrite(rows[0], LOW);
-    bool button0PressedAtStartUp = digitalRead(cols[0]) == LOW;
+    button0PressedAtStartUp = digitalRead(cols[0]) == LOW;
 
     if (button0PressedAtStartUp) {
       factoryResetModule.checkAndPerformFactoryReset(cols[0]);
@@ -181,7 +179,10 @@ void setup() {
   }
 
   // wifi
-  connectToWifi();
+  wifiModule.setConnectionCallback(wifiConnectionCallback);
+
+  // wifi
+  wifiModule.setup(button0PressedAtStartUp);
 
   // settings server
   settingsModule.setup();
@@ -201,7 +202,7 @@ void setup() {
 
 void loop() {
   // wifi connection check
-  loopWifi();
+  wifiModule.loop();
 
   // settings server
   settingsModule.loop();
@@ -219,6 +220,17 @@ void loop() {
   }
 
   loopStatusUpdate();
+}
+
+void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
+  switch (connectionResult) {
+  case WifiModule::ConnectionResult::CONNECTED:
+    digitalWrite(redLedPin, 0);
+    break;
+  case WifiModule::ConnectionResult::NOT_CONNECTED:
+    digitalWrite(redLedPin, 1);
+    break;
+  }
 }
 
 void loopEncoders() {
@@ -290,112 +302,6 @@ void loopButtons() {
   }
 }
 
-void connectToWifi() {
-  digitalWrite(redLedPin, 1);
-
-  int failures = 0;
-  bool connected = false;
-  bool firstLoop = true;
-  wl_status_t previousWifiStatus = WL_STOPPED;
-  while (!connected) {
-    wl_status_t currentWifiStatus = WiFi.status();
-    switch (currentWifiStatus) {
-      case WL_DISCONNECTED:
-      case WL_STOPPED:
-        if (firstLoop || (previousWifiStatus != WL_DISCONNECTED && previousWifiStatus != WL_STOPPED)) {
-          Serial.println("Connecting to WiFi");
-          WiFi.mode(WIFI_MODE_STA);
-          WiFi.begin(ssid, password);
-          WiFi.setAutoReconnect(true);
-          // disabling sleep will increase rssi but also device temperature
-          // WiFi.setSleep(false);
-        } else {
-          delay(1000);
-          failures++;
-          if (failures % 60 == 0) {
-            Serial.println("Restarting device");
-            ESP.restart();
-          }
-        }
-      case WL_IDLE_STATUS:
-        delay(500);
-        Serial.print(".");
-        failures++;
-        if (failures % 60 == 0) {
-          Serial.println("Restarting device");
-          ESP.restart();
-        }
-        break;
-      case WL_CONNECTED:
-        Serial.println("\nWiFi connected");
-        Serial.print("IP address: ");
-        Serial.println(WiFi.localIP());
-        digitalWrite(redLedPin, 0);
-        connected = true;
-        break;
-      case WL_CONNECT_FAILED:
-        delay(900);
-        Serial.println("\nConnection failed");
-        WiFi.disconnect();
-        delay(100);
-        failures++;
-        if (failures % 10 == 0) {
-          delay(4000);
-        }
-        if (failures % 60 == 0) {
-          Serial.println("Restarting device");
-          ESP.restart();
-        }
-        break;
-      case WL_CONNECTION_LOST:
-        delay(900);
-        Serial.println("Connection lost");
-        WiFi.disconnect();
-        delay(100);
-        failures++;
-        if (failures % 10 == 0) {
-          delay(5000);
-          Serial.println("Restarting device");
-          ESP.restart();
-        }
-        break;
-      case WL_NO_SSID_AVAIL:
-        delay(5000);
-        Serial.println("No SSID available");
-        WiFi.disconnect();
-        delay(100);
-        failures++;
-        if (failures % 10 == 0) {
-          delay(15000);
-        }
-        if (failures % 100 == 0) {
-          Serial.println("Restarting device");
-          ESP.restart();
-        }
-        break;
-      default:
-        Serial.printf("\nUnhandled wifi status: %d\n", WiFi.status());
-        delay(5000);
-        Serial.println("Restarting device");
-        ESP.restart();
-        break;
-    }
-    firstLoop = false;
-    previousWifiStatus = currentWifiStatus;
-  }
-}
-
-void loopWifi() {
-  if (millis() - lastWifiLoop > wifiLoopInterval) {
-    if (WiFi.status() != WL_CONNECTED) {
-      Serial.printf("Wifi connection failed with state %d\n", WiFi.status());
-      wifiErrorCount++;
-      connectToWifi();
-    }
-    lastWifiLoop = millis();
-  }
-}
-
 void connectToMqttBroker() {
   Serial.println("Connecting to MQTT broker...");
   int failures = 0;
@@ -409,7 +315,7 @@ void connectToMqttBroker() {
     } else {
       Serial.printf("Connecting to mqtt broker failed with state: %d\n", client.state());
       delay(1000);
-      loopWifi();
+      // loopWifi();
       failures++;
       if (failures % 10 == 0) {
         delay(4000);
@@ -485,7 +391,7 @@ void sendStatusUpdate() {
   doc["uptime"] = millis();
   doc["freeheap_percent"] = heapPercent;
   doc["mqtt_errors"] = mqttErrorCount;
-  doc["wifi_errors"] = wifiErrorCount;
+  doc["wifi_errors"] = wifiModule.getWifiErrorCount();
   doc["temp_internal"] = tempC;
 
   char payload[256];
