@@ -4,6 +4,8 @@
 #include <RotaryEncoder.h>
 #include <ArduinoJson.h>
 
+#include <esp_system.h>
+
 #include "SystemTimeConfig.h"
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
@@ -107,6 +109,8 @@ void IRAM_ATTR checkEncoder3Position() {
   encoders[3]->tick();
 }
 
+esp_reset_reason_t lastResetReason;
+
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
 
@@ -132,8 +136,11 @@ void greenLedTurnOff();
 void loopStatusUpdate();
 void sendMqttMessage(const char*, const char*);
 void buttonStateChanged(int, int, bool);
+const char* resetReasonToStr(esp_reset_reason_t reason);
 
 void setup() {
+  lastResetReason = esp_reset_reason();
+
   Serial.begin(115200);
 
   // pin modes
@@ -409,6 +416,8 @@ void sendStatusUpdate() {
 
   systemTimeStatusCollector.getStatus(doc);
 
+  doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
+
   char payload[256];
   char topic[50];
   serializeJson(doc, payload);
@@ -425,4 +434,29 @@ void greenLedTurnOn() {
 void greenLedTurnOff() {
   digitalWrite(greenLedPin, 0);
   greenLedState = false;
+}
+
+const char* resetReasonToStr(esp_reset_reason_t reason) {
+  switch (reason) {
+  case ESP_RST_POWERON:
+    return "POWERON";
+  case ESP_RST_SW:
+    return "SOFTWARE";
+  case ESP_RST_PANIC:
+    return "PANIC";
+  case ESP_RST_INT_WDT:
+    return "INT_WDT";
+  case ESP_RST_TASK_WDT:
+    return "TASK_WDT";
+  case ESP_RST_WDT:
+    return "WDT";
+  case ESP_RST_DEEPSLEEP:
+    return "DEEPSLEEP";
+  case ESP_RST_BROWNOUT:
+    return "BROWNOUT";
+  case ESP_RST_SDIO:
+    return "SDIO";
+  default:
+    return "UNKNOWN";
+  }
 }
