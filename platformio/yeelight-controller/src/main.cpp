@@ -4,6 +4,9 @@
 #include <RotaryEncoder.h>
 #include <ArduinoJson.h>
 
+#include "SystemTimeConfig.h"
+#include "SystemTimeModule.h"
+#include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
@@ -107,6 +110,10 @@ void IRAM_ATTR checkEncoder3Position() {
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
 
+// system time module
+SystemTimeModule systemTimeModule;
+SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
+
 // factory reset module
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
@@ -187,6 +194,9 @@ void setup() {
   // settings server
   settingsModule.setup();
 
+  // system time
+  systemTimeModule.setup(wifiModule.isAPMode());
+
   // mqtt
   // espClient.setCACert(MQTT_CA_CERT);
   // espClient.setInsecure();
@@ -206,6 +216,9 @@ void loop() {
 
   // settings server
   settingsModule.loop();
+
+  // system time
+  systemTimeModule.loop(wifiModule.isAPMode());
 
   // mqtt connection loop + check
   loopMqtt();
@@ -393,6 +406,8 @@ void sendStatusUpdate() {
   doc["mqtt_errors"] = mqttErrorCount;
   doc["wifi_errors"] = wifiModule.getWifiErrorCount();
   doc["temp_internal"] = tempC;
+
+  systemTimeStatusCollector.getStatus(doc);
 
   char payload[256];
   char topic[50];
