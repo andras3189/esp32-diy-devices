@@ -13,14 +13,20 @@
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
+// TODO remove
 #include "secrets-network-iot.h"
 #include "secrets-mqtt-server-prod.h"
 // #include "secrets-mqtt-client-prod-01.h"
 #include "secrets-mqtt-client-prod-04.h"
 
-// TODO replace with debug flag
-const bool debug = false;
-const bool sendMqttMessages = true;
+#ifndef DEBUG_BUTTONS
+#define DEBUG_BUTTONS 0
+#endif
+
+#ifndef DEBUG_ENCODERS
+#define DEBUG_ENCODERS 0
+#endif
+
 const bool sendOffEvent = false;
 
 // mqtt
@@ -251,9 +257,9 @@ void loopEncoders() {
 
     int newPos = encoders[i]->getPosition();
     if (newPos != lastEncoderValue[i]) {
-      if (debug) {
-        Serial.printf("Encoder %d position: %d\n", i, newPos);
-      }
+#if DEBUG_ENCODERS == 1
+      Serial.printf("Encoder %d position: %d\n", i, newPos);
+#endif
       lastEncoderValue[i] = newPos;
       lastEncoderValueChangeMillis[i] = now;
     }
@@ -314,9 +320,9 @@ void loopButtons() {
 
 void buttonStateChanged(int row, int column, bool newState) {
   buttonStates[row][column] = newState;
-  if (debug) {
-    Serial.printf("%d - button at row %d col %d changed to: %s\n", millis(), row, column, newState ? "ON" : "OFF");
-  }
+#if DEBUG_BUTTONS == 1
+  Serial.printf("%d - button at row %d col %d changed to: %s\n", millis(), row, column, newState ? "ON" : "OFF");
+#endif
   if (newState || sendOffEvent) {
     if (row == 3 and column == 3) {
       ESP.restart();
@@ -411,7 +417,7 @@ void sendStatusUpdate() {
 
   doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
-  char statusPayload[256];
+  char statusPayload[512];
   serializeJson(doc, statusPayload);
   mqttModule.sendMqttMessageSilent("status", statusPayload);
 }
