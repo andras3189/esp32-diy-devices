@@ -5,6 +5,7 @@
 #include <ArduinoJson.h>
 
 #include "FactoryResetModule.h"
+#include "SettingsModule.h"
 
 #include "secrets-network-iot.h"
 #include "secrets-mqtt-server-prod.h"
@@ -111,6 +112,8 @@ void IRAM_ATTR checkEncoder3Position() {
 // factory reset module
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
+// settings module
+SettingsModule settingsModule(factoryResetModule);
 
 // function definitions
 void connectToWifi();
@@ -166,7 +169,7 @@ void setup() {
   attachInterrupt(digitalPinToInterrupt(rotaryEncoderDtPins[2]), checkEncoder2Position, CHANGE);
   attachInterrupt(digitalPinToInterrupt(rotaryEncoderDtPins[3]), checkEncoder3Position, CHANGE);
 
-
+  // factory reset
   if (rowCount > 0 && columnCount > 0) {
     digitalWrite(rows[0], LOW);
     bool button0PressedAtStartUp = digitalRead(cols[0]) == LOW;
@@ -179,6 +182,9 @@ void setup() {
 
   // wifi
   connectToWifi();
+
+  // settings server
+  settingsModule.setup();
 
   // mqtt
   // espClient.setCACert(MQTT_CA_CERT);
@@ -196,6 +202,9 @@ void setup() {
 void loop() {
   // wifi connection check
   loopWifi();
+
+  // settings server
+  settingsModule.loop();
 
   // mqtt connection loop + check
   loopMqtt();
