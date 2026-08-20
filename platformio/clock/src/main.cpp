@@ -37,6 +37,7 @@
 
 #include "sdkconfig.h"
 
+// TODO remove
 #if ESP_ID == 2
 #include "secrets-mqtt-client-prod-02.h"
 #elif ESP_ID == 3
