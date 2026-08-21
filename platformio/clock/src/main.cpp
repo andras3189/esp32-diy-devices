@@ -107,9 +107,6 @@
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
 
-const bool debug = true;
-// const bool sendOffEvent = false;
-
 // mqtt
 char generalCommandTopic[100];
 

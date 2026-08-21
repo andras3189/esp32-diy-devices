@@ -110,6 +110,18 @@ static const char* const STR_CHANNEL[]                = { "Channel", "Csatorna" 
 static const char* const STR_HOSTNAME[]               = { "Hostname", "Gépnév (Hostname)" };
 static const char* const STR_CONNECTED_CLIENTS[]      = { "Connected Stations", "Csatlakozott Kliensek" };
 
+static const char* const STR_OTA_BTN[]               = { "Firmware Update", "Firmware Frissítés" };
+static const char* const STR_OTA_PAGE_TITLE[]        = { "Firmware Update", "Firmware Frissítés" };
+static const char* const STR_OTA_SELECT_FILE_LABEL[] = { "Select .bin firmware file:", "Válassza ki a .bin firmware fájlt:" };
+static const char* const STR_OTA_UPLOAD_BTN[]        = { "Upload & Update", "Feltöltés és Frissítés" };
+static const char* const STR_OTA_UPDATING_TITLE[]    = { "Updating Firmware...", "Firmware Frissítése..." };
+static const char* const STR_OTA_UPDATING_TEXT[]     = { "Please wait, do not turn off the device!", "Kérjük várjon, ne kapcsolja ki az eszközt!" };
+static const char* const STR_OTA_SUCCESS_TITLE[]     = { "Update Successful!", "Sikeres Frissítés!" };
+static const char* const STR_OTA_SUCCESS_TEXT[]      = { "Rebooting device, please wait...", "Eszköz újraindítása, kérjük várjon..." };
+static const char* const STR_OTA_FAILED_TITLE[]      = { "Update Failed!", "Sikertelen Frissítés!" };
+static const char* const STR_OTA_FAILED_TEXT[]       = { "An error occurred during firmware update.", "Hiba történt a firmware frissítése során." };
+static const char* const STR_OTA_TRY_AGAIN_BTN[]     = { "Try Again", "Próbálja Újra" };
+
 static const char* const STR_RST_UNKNOWN[]            = { "Unknown", "Ismeretlen" };
 static const char* const STR_RST_POWERON[]            = { "Power On", "Tápbekapcsolás" };
 static const char* const STR_RST_EXT[]                = { "External Pin", "Külső Láb Reset" };
@@ -229,6 +241,18 @@ const char* Messages::rssiLabel(Language lang) { return STR_RSSI[static_cast<uin
 const char* Messages::channelLabel(Language lang) { return STR_CHANNEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::hostnameLabel(Language lang) { return STR_HOSTNAME[static_cast<uint8_t>(lang)]; }
 const char* Messages::connectedClientsLabel(Language lang) { return STR_CONNECTED_CLIENTS[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::otaBtn(Language lang) { return STR_OTA_BTN[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaPageTitle(Language lang) { return STR_OTA_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaSelectFileLabel(Language lang) { return STR_OTA_SELECT_FILE_LABEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaUploadBtn(Language lang) { return STR_OTA_UPLOAD_BTN[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaUpdatingTitle(Language lang) { return STR_OTA_UPDATING_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaUpdatingText(Language lang) { return STR_OTA_UPDATING_TEXT[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaSuccessTitle(Language lang) { return STR_OTA_SUCCESS_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaSuccessText(Language lang) { return STR_OTA_SUCCESS_TEXT[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaFailedTitle(Language lang) { return STR_OTA_FAILED_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaFailedText(Language lang) { return STR_OTA_FAILED_TEXT[static_cast<uint8_t>(lang)]; }
+const char* Messages::otaTryAgainBtn(Language lang) { return STR_OTA_TRY_AGAIN_BTN[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::resetReasonText(esp_reset_reason_t reason, Language lang) {
   uint8_t l = static_cast<uint8_t>(lang);

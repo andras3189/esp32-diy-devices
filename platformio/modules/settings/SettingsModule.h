@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <WebServer.h>
 #include <Preferences.h>
+#include <Update.h>
 
 #include "FactoryResetModule.h"
 #include "Messages.h"
@@ -36,5 +37,8 @@ private:
   void handleFactoryReset();
   void handleRestart();
   void handleRestarted();
+  void handleUpdateForm();
+  void handleUpdateResponse();
+  void handleUpdateUpload();
   void handleNotFound();
 };

@@ -61,6 +61,9 @@ void SettingsModule::setup() {
   _server.on("/factory-reset", HTTP_POST, [this]() { handleFactoryReset(); });
   _server.on("/restart", HTTP_POST, [this]() { handleRestart(); });
   _server.on("/restarted", [this]() { handleRestarted(); });
+  _server.on("/update", HTTP_GET, [this]() { handleUpdateForm(); });
+  _server.on(
+    "/update", HTTP_POST, [this]() { handleUpdateResponse(); }, [this]() { handleUpdateUpload(); });
   _server.onNotFound([this]() { handleMenu(); });
 
   _server.begin();
@@ -83,6 +86,9 @@ void SettingsModule::handleMenu() {
   _server.sendContent(R"rawhtml(</a>
     <a class="btn" href="/settings">)rawhtml");
   _server.sendContent(Messages::settingsBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+    <a class="btn" href="/update">)rawhtml");
+  _server.sendContent(Messages::otaBtn(lang));
   _server.sendContent(R"rawhtml(</a>
     <a class="btn-secondary" href="/factory-reset">)rawhtml");
   _server.sendContent(Messages::factoryResetBtn(lang));
@@ -798,6 +804,110 @@ void SettingsModule::handleRestarted() {
 )rawhtml");
   _server.sendContent(PAGE_FOOTER);
   _server.sendContent("");
+}
+
+void SettingsModule::handleUpdateForm() {
+  Language lang = getLanguage();
+
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html; charset=utf-8", "");
+  _server.sendContent(PAGE_HEAD);
+
+  _server.sendContent(R"rawhtml(
+    <div id="updateContent">
+      <h2>)rawhtml");
+  _server.sendContent(Messages::otaPageTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+      <form id="uploadForm" method="POST" action="/update" enctype="multipart/form-data">
+        <label>)rawhtml");
+  _server.sendContent(Messages::otaSelectFileLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+        <input type="file" name="update" accept=".bin" required style="margin-bottom: 16px;">
+        <button type="submit" class="btn" onclick="if(this.form.checkValidity()){document.getElementById('updateContent').style.display='none';document.getElementById('uploadingMsg').style.display='block';}">)rawhtml");
+  _server.sendContent(Messages::otaUploadBtn(lang));
+  _server.sendContent(R"rawhtml(</button>
+      </form>
+      <a class="btn-secondary" href="/" style="margin-top: 12px;">)rawhtml");
+  _server.sendContent(Messages::backToMenuBtn(lang));
+  _server.sendContent(R"rawhtml(</a>
+    </div>
+    <div id="uploadingMsg" style="display:none;text-align:center;">
+      <h2>)rawhtml");
+  _server.sendContent(Messages::otaUpdatingTitle(lang));
+  _server.sendContent(R"rawhtml(</h2>
+      <p>)rawhtml");
+  _server.sendContent(Messages::otaUpdatingText(lang));
+  _server.sendContent(R"rawhtml(</p>
+    </div>
+)rawhtml");
+
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+}
+
+void SettingsModule::handleUpdateUpload() {
+  HTTPUpload& upload = _server.upload();
+
+  if (upload.status == UPLOAD_FILE_START) {
+    Serial.printf("OTA Update Start: %s\n", upload.filename.c_str());
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+      Update.printError(Serial);
+    }
+  } else if (upload.status == UPLOAD_FILE_WRITE) {
+    if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+      Update.printError(Serial);
+    }
+  } else if (upload.status == UPLOAD_FILE_END) {
+    if (Update.end(true)) {
+      Serial.printf("OTA Update Success: %u B\n", upload.totalSize);
+    } else {
+      Update.printError(Serial);
+    }
+  } else if (upload.status == UPLOAD_FILE_ABORTED) {
+    Update.end();
+    Serial.println("OTA Update Aborted");
+  }
+}
+
+void SettingsModule::handleUpdateResponse() {
+  Language lang = getLanguage();
+  bool success = !Update.hasError();
+
+  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  _server.send(200, "text/html; charset=utf-8", "");
+  _server.sendContent(PAGE_HEAD);
+
+  if (success) {
+    _server.sendContent(R"rawhtml(
+      <h2>)rawhtml");
+    _server.sendContent(Messages::otaSuccessTitle(lang));
+    _server.sendContent(R"rawhtml(</h2>
+      <p>)rawhtml");
+    _server.sendContent(Messages::otaSuccessText(lang));
+    _server.sendContent(R"rawhtml(</p>
+      <script>setTimeout(function(){ window.location.href = '/'; }, 8000);</script>
+)rawhtml");
+  } else {
+    _server.sendContent(R"rawhtml(
+      <h2 style="color:#e74c3c;">)rawhtml");
+    _server.sendContent(Messages::otaFailedTitle(lang));
+    _server.sendContent(R"rawhtml(</h2>
+      <p>)rawhtml");
+    _server.sendContent(Messages::otaFailedText(lang));
+    _server.sendContent(R"rawhtml(</p>
+      <a class="btn" href="/update">)rawhtml");
+    _server.sendContent(Messages::otaTryAgainBtn(lang));
+    _server.sendContent(R"rawhtml(</a>
+)rawhtml");
+  }
+
+  _server.sendContent(PAGE_FOOTER);
+  _server.sendContent("");
+
+  if (success) {
+    delay(1000);
+    ESP.restart();
+  }
 }
 
 void SettingsModule::handleNotFound() {

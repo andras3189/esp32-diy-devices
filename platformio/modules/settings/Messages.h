@@ -123,5 +123,18 @@ public:
   static const char* hostnameLabel(Language lang);
   static const char* connectedClientsLabel(Language lang);
 
+  // OTA Update Strings
+  static const char* otaBtn(Language lang);
+  static const char* otaPageTitle(Language lang);
+  static const char* otaSelectFileLabel(Language lang);
+  static const char* otaUploadBtn(Language lang);
+  static const char* otaUpdatingTitle(Language lang);
+  static const char* otaUpdatingText(Language lang);
+  static const char* otaSuccessTitle(Language lang);
+  static const char* otaSuccessText(Language lang);
+  static const char* otaFailedTitle(Language lang);
+  static const char* otaFailedText(Language lang);
+  static const char* otaTryAgainBtn(Language lang);
+
   static const char* resetReasonText(esp_reset_reason_t reason, Language lang);
 };
