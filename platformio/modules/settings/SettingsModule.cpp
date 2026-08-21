@@ -156,6 +156,9 @@ void SettingsModule::handleInfo() {
   sendRow(Messages::cpuFreqLabel(lang), buf);
 
   sendRow(Messages::sdkVersionLabel(lang), ESP.getSdkVersion());
+#ifdef FIRMWARE_VERSION
+  sendRow(Messages::firmwareVersionLabel(lang), FIRMWARE_VERSION);
+#endif
 
   // Uptime
   uint64_t sec = esp_timer_get_time() / 1000000ULL;

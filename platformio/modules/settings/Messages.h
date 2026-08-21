@@ -81,6 +81,7 @@ public:
   static const char* chipTempLabel(Language lang);
   static const char* cpuFreqLabel(Language lang);
   static const char* sdkVersionLabel(Language lang);
+  static const char* firmwareVersionLabel(Language lang);
   static const char* uptimeLabel(Language lang);
   static const char* systemTimeLabel(Language lang);
   static const char* resetReasonLabel(Language lang);

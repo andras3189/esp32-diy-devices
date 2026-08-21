@@ -68,6 +68,7 @@ static const char* const STR_CHIP_MODEL[]             = { "Chip Model & Rev", "C
 static const char* const STR_CHIP_TEMP[]              = { "Chip Temperature", "Chip Hőmérséklet" };
 static const char* const STR_CPU_FREQ[]              = { "CPU Frequency", "CPU Órajel" };
 static const char* const STR_SDK_VERSION[]           = { "SDK Version", "SDK Verzió" };
+static const char* const STR_FIRMWARE_VERSION[]      = { "Firmware Version", "Firmware Verzió" };
 static const char* const STR_UPTIME[]                = { "Uptime", "Működési idő (Uptime)" };
 static const char* const STR_SYSTEM_TIME[]           = { "Current System Time", "Aktuális Rendszeridő" };
 static const char* const STR_RESET_REASON[]          = { "Last Reset Reason", "Utolsó újraindítás oka" };
@@ -200,6 +201,7 @@ const char* Messages::chipModelLabel(Language lang) { return STR_CHIP_MODEL[stat
 const char* Messages::chipTempLabel(Language lang) { return STR_CHIP_TEMP[static_cast<uint8_t>(lang)]; }
 const char* Messages::cpuFreqLabel(Language lang) { return STR_CPU_FREQ[static_cast<uint8_t>(lang)]; }
 const char* Messages::sdkVersionLabel(Language lang) { return STR_SDK_VERSION[static_cast<uint8_t>(lang)]; }
+const char* Messages::firmwareVersionLabel(Language lang) { return STR_FIRMWARE_VERSION[static_cast<uint8_t>(lang)]; }
 const char* Messages::uptimeLabel(Language lang) { return STR_UPTIME[static_cast<uint8_t>(lang)]; }
 const char* Messages::systemTimeLabel(Language lang) { return STR_SYSTEM_TIME[static_cast<uint8_t>(lang)]; }
 const char* Messages::resetReasonLabel(Language lang) { return STR_RESET_REASON[static_cast<uint8_t>(lang)]; }
