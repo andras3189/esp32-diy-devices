@@ -8,6 +8,9 @@ MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval)
 
 void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   loadFromPreferences();
+  if (!_config.active) {
+    return;
+  }
   if (_config.ssl) {
     if (_config.sslInsecure) {
       espClientSsl.setInsecure();
@@ -179,6 +182,9 @@ void MqttModule::sendMqttMessageSilent(const char* topicSuffix, const char* mess
 }
 
 void MqttModule::setMqttCallback(MqttCallback callback) {
+  if (!_config.active) {
+    return;
+  }
   _client.setCallback(callback);
 }
 
