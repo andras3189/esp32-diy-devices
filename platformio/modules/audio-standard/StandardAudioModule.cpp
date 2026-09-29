@@ -319,6 +319,7 @@ void StandardAudioModule::downloadTask(void* arg) {
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   int bytesToDownload = 0;
   int zeroRead = 0;
+  unsigned long lastTaskDelay = millis();
 
   _fileSize = dataStream.openStream();
   if (_fileSize == 0) {
@@ -347,7 +348,10 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       vTaskDelay(pdMS_TO_TICKS(10));
     } else {
       zeroRead = 0;
-      vTaskDelay(pdMS_TO_TICKS(5));
+      if (millis() - lastTaskDelay > 200) {
+        vTaskDelay(pdMS_TO_TICKS(3));
+        lastTaskDelay = millis();
+      }
     }
   }
 
