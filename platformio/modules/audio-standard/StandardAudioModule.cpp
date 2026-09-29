@@ -83,6 +83,11 @@ void StandardAudioModule::setup() {
     _volumeChangeStartMs[i] = 0;
   }
 
+  _prebufferSize = _preferences.getUInt("prebufferSize", DEFAULT_PREBUFFER_SIZE);
+  if (_prebufferSize > RING_BUF_SIZE) {
+    _prebufferSize = RING_BUF_SIZE;
+  }
+
   SPIFFS.begin();
 }
 
@@ -451,7 +456,7 @@ void StandardAudioModule::audioTask(void* arg) {
     while (true) {
       int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
       // file size is known here already from download task
-      if (ringBufferAvailable >= PREBUFFER_SIZE || ringBufferAvailable == _fileSize || _downloadState == AudioTaskState::STOPPED) {
+      if (ringBufferAvailable >= _prebufferSize || ringBufferAvailable == _fileSize || _downloadState == AudioTaskState::STOPPED) {
         break;
       }
       vTaskDelay(pdMS_TO_TICKS(50));

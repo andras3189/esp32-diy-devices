@@ -33,6 +33,9 @@ static const char* const STR_NTP_SERVER1[]            = { "NTP Server 1", "NTP S
 static const char* const STR_NTP_SERVER2[]            = { "NTP Server 2", "NTP Szerver 2" };
 static const char* const STR_NTP_SERVER3[]            = { "NTP Server 3", "NTP Szerver 3" };
 static const char* const STR_NTP_TIMEZONE[]           = { "Timezone (POSIX TZ format)", "Időzóna (POSIX TZ formátum)" };
+ 
+static const char* const STR_AUDIO_HEADER[]           = { "Audio Settings", "Audio Beállítások" };
+static const char* const STR_AUDIO_PREBUFFER_SIZE[]   = { "Prebuffer Size (bytes)", "Előpuffer méret (bájt)" };
 
 static const char* const STR_LANGUAGE_LABEL[]        = { "Language", "Nyelv / Language" };
 static const char* const STR_SAVE_RESTART_BTN[]       = { "Save & Restart", "Mentés és Újraindítás" };
@@ -168,6 +171,9 @@ const char* Messages::ntpServer1Label(Language lang) { return STR_NTP_SERVER1[st
 const char* Messages::ntpServer2Label(Language lang) { return STR_NTP_SERVER2[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer3Label(Language lang) { return STR_NTP_SERVER3[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpTimezoneLabel(Language lang) { return STR_NTP_TIMEZONE[static_cast<uint8_t>(lang)]; }
+ 
+const char* Messages::audioHeader(Language lang) { return STR_AUDIO_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::audioPrebufferSizeLabel(Language lang) { return STR_AUDIO_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::languageLabel(Language lang) { return STR_LANGUAGE_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::saveAndRestartBtn(Language lang) { return STR_SAVE_RESTART_BTN[static_cast<uint8_t>(lang)]; }

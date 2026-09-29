@@ -413,6 +413,15 @@ void SettingsModule::handleRoot() {
     ntpTimeZone[sizeof(ntpTimeZone) - 1] = '\0';
   }
 
+  _preferences.begin("standardaudio", true);
+#ifdef BOARD_HAS_PSRAM
+  uint32_t defaultPrebufferSize = 128 * 1024;
+#else
+  uint32_t defaultPrebufferSize = 2048;
+#endif
+  uint32_t audioPrebufferSize = _preferences.getUInt("prebufferSize", defaultPrebufferSize);
+  _preferences.end();
+
   memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
   if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
     File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
@@ -618,6 +627,19 @@ void SettingsModule::handleRoot() {
   sendValue(ntpTimeZone);
   _server.sendContent(R"rawhtml(" required>
 
+      <h3>)rawhtml");
+  _server.sendContent(Messages::audioHeader(lang));
+  _server.sendContent(R"rawhtml(</h3>
+      <label for="audio_prebuffer_size">)rawhtml");
+  _server.sendContent(Messages::audioPrebufferSizeLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+      <input type="number" id="audio_prebuffer_size" name="audio_prebuffer_size" min="0" value=")rawhtml");
+
+  snprintf(numBuf, sizeof(numBuf), "%u", audioPrebufferSize);
+  _server.sendContent(numBuf);
+
+  _server.sendContent(R"rawhtml(">
+
       <button type="submit">)rawhtml");
   _server.sendContent(Messages::saveAndRestartBtn(lang));
   _server.sendContent(R"rawhtml(</button>
@@ -686,6 +708,19 @@ void SettingsModule::handleSave() {
   _preferences.putBytes("server3", _server.arg("ntp_server3").c_str(), _server.arg("ntp_server3").length() + 1);
   _preferences.putBytes("tz", _server.arg("ntp_timezone").c_str(), _server.arg("ntp_timezone").length() + 1);
   _preferences.end();
+
+  if (_server.hasArg("audio_prebuffer_size") && _server.arg("audio_prebuffer_size").length() > 0) {
+    long val = atol(_server.arg("audio_prebuffer_size").c_str());
+    if (val >= 0) {
+      _preferences.begin("standardaudio", false);
+      _preferences.putUInt("prebufferSize", (uint32_t)val);
+      _preferences.end();
+    }
+  } else if (_server.hasArg("audio_prebuffer_size")) {
+    _preferences.begin("standardaudio", false);
+    _preferences.remove("prebufferSize");
+    _preferences.end();
+  }
 
   if (SPIFFS.begin(true)) {
     if (_server.hasArg("mqtt_cert") && _server.arg("mqtt_cert").length() > 0) {
