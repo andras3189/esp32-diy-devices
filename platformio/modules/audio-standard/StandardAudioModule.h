@@ -84,7 +84,7 @@ private:
   static constexpr size_t DEFAULT_PREBUFFER_SIZE = 2048;
 #endif
   size_t _prebufferSize = DEFAULT_PREBUFFER_SIZE;
-  const size_t MAX_STREAM_ZERO_READ = 2048;
+  const size_t MAX_STREAM_ZERO_READ_MS = 10000;
   const size_t MAX_PLAY_ZERO_READ = 2048;
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
@@ -99,6 +99,7 @@ private:
   volatile int _playingOnSink = -1;
   int _nextPlayingOnSink = -1;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
+  unsigned long _lastDataAvailable = 0;
 
   void setPlayState(AudioTaskState playState);
   void setDownloadState(AudioTaskState downloadState);

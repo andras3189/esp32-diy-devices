@@ -319,6 +319,7 @@ void StandardAudioModule::downloadTask(void* arg) {
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   int bytesToDownload = 0;
   int zeroRead = 0;
+  _lastDataAvailable = millis();
   unsigned long lastTaskDelay = millis();
 
   _fileSize = dataStream.openStream();
@@ -328,7 +329,8 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   bytesToDownload = _fileSize;
 
   setDownloadState(AudioTaskState::RUNNING);
-  while (_downloadState != AudioTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 && zeroRead < MAX_STREAM_ZERO_READ) {
+  while (_downloadState != AudioTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 &&
+         millis() - _lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
 
     if (_downloadState == AudioTaskState::REQUEST_STOP) {
       if (bytesToDownload > xRingbufferGetCurFreeSize(_buf_handle)) {
@@ -343,15 +345,9 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 
     bytesToDownload -= br;
 
-    if (br == 0) {
-      zeroRead++;
-      vTaskDelay(pdMS_TO_TICKS(10));
-    } else {
-      zeroRead = 0;
       if (millis() - lastTaskDelay > 200) {
-        vTaskDelay(pdMS_TO_TICKS(3));
+      vTaskDelay(pdMS_TO_TICKS(5));
         lastTaskDelay = millis();
-      }
     }
   }
 
@@ -361,6 +357,10 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytesToDownload) {
   size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
   int streamAvailable = dataStream.getAvailable();
+  unsigned long previousLastDataAvailable = _lastDataAvailable;
+  if (streamAvailable > 0) {
+    _lastDataAvailable = millis();
+  }
   int available = streamAvailable;
   if (available > IN_BUF_SIZE) {
     available = IN_BUF_SIZE;
@@ -381,6 +381,7 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytes
 
   int bytesRead = dataStream.read(_inBuf, available);
   if (bytesRead <= 0) {
+    _lastDataAvailable = previousLastDataAvailable;
     return 0;
   }
 
