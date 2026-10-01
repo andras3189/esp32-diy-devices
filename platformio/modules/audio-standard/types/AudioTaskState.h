@@ -3,6 +3,7 @@
 enum class AudioTaskState {
   REQUEST_START,
   STARTING,
+  PREBUFFER,
   RUNNING,
   REQUEST_STOP,
   STOPPING,
@@ -17,6 +18,8 @@ struct AudioTaskStateUtil {
       return "REQUEST_START";
     case AudioTaskState::STARTING:
       return "STARTING";
+    case AudioTaskState::PREBUFFER:
+      return "PREBUFFER";
     case AudioTaskState::RUNNING:
       return "RUNNING";
     case AudioTaskState::REQUEST_STOP:
@@ -36,6 +39,10 @@ struct AudioTaskStateUtil {
       return newState == AudioTaskState::STARTING ||
              newState == AudioTaskState::STOPPED;
     case AudioTaskState::STARTING:
+      return newState == AudioTaskState::PREBUFFER ||
+             newState == AudioTaskState::RUNNING ||
+             newState == AudioTaskState::STOPPED;
+    case AudioTaskState::PREBUFFER:
       return newState == AudioTaskState::RUNNING ||
              newState == AudioTaskState::STOPPED;
     case AudioTaskState::RUNNING:

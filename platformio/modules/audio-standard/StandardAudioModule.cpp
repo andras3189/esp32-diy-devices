@@ -450,6 +450,7 @@ void StandardAudioModule::audioTask(void* arg) {
       vTaskDelay(pdMS_TO_TICKS(50));
     }
 
+    setPlayState(AudioTaskState::PREBUFFER);
     // wait for prebuffer
     unsigned long waitStart = millis();
     while (true) {
