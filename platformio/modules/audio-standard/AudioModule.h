@@ -5,6 +5,7 @@
 
 #include "AudioEventListener.h"
 #include "types/AudioTaskState.h"
+#include "types/DownloadTaskState.h"
 
 class AudioModule {
 public:
@@ -18,7 +19,7 @@ public:
   virtual void decreaseVolume(int sinkIndex) {}
   virtual uint8_t getVolume(int sinkIndex) const { return 0; }
   virtual const char* getPlayState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
-  virtual const char* getDownloadState() const { return AudioTaskStateUtil::getTaskStateName(AudioTaskState::STOPPED); }
+  virtual const char* getDownloadState() const { return DownloadTaskStateUtil::getTaskStateName(DownloadTaskState::STOPPED); }
   virtual void setEventListener(AudioEventListener* listener) {
     _eventListener = listener;
   }

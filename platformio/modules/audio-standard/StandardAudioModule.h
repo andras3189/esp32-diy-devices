@@ -13,6 +13,7 @@
 #include "StandardAudioConfig.h"
 #include "dataStream/DataStream.h"
 #include "types/AudioTaskState.h"
+#include "types/DownloadTaskState.h"
 #include "types/DownloadSource.h"
 #include "wav/WavHeader.h"
 
@@ -33,7 +34,7 @@ public:
     return AudioTaskStateUtil::getTaskStateName(_playState);
   }
   const char* getDownloadState() const override {
-    return AudioTaskStateUtil::getTaskStateName(_downloadState);
+    return DownloadTaskStateUtil::getTaskStateName(_downloadState);
   }
   int getBufferUsed() const override {
     return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
@@ -59,7 +60,7 @@ private:
   TaskHandle_t _downloadTaskHandle = NULL;
   TaskHandle_t _audioTaskHandle = NULL;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
-  volatile AudioTaskState _downloadState = AudioTaskState::STOPPED;
+  volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile int _fileSize = 0;
   volatile uint8_t _volume[SINK_COUNT];
   uint8_t _startVolume[SINK_COUNT];
@@ -102,7 +103,7 @@ private:
   unsigned long _lastDataAvailable = 0;
 
   void setPlayState(AudioTaskState playState);
-  void setDownloadState(AudioTaskState downloadState);
+  void setDownloadState(DownloadTaskState downloadState);
 
   void downloadTask(void* arg);
   void audioTask(void* arg);
