@@ -185,19 +185,9 @@ void StandardAudioModule::pause() {
 }
 
 void StandardAudioModule::stop() {
-  if (_playState == AudioTaskState::RUNNING && _downloadState == AudioTaskState::RUNNING) {
-    setPlayState(AudioTaskState::REQUEST_STOP);
-    setDownloadState(AudioTaskState::REQUEST_STOP);
-  } else {
-    if (_playState == AudioTaskState::RUNNING) {
-      setPlayState(AudioTaskState::REQUEST_STOP);
-    }
-    if (_downloadState == AudioTaskState::RUNNING) {
-      setDownloadState(AudioTaskState::REQUEST_STOP);
-    }
-  }
+  setPlayState(AudioTaskState::REQUEST_STOP);
+  setDownloadState(AudioTaskState::REQUEST_STOP);
 }
-
 
 uint8_t StandardAudioModule::getVolume(int sinkIndex) const {
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
@@ -247,12 +237,14 @@ void StandardAudioModule::decreaseVolume(int sinkIndex) {
 }
 
 void StandardAudioModule::setPlayState(AudioTaskState playState) {
-  bool changed = playState != _playState;
-  _playState = playState;
-  if (_eventListener && changed) {
+  bool validChange = AudioTaskStateUtil::isValidStateChange(_playState, playState);
+  if (validChange) {
+    _playState = playState;
+  }
+  if (_eventListener && validChange) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
-  if (changed) {
+  if (validChange) {
     if (_playState == AudioTaskState::STOPPED) {
       _playingOnSink = -1;
     }
@@ -263,12 +255,14 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
 }
 
 void StandardAudioModule::setDownloadState(AudioTaskState downloadState) {
-  bool changed = downloadState != _downloadState;
-  _downloadState = downloadState;
-  if (_eventListener && changed) {
+  bool validChange = AudioTaskStateUtil::isValidStateChange(_downloadState, downloadState);
+  if (validChange) {
+    _downloadState = downloadState;
+  }
+  if (_eventListener && validChange) {
     _eventListener->onDownloadStateChanged(AudioTaskStateUtil::getTaskStateName(_downloadState));
   }
-  if (changed) {
+  if (validChange) {
     if (_downloadState == AudioTaskState::STOPPED) {
       _downloadSource = DownloadSource::EMPTY;
     }

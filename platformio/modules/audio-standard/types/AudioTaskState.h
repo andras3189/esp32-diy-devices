@@ -29,4 +29,27 @@ struct AudioTaskStateUtil {
       return "UNKNOWN";
     }
   }
+
+  static bool isValidStateChange(AudioTaskState previousState, AudioTaskState newState) {
+    switch (previousState) {
+    case AudioTaskState::REQUEST_START:
+      return newState == AudioTaskState::STARTING ||
+             newState == AudioTaskState::STOPPED;
+    case AudioTaskState::STARTING:
+      return newState == AudioTaskState::RUNNING ||
+             newState == AudioTaskState::STOPPED;
+    case AudioTaskState::RUNNING:
+      return newState == AudioTaskState::REQUEST_STOP ||
+             newState == AudioTaskState::STOPPED;
+    case AudioTaskState::REQUEST_STOP:
+      return newState == AudioTaskState::STOPPING ||
+             newState == AudioTaskState::STOPPED;
+    case AudioTaskState::STOPPING:
+      return newState == AudioTaskState::STOPPED;
+    case AudioTaskState::STOPPED:
+      return newState == AudioTaskState::REQUEST_START;
+    default:
+      return false;
+    }
+  }
 };
