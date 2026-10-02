@@ -71,15 +71,28 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
       return;
     }
 
-    const size_t maxLength = 256;
+    const size_t maxLength = 512;
     if (length >= maxLength) {
-      Serial.println("Error: Play audio: Url too long");
+      Serial.println("Error: Play audio: Payload too long");
       return;
     }
 
-    char url[maxLength];
-    memcpy(url, payload, length);
-    url[length] = '\0';
+    char payloadStr[maxLength];
+    memcpy(payloadStr, payload, length);
+    payloadStr[length] = '\0';
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, payloadStr);
+    if (error) {
+      Serial.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
+      return;
+    }
+
+    const char* url = doc["url"];
+    if (!url) {
+      Serial.println("Error: Play audio: missing 'url' field");
+      return;
+    }
 
     int sinkIndex = getSinkIndex(topic, _playHostTopic);
 

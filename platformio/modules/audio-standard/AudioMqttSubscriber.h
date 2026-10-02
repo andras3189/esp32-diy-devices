@@ -1,5 +1,7 @@
 #pragma once
 
+#include <ArduinoJson.h>
+
 #include "AudioModule.h"
 #include "MqttModule.h"
 #include "MqttSubscriber.h"
