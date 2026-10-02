@@ -456,7 +456,8 @@ void StandardAudioModule::audioTask(void* arg) {
     while (true) {
       int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
       // file size is known here already from download task
-      if (ringBufferAvailable >= _prebufferSize || ringBufferAvailable == _fileSize || _downloadState == DownloadTaskState::STOPPED) {
+      if (ringBufferAvailable >= _prebufferSize || ringBufferAvailable == _fileSize ||
+        _downloadState == DownloadTaskState::STOPPED || _playState == AudioTaskState::REQUEST_STOP) {
         break;
       }
       vTaskDelay(pdMS_TO_TICKS(50));

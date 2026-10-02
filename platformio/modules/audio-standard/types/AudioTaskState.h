@@ -44,6 +44,7 @@ struct AudioTaskStateUtil {
              newState == AudioTaskState::STOPPED;
     case AudioTaskState::PREBUFFER:
       return newState == AudioTaskState::RUNNING ||
+             newState == AudioTaskState::REQUEST_STOP ||
              newState == AudioTaskState::STOPPED;
     case AudioTaskState::RUNNING:
       return newState == AudioTaskState::REQUEST_STOP ||
