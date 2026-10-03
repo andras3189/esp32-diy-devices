@@ -413,6 +413,7 @@ void SettingsModule::handleRoot() {
     ntpTimeZone[sizeof(ntpTimeZone) - 1] = '\0';
   }
 
+#if AUDIO_SETTINGS_ENABLED == 1
   _preferences.begin("standardaudio", true);
 #ifdef BOARD_HAS_PSRAM
   uint32_t defaultPrebufferSize = 128 * 1024;
@@ -421,6 +422,7 @@ void SettingsModule::handleRoot() {
 #endif
   uint32_t audioPrebufferSize = _preferences.getUInt("prebufferSize", defaultPrebufferSize);
   _preferences.end();
+#endif
 
   memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
   if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
@@ -625,7 +627,10 @@ void SettingsModule::handleRoot() {
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
   sendValue(ntpTimeZone);
-  _server.sendContent(R"rawhtml(" required>
+  _server.sendContent(R"rawhtml(" required>)rawhtml");
+
+#if AUDIO_SETTINGS_ENABLED == 1
+  _server.sendContent(R"rawhtml(
 
       <h3>)rawhtml");
   _server.sendContent(Messages::audioHeader(lang));
@@ -637,8 +642,9 @@ void SettingsModule::handleRoot() {
 
   snprintf(numBuf, sizeof(numBuf), "%u", audioPrebufferSize);
   _server.sendContent(numBuf);
-
-  _server.sendContent(R"rawhtml(">
+  _server.sendContent(R"rawhtml(">)rawhtml");
+#endif
+  _server.sendContent(R"rawhtml(
 
       <button type="submit">)rawhtml");
   _server.sendContent(Messages::saveAndRestartBtn(lang));
@@ -709,6 +715,7 @@ void SettingsModule::handleSave() {
   _preferences.putBytes("tz", _server.arg("ntp_timezone").c_str(), _server.arg("ntp_timezone").length() + 1);
   _preferences.end();
 
+#if AUDIO_SETTINGS_ENABLED == 1
   if (_server.hasArg("audio_prebuffer_size") && _server.arg("audio_prebuffer_size").length() > 0) {
     long val = atol(_server.arg("audio_prebuffer_size").c_str());
     if (val >= 0) {
@@ -721,6 +728,7 @@ void SettingsModule::handleSave() {
     _preferences.remove("prebufferSize");
     _preferences.end();
   }
+#endif
 
   if (SPIFFS.begin(true)) {
     if (_server.hasArg("mqtt_cert") && _server.arg("mqtt_cert").length() > 0) {

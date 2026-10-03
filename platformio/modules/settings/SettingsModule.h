@@ -12,6 +12,10 @@
 #define MQTT_MAX_CERT_SIZE 4096
 #endif
 
+#ifndef AUDIO_SETTINGS_ENABLED
+#define AUDIO_SETTINGS_ENABLED 0
+#endif
+
 class SettingsModule {
 public:
   SettingsModule(FactoryResetModule& factoryResetModule);
