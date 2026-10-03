@@ -23,6 +23,12 @@ static inline int16_t scaleSample(int16_t s, uint8_t volume) {
   return (int16_t)(((int32_t)s * volumeLUT[volume]) >> 16);
 }
 
+static inline uint64_t getCurrentMs() {
+  struct timeval tv;
+  gettimeofday(&tv, nullptr);
+  return static_cast<uint64_t>(tv.tv_sec) * 1000ULL + (tv.tv_usec / 1000);
+}
+
 StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
@@ -135,11 +141,11 @@ void StandardAudioModule::playFile(const char* path, int sinkIndex) {
   play(path, DownloadSource::FILE, sinkIndex);
 }
 
-void StandardAudioModule::playHost(const char* url, int sinkIndex) {
-  play(url, DownloadSource::HOST, sinkIndex);
+void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t playStartTime) {
+  play(url, DownloadSource::HOST, sinkIndex, playStartTime);
 }
 
-void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex) {
+void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime) {
   if (path == nullptr) {
     return;
   }
@@ -159,6 +165,7 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
 
     _nextDownloadSource = downloadSource;
     _nextPlayingOnSink = sinkIndex;
+    _nextPlayStartTime = playStartTime;
   }
 }
 
@@ -168,10 +175,12 @@ void StandardAudioModule::playNext() {
 
   _downloadSource = _nextDownloadSource;
   _playingOnSink = _nextPlayingOnSink;
+  _playStartTime = _nextPlayStartTime;
 
   _nextPathBuf[0] = '\0';
   _nextDownloadSource = DownloadSource::EMPTY;
   _nextPlayingOnSink = -1;
+  _nextPlayStartTime = 0;
 
   setDownloadState(DownloadTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);
@@ -339,9 +348,9 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 
     bytesToDownload -= br;
 
-      if (millis() - lastTaskDelay > 200) {
+    if (millis() - lastTaskDelay > 200) {
       vTaskDelay(pdMS_TO_TICKS(5));
-        lastTaskDelay = millis();
+      lastTaskDelay = millis();
     }
   }
 
@@ -457,13 +466,34 @@ void StandardAudioModule::audioTask(void* arg) {
       int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
       // file size is known here already from download task
       if (ringBufferAvailable >= _prebufferSize || ringBufferAvailable == _fileSize ||
-        _downloadState == DownloadTaskState::STOPPED || _playState == AudioTaskState::REQUEST_STOP) {
+          _downloadState == DownloadTaskState::STOPPED || _playState == AudioTaskState::REQUEST_STOP) {
         break;
       }
       vTaskDelay(pdMS_TO_TICKS(50));
     }
     unsigned long waitEnd = millis();
     Serial.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
+
+    // wait for playStartTime
+    if (_playStartTime != 0) {
+      uint64_t currentMs = getCurrentMs();
+      uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
+
+      if (playStartMs > currentMs) {
+        uint64_t waitTimeMs = playStartMs - currentMs;
+        if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
+          setPlayState(AudioTaskState::WAITING);
+          unsigned long startMillis = millis();
+#if DEBUG_AUDIO == 1
+          Serial.printf("waiting %llu ms to start play at %lu\n", waitTimeMs, startMillis);
+#endif
+          while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
+                 _playState != AudioTaskState::STOPPED) {
+            vTaskDelay(pdMS_TO_TICKS(10));
+          }
+        }
+      }
+    }
 
     setPlayState(AudioTaskState::RUNNING);
 

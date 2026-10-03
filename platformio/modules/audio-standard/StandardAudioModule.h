@@ -23,7 +23,7 @@ public:
   void setup();
   void loop();
   void playFile(const char* path, int sinkIndex) override;
-  void playHost(const char* url, int sinkIndex) override;
+  void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) override;
   void pause() override;
   void stop() override;
   void setVolume(uint8_t volume, int sinkIndex) override;
@@ -89,12 +89,15 @@ private:
   const size_t MAX_PLAY_ZERO_READ = 2048;
   RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
+  static constexpr uint64_t MAX_PLAY_WAIT_TIME_MS = 15000ULL;
 
   unsigned long lastPlayCheckLoopMillis = 0;
   static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;
   static constexpr size_t PATH_MAX_LEN = 256;
   char _pathBuf[PATH_MAX_LEN] = {0};
   char _nextPathBuf[PATH_MAX_LEN] = {0};
+  volatile uint64_t _playStartTime = 0;
+  uint64_t _nextPlayStartTime = 0;
   volatile DownloadSource _downloadSource = DownloadSource::EMPTY;
   DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
   volatile int _playingOnSink = -1;
@@ -112,7 +115,7 @@ private:
   size_t readStreamChunk(DataStream& dataStream, int maxBytesToDownload);
   void drainRingBuffer();
 
-  void play(const char* path, const DownloadSource downloadSource, int sinkIndex);
+  void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0);
   void playNext();
   void playAudio(WavHeader& wavHeader);
   bool readWavHeader(WavHeader& wavHeader);

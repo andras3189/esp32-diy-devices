@@ -94,11 +94,13 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
       return;
     }
 
+    uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
+
     int sinkIndex = getSinkIndex(topic, _playHostTopic);
 
-    Serial.printf("Playing file from url: %s on Sink: %d\n", url, sinkIndex);
+    Serial.printf("Playing file from url: %s on Sink: %d, startAt: %llu\n", url, sinkIndex, (uint64_t)playStartTime);
 
-    _audioModule.playHost(url, sinkIndex);
+    _audioModule.playHost(url, sinkIndex, playStartTime);
   }
   if (strncmp(topic, _setVolumeTopic, strlen(_setVolumeTopic)) == 0) {
     if (length == 0) {

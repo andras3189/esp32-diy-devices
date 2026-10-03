@@ -2,6 +2,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include <time.h>
 
 #include "AudioEventListener.h"
 #include "types/AudioTaskState.h"
@@ -11,7 +12,7 @@ class AudioModule {
 public:
   virtual ~AudioModule() = default;
   virtual void playFile(const char* path, int sinkIndex) {}
-  virtual void playHost(const char* url, int sinkIndex) {}
+  virtual void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) {}
   virtual void pause() {}
   virtual void stop() {}
   virtual void setVolume(uint8_t volume, int sinkIndex) {}
