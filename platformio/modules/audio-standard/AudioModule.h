@@ -11,7 +11,7 @@
 class AudioModule {
 public:
   virtual ~AudioModule() = default;
-  virtual void playFile(const char* path, int sinkIndex) {}
+  virtual void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) {}
   virtual void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) {}
   virtual void pause() {}
   virtual void stop() {}

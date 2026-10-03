@@ -137,8 +137,8 @@ void StandardAudioModule::loop() {
 
 // MAIN METHODS
 
-void StandardAudioModule::playFile(const char* path, int sinkIndex) {
-  play(path, DownloadSource::FILE, sinkIndex);
+void StandardAudioModule::playFile(const char* path, int sinkIndex, uint64_t playStartTime) {
+  play(path, DownloadSource::FILE, sinkIndex, playStartTime);
 }
 
 void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t playStartTime) {
@@ -485,7 +485,8 @@ void StandardAudioModule::audioTask(void* arg) {
           setPlayState(AudioTaskState::WAITING);
           unsigned long startMillis = millis();
 #if DEBUG_AUDIO == 1
-          Serial.printf("waiting %llu ms to start play at %lu\n", waitTimeMs, startMillis);
+          Serial.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
+                        currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
 #endif
           while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
                  _playState != AudioTaskState::STOPPED) {

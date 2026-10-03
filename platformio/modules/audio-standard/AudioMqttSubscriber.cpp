@@ -48,22 +48,36 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
       return;
     }
 
-    const size_t maxLength = 64;
+    const size_t maxLength = 512;
     if (length >= maxLength) {
-      Serial.println("Error: Play audio: Path too long");
+      Serial.println("Error: Play audio: Payload too long");
       return;
     }
 
-    char path[maxLength];
-    memcpy(path, payload, length);
-    path[length] = '\0';
+    char payloadStr[maxLength];
+    memcpy(payloadStr, payload, length);
+    payloadStr[length] = '\0';
+
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, payloadStr);
+    if (error) {
+      Serial.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
+      return;
+    }
+
+    const char* path = doc["path"];
+    if (!path) {
+      Serial.println("Error: Play audio: missing 'path' field");
+      return;
+    }
+
+    uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
 
     int sinkIndex = getSinkIndex(topic, _playFileTopic);
 
-    Serial.printf("Playing file: %s on Sink: %d\n", path, sinkIndex);
-    Serial.println(path);
+    Serial.printf("Playing file: %s on Sink: %d, startAt: %llu\n", path, sinkIndex, (uint64_t)playStartTime);
 
-    _audioModule.playFile(path, sinkIndex);
+    _audioModule.playFile(path, sinkIndex, playStartTime);
   }
   if (strncmp(topic, _playHostTopic, strlen(_playHostTopic)) == 0) {
     if (length == 0) {
