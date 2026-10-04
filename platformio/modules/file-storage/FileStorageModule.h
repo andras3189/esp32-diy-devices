@@ -1,0 +1,65 @@
+#pragma once
+
+#include <Arduino.h>
+#include <HTTPClient.h>
+#include <SPIFFS.h>
+#include <WiFiClient.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
+
+#include "FileStorageEventListener.h"
+#include "types/FileStorageTaskState.h"
+
+class FileStorageModule {
+public:
+  static constexpr size_t URL_MAX_LEN = 256;
+  static constexpr size_t FILENAME_MAX_LEN = 64;
+  static constexpr size_t DOWNLOAD_BUF_SIZE = 4096;
+  static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
+
+  FileStorageModule();
+  ~FileStorageModule();
+
+  void setup();
+
+  bool requestUpload(const char* url, const char* targetFilename);
+  bool requestDelete(const char* filename);
+  bool requestList();
+
+  FileStorageTaskState getState() const { return _state; }
+  const char* getLastAction() const { return _lastAction; }
+  const char* getLastResult() const { return _lastResult; }
+
+  void setEventListener(FileStorageEventListener* listener) {
+    _eventListener = listener;
+  }
+
+private:
+  enum class PendingAction {
+    NONE,
+    UPLOAD,
+    DELETE,
+    LIST
+  };
+
+  volatile FileStorageTaskState _state = FileStorageTaskState::IDLE;
+  FileStorageEventListener* _eventListener = nullptr;
+  TaskHandle_t _taskHandle = nullptr;
+
+  PendingAction _pendingAction = PendingAction::NONE;
+  char _pendingUrl[URL_MAX_LEN];
+  char _pendingFilename[FILENAME_MAX_LEN];
+
+  uint8_t* _downloadBuf;
+
+  char _lastAction[16]; // "upload", "delete", "list"
+  char _lastResult[16]; // "SUCCESS", "ERROR", ""
+
+  void setState(FileStorageTaskState newState);
+  void setResult(bool success);
+
+  void runTask();
+  void runUpload();
+  void runDelete();
+  void runList();
+};

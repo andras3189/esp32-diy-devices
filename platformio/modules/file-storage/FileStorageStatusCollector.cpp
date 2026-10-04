@@ -1,0 +1,23 @@
+#include "FileStorageStatusCollector.h"
+
+FileStorageStatusCollector::FileStorageStatusCollector(FileStorageModule& module) : _module(module) {}
+
+void FileStorageStatusCollector::getStatus(JsonDocument& doc) {
+  doc["state"] = FileStorageTaskStateUtil::getStateName(_module.getState());
+  doc["lastAction"] = _module.getLastAction();
+  doc["lastResult"] = _module.getLastResult();
+
+  JsonArray files = doc["files"].to<JsonArray>();
+
+  File root = SPIFFS.open("/");
+  if (root && root.isDirectory()) {
+    File file = root.openNextFile();
+    while (file) {
+      JsonObject fileObj = files.add<JsonObject>();
+      fileObj["name"] = file.name();
+      fileObj["size"] = file.size();
+      file = root.openNextFile();
+    }
+    root.close();
+  }
+}

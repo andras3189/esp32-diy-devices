@@ -1,0 +1,249 @@
+#include "FileStorageModule.h"
+
+#include "../audio-standard/dataStream/HttpDataStream.h"
+
+FileStorageModule::FileStorageModule() {
+  _pendingUrl[0] = '\0';
+  _pendingFilename[0] = '\0';
+  _lastAction[0] = '\0';
+  _lastResult[0] = '\0';
+
+  _downloadBuf = (uint8_t*)calloc(1, DOWNLOAD_BUF_SIZE);
+}
+
+FileStorageModule::~FileStorageModule() {
+  if (_taskHandle != nullptr) {
+    vTaskDelete(_taskHandle);
+    _taskHandle = nullptr;
+  }
+  free(_downloadBuf);
+}
+
+void FileStorageModule::setup() {
+  if (!SPIFFS.begin(true)) {
+    Serial.println("FileStorageModule: SPIFFS mount failed");
+  }
+
+  xTaskCreatePinnedToCore(
+      [](void* arg) { static_cast<FileStorageModule*>(arg)->runTask(); },
+      "fsTask",
+      8192,
+      this,
+      5,
+      &_taskHandle,
+      0);
+}
+
+bool FileStorageModule::requestUpload(const char* url, const char* targetFilename) {
+  if (_state != FileStorageTaskState::IDLE) {
+    Serial.println("FileStorageModule: requestUpload rejected, state is busy");
+    return false;
+  }
+  if (!url || !targetFilename || strlen(url) == 0 || strlen(targetFilename) == 0) {
+    Serial.println("FileStorageModule: requestUpload rejected, invalid url or filename");
+    return false;
+  }
+
+  strncpy(_pendingUrl, url, URL_MAX_LEN - 1);
+  _pendingUrl[URL_MAX_LEN - 1] = '\0';
+
+  if (targetFilename[0] != '/') {
+    snprintf(_pendingFilename, FILENAME_MAX_LEN, "/%s", targetFilename);
+  } else {
+    strncpy(_pendingFilename, targetFilename, FILENAME_MAX_LEN - 1);
+    _pendingFilename[FILENAME_MAX_LEN - 1] = '\0';
+  }
+
+  strncpy(_lastAction, "upload", sizeof(_lastAction) - 1);
+  _lastAction[sizeof(_lastAction) - 1] = '\0';
+  _lastResult[0] = '\0';
+
+  _pendingAction = PendingAction::UPLOAD;
+  if (_taskHandle != nullptr) {
+    xTaskNotifyGive(_taskHandle);
+  }
+  return true;
+}
+
+bool FileStorageModule::requestDelete(const char* filename) {
+  if (_state != FileStorageTaskState::IDLE) {
+    Serial.println("FileStorageModule: requestDelete rejected, state is busy");
+    return false;
+  }
+  if (!filename || strlen(filename) == 0) {
+    Serial.println("FileStorageModule: requestDelete rejected, invalid filename");
+    return false;
+  }
+
+  if (filename[0] != '/') {
+    snprintf(_pendingFilename, FILENAME_MAX_LEN, "/%s", filename);
+  } else {
+    strncpy(_pendingFilename, filename, FILENAME_MAX_LEN - 1);
+    _pendingFilename[FILENAME_MAX_LEN - 1] = '\0';
+  }
+  _pendingUrl[0] = '\0';
+
+  strncpy(_lastAction, "delete", sizeof(_lastAction) - 1);
+  _lastAction[sizeof(_lastAction) - 1] = '\0';
+  _lastResult[0] = '\0';
+
+  _pendingAction = PendingAction::DELETE;
+  if (_taskHandle != nullptr) {
+    xTaskNotifyGive(_taskHandle);
+  }
+  return true;
+}
+
+bool FileStorageModule::requestList() {
+  if (_state != FileStorageTaskState::IDLE) {
+    Serial.println("FileStorageModule: requestList rejected, state is busy");
+    return false;
+  }
+
+  _pendingUrl[0] = '\0';
+  _pendingFilename[0] = '\0';
+
+  strncpy(_lastAction, "list", sizeof(_lastAction) - 1);
+  _lastAction[sizeof(_lastAction) - 1] = '\0';
+  _lastResult[0] = '\0';
+
+  _pendingAction = PendingAction::LIST;
+  if (_taskHandle != nullptr) {
+    xTaskNotifyGive(_taskHandle);
+  }
+  return true;
+}
+
+void FileStorageModule::setState(FileStorageTaskState newState) {
+  if (_state != newState) {
+    _state = newState;
+    if (_eventListener != nullptr) {
+      _eventListener->onFileStorageStateChanged();
+    }
+  }
+}
+
+void FileStorageModule::setResult(bool success) {
+  strncpy(_lastResult, success ? "SUCCESS" : "ERROR", sizeof(_lastResult) - 1);
+  _lastResult[sizeof(_lastResult) - 1] = '\0';
+}
+
+void FileStorageModule::runTask() {
+  while (true) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    setState(FileStorageTaskState::RUNNING);
+
+    switch (_pendingAction) {
+    case PendingAction::UPLOAD:
+      runUpload();
+      break;
+    case PendingAction::DELETE:
+      runDelete();
+      break;
+    case PendingAction::LIST:
+      runList();
+      break;
+    default:
+      setResult(false);
+      break;
+    }
+
+    _pendingAction = PendingAction::NONE;
+    setState(FileStorageTaskState::IDLE);
+  }
+}
+
+void FileStorageModule::runUpload() {
+  Serial.printf("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
+
+  if (SPIFFS.exists(_pendingFilename)) {
+    Serial.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
+    SPIFFS.remove(_pendingFilename);
+  }
+
+  HttpDataStream httpDataStream(_pendingUrl);
+
+  int contentLength = httpDataStream.openStream();
+  if (contentLength == 0) {
+    setResult(false);
+    return;
+  }
+  size_t freeSpace = SPIFFS.totalBytes() - SPIFFS.usedBytes();
+  if (static_cast<size_t>(contentLength) > freeSpace) {
+    Serial.printf("FileStorageModule: Not enough free space on SPIFFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
+    httpDataStream.closeStream();
+    setResult(false);
+    return;
+  }
+
+  File file = SPIFFS.open(_pendingFilename, FILE_WRITE);
+  if (!file) {
+    Serial.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
+    httpDataStream.closeStream();
+    setResult(false);
+    return;
+  }
+
+  int totalRead = 0;
+  bool downloadSuccess = true;
+  unsigned long lastDataAvailable = millis();
+  unsigned long lastTaskDelay = millis();
+
+  while (httpDataStream.isConnected() && totalRead < contentLength && millis() - lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
+    size_t availableBytes = httpDataStream.getAvailable();
+    if (availableBytes > 0) {
+      size_t bytesToRead = (availableBytes > DOWNLOAD_BUF_SIZE) ? DOWNLOAD_BUF_SIZE : availableBytes;
+      int bytesRead = httpDataStream.read(_downloadBuf, bytesToRead);
+      if (bytesRead > 0) {
+        lastDataAvailable = millis();
+        size_t written = file.write(_downloadBuf, bytesRead);
+        if (written != static_cast<size_t>(bytesRead)) {
+          Serial.println("FileStorageModule: SPIFFS write error");
+          downloadSuccess = false;
+          break;
+        }
+        totalRead += bytesRead;
+      }
+    }
+    if (millis() - lastTaskDelay > 200) {
+      vTaskDelay(pdMS_TO_TICKS(5));
+      lastTaskDelay = millis();
+    }
+  }
+
+  file.close();
+  httpDataStream.closeStream();
+
+  if (totalRead != contentLength) {
+    Serial.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
+    SPIFFS.remove(_pendingFilename);
+    downloadSuccess = false;
+  }
+
+  if (downloadSuccess) {
+    Serial.printf("FileStorageModule: Successfully uploaded %s (%d bytes)\n", _pendingFilename, totalRead);
+  }
+
+  setResult(downloadSuccess);
+}
+
+void FileStorageModule::runDelete() {
+  Serial.printf("FileStorageModule: Deleting file %s\n", _pendingFilename);
+  if (SPIFFS.exists(_pendingFilename)) {
+    bool ok = SPIFFS.remove(_pendingFilename);
+    if (ok) {
+      Serial.printf("FileStorageModule: File %s deleted\n", _pendingFilename);
+    } else {
+      Serial.printf("FileStorageModule: Failed to delete file %s\n", _pendingFilename);
+    }
+    setResult(ok);
+  } else {
+    Serial.printf("FileStorageModule: File %s does not exist, nothing to delete\n", _pendingFilename);
+    setResult(true);
+  }
+}
+
+void FileStorageModule::runList() {
+  Serial.println("FileStorageModule: Listing files");
+  setResult(true);
+}

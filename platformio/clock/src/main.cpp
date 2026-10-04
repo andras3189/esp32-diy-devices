@@ -107,6 +107,11 @@
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
 
+#include "FileStorageModule.h"
+#include "FileStorageMqttSubscriber.h"
+#include "FileStorageStatusCollector.h"
+#include "MqttFileStorageEventListener.h"
+
 // mqtt
 char generalCommandTopic[100];
 
@@ -205,6 +210,13 @@ AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule);
 AudioStatusCollector audioStatusCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
+
+// file storage module
+FileStorageModule fileStorageModule;
+FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule);
+FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule);
+FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule);
+MqttFileStorageEventListener fileStorageEventListener(mqttModule, fileStorageStatusCollector);
 
 #if NEOPIXEL == 1
 RgbLedModule onBoardRgbLedModule(1, 48, "rgbLed");
@@ -323,6 +335,10 @@ void setup() {
   audioModule.setup();
   audioModule.setEventListener(&audioEventListener);
 
+  // file storage
+  fileStorageModule.setup();
+  fileStorageModule.setEventListener(&fileStorageEventListener);
+
   // buttons
   for (int i = 0; i < buttonCount; i++) {
     buttons[i].setup(buttonPins[i], INPUT_PULLUP, true);
@@ -370,6 +386,9 @@ void loop() {
   // audio
   audioModule.loop();
   audioEventListener.loop();
+
+  // file storage
+  fileStorageEventListener.loop();
 
   // inputs
   for (int i = 0; i < buttonCount; i++) {
@@ -449,6 +468,20 @@ void setupMqttTopics() {
   audioMqttSubscriber.getTopics(&audioTopics, &audioTopicCount);
   mqttModule.addTopics(audioTopics, audioTopicCount);
 
+  // common file storage topics
+  commonFileStorageMqttSubscriber.setup(mqttModule.getCommonBaseMqttTopic());
+  const char** commonFileStorageTopics;
+  size_t commonFileStorageTopicCount;
+  commonFileStorageMqttSubscriber.getTopics(&commonFileStorageTopics, &commonFileStorageTopicCount);
+  mqttModule.addTopics(commonFileStorageTopics, commonFileStorageTopicCount);
+
+  // file storage topics
+  fileStorageMqttSubscriber.setup(mqttModule.getBaseMqttTopic());
+  const char** fileStorageTopics;
+  size_t fileStorageTopicCount;
+  fileStorageMqttSubscriber.getTopics(&fileStorageTopics, &fileStorageTopicCount);
+  mqttModule.addTopics(fileStorageTopics, fileStorageTopicCount);
+
 #if NEOPIXEL == 1
   onBoardRgbLedMqttSubsriber.setup(mqttModule.getBaseMqttTopic());
   const char** onBoardRgbLedTopics;
@@ -474,6 +507,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 #endif
   commonAudioMqttSubscriber.mqttCallback(topic, payload, length);
   audioMqttSubscriber.mqttCallback(topic, payload, length);
+  commonFileStorageMqttSubscriber.mqttCallback(topic, payload, length);
+  fileStorageMqttSubscriber.mqttCallback(topic, payload, length);
 
   if (strcmp(topic, generalCommandTopic) == 0) {
     char buf[32];
