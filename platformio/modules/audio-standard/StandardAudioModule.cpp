@@ -89,9 +89,14 @@ void StandardAudioModule::setup() {
     _volumeChangeStartMs[i] = 0;
   }
 
-  _prebufferSize = _preferences.getUInt("prebufferSize", DEFAULT_PREBUFFER_SIZE);
-  if (_prebufferSize > RING_BUF_SIZE) {
-    _prebufferSize = RING_BUF_SIZE;
+  _hostPrebufferSize = _preferences.getUInt("hostPrebuffer", DEFAULT_HOST_PREBUFFER_SIZE);
+  if (_hostPrebufferSize > RING_BUF_SIZE) {
+    _hostPrebufferSize = RING_BUF_SIZE;
+  }
+
+  _filePrebufferSize = _preferences.getUInt("filePrebuffer", DEFAULT_FILE_PREBUFFER_SIZE);
+  if (_filePrebufferSize > RING_BUF_SIZE) {
+    _filePrebufferSize = RING_BUF_SIZE;
   }
 
   SPIFFS.begin();
@@ -181,6 +186,12 @@ void StandardAudioModule::playNext() {
   _nextDownloadSource = DownloadSource::EMPTY;
   _nextPlayingOnSink = -1;
   _nextPlayStartTime = 0;
+
+  if (_downloadSource == DownloadSource::FILE) {
+    _prebufferSize = _filePrebufferSize;
+  } else {
+    _prebufferSize = _hostPrebufferSize;
+  }
 
   setDownloadState(DownloadTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);

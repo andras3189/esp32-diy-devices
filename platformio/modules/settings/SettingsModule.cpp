@@ -417,11 +417,14 @@ void SettingsModule::handleRoot() {
 #if AUDIO_SETTINGS_ENABLED == 1
   _preferences.begin("standardaudio", true);
 #ifdef BOARD_HAS_PSRAM
-  uint32_t defaultPrebufferSize = 128 * 1024;
+  uint32_t defaultHostPrebufferSize = 128 * 1024;
+  uint32_t defaultFilePrebufferSize = 32 * 1024;
 #else
-  uint32_t defaultPrebufferSize = 2048;
+  uint32_t defaultHostPrebufferSize = 2048;
+  uint32_t defaultFilePrebufferSize = 1024;
 #endif
-  uint32_t audioPrebufferSize = _preferences.getUInt("prebufferSize", defaultPrebufferSize);
+  uint32_t audioHostPrebufferSize = _preferences.getUInt("hostPrebuffer", defaultHostPrebufferSize);
+  uint32_t audioFilePrebufferSize = _preferences.getUInt("filePrebuffer", defaultFilePrebufferSize);
   _preferences.end();
 #endif
 
@@ -645,12 +648,21 @@ void SettingsModule::handleRoot() {
       <h3>)rawhtml");
   _server.sendContent(Messages::audioHeader(lang));
   _server.sendContent(R"rawhtml(</h3>
-      <label for="audio_prebuffer_size">)rawhtml");
-  _server.sendContent(Messages::audioPrebufferSizeLabel(lang));
+      <label for="audio_file_prebuffer_size">)rawhtml");
+  _server.sendContent(Messages::audioFilePrebufferSizeLabel(lang));
   _server.sendContent(R"rawhtml(</label>
-      <input type="number" id="audio_prebuffer_size" name="audio_prebuffer_size" min="0" value=")rawhtml");
+      <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
 
-  snprintf(numBuf, sizeof(numBuf), "%u", audioPrebufferSize);
+  snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferSize);
+  _server.sendContent(numBuf);
+  _server.sendContent(R"rawhtml(">
+
+      <label for="audio_host_prebuffer_size">)rawhtml");
+  _server.sendContent(Messages::audioHostPrebufferSizeLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+      <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
+
+  snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferSize);
   _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(">)rawhtml");
 #endif
@@ -730,18 +742,27 @@ void SettingsModule::handleSave() {
   _preferences.end();
 
 #if AUDIO_SETTINGS_ENABLED == 1
-  if (_server.hasArg("audio_prebuffer_size") && _server.arg("audio_prebuffer_size").length() > 0) {
-    long val = atol(_server.arg("audio_prebuffer_size").c_str());
+  _preferences.begin("standardaudio", false);
+
+  if (_server.hasArg("audio_file_prebuffer_size") && _server.arg("audio_file_prebuffer_size").length() > 0) {
+    long val = atol(_server.arg("audio_file_prebuffer_size").c_str());
     if (val >= 0) {
-      _preferences.begin("standardaudio", false);
-      _preferences.putUInt("prebufferSize", (uint32_t)val);
-      _preferences.end();
+      _preferences.putUInt("filePrebuffer", (uint32_t)val);
     }
-  } else if (_server.hasArg("audio_prebuffer_size")) {
-    _preferences.begin("standardaudio", false);
-    _preferences.remove("prebufferSize");
-    _preferences.end();
+  } else if (_server.hasArg("audio_file_prebuffer_size")) {
+    _preferences.remove("filePrebuffer");
   }
+
+  if (_server.hasArg("audio_host_prebuffer_size") && _server.arg("audio_host_prebuffer_size").length() > 0) {
+    long val = atol(_server.arg("audio_host_prebuffer_size").c_str());
+    if (val >= 0) {
+      _preferences.putUInt("hostPrebuffer", (uint32_t)val);
+    }
+  } else if (_server.hasArg("audio_host_prebuffer_size")) {
+    _preferences.remove("hostPrebuffer");
+  }
+
+  _preferences.end();
 #endif
 
   if (SPIFFS.begin(true)) {

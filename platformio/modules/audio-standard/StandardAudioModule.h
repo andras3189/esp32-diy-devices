@@ -45,6 +45,12 @@ public:
   size_t getPrebufferSize() const override {
     return _prebufferSize;
   }
+  size_t getHostPrebufferSize() const override {
+    return _hostPrebufferSize;
+  }
+  size_t getFilePrebufferSize() const override {
+    return _filePrebufferSize;
+  }
   uint8_t getSinkCount() const override {
     return SINK_COUNT;
   }
@@ -77,14 +83,18 @@ private:
   const size_t IN_BUF_SIZE = 8192;
   const size_t BUF_SIZE = 2048;
   const size_t RING_BUF_SIZE = 4 * 1024 * 1024;
-  static constexpr size_t DEFAULT_PREBUFFER_SIZE = 128 * 1024;
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024;
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024;
 #else
   const size_t IN_BUF_SIZE = 4096;
   const size_t BUF_SIZE = 2048;
   const size_t RING_BUF_SIZE = 16 * 1024;
-  static constexpr size_t DEFAULT_PREBUFFER_SIZE = 2048;
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 2048;
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 1024;
 #endif
-  size_t _prebufferSize = DEFAULT_PREBUFFER_SIZE;
+  size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
+  size_t _filePrebufferSize = DEFAULT_FILE_PREBUFFER_SIZE;
+  size_t _prebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
   const size_t MAX_STREAM_ZERO_READ_MS = 10000;
   const size_t MAX_PLAY_ZERO_READ = 2048;
   RingbufHandle_t _buf_handle;

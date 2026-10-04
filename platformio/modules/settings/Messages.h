@@ -50,7 +50,8 @@ public:
   static const char* ntpSyncIntervalLabel(Language lang);
   
   static const char* audioHeader(Language lang);
-  static const char* audioPrebufferSizeLabel(Language lang);
+  static const char* audioHostPrebufferSizeLabel(Language lang);
+  static const char* audioFilePrebufferSizeLabel(Language lang);
   
   static const char* languageLabel(Language lang);
   static const char* saveAndRestartBtn(Language lang);

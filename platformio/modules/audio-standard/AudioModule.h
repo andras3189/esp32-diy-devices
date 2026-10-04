@@ -27,6 +27,8 @@ public:
   virtual int getBufferUsed() const { return 0; }
   virtual uint32_t getBufferReadErrorCount() const { return 0; }
   virtual size_t getPrebufferSize() const { return 0; }
+  virtual size_t getHostPrebufferSize() const { return getPrebufferSize(); }
+  virtual size_t getFilePrebufferSize() const { return getPrebufferSize(); }
   virtual uint8_t getSinkCount() const = 0;
 
 protected:
