@@ -394,6 +394,7 @@ void SettingsModule::handleRoot() {
   size_t ntpServer2Read = _preferences.getBytes("server2", ntpServer2Buf, sizeof(ntpServer2Buf) - 1);
   size_t ntpServer3Read = _preferences.getBytes("server3", ntpServer3Buf, sizeof(ntpServer3Buf) - 1);
   size_t ntpTimeZoneRead = _preferences.getBytes("tz", ntpTimeZoneBuf, sizeof(ntpTimeZoneBuf) - 1);
+  uint32_t ntpSyncInterval = _preferences.getUInt("syncInt", 15);
   _preferences.end();
 
   if (ntpServer1Read > 0) {
@@ -627,6 +628,15 @@ void SettingsModule::handleRoot() {
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
   sendValue(ntpTimeZone);
+  _server.sendContent(R"rawhtml(" required>
+
+      <label for="ntp_sync_interval">)rawhtml");
+  _server.sendContent(Messages::ntpSyncIntervalLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+      <input type="number" id="ntp_sync_interval" name="ntp_sync_interval" min="1" value=")rawhtml");
+
+  snprintf(numBuf, sizeof(numBuf), "%u", ntpSyncInterval);
+  _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(" required>)rawhtml");
 
 #if AUDIO_SETTINGS_ENABLED == 1
@@ -713,6 +723,10 @@ void SettingsModule::handleSave() {
   _preferences.putBytes("server2", _server.arg("ntp_server2").c_str(), _server.arg("ntp_server2").length() + 1);
   _preferences.putBytes("server3", _server.arg("ntp_server3").c_str(), _server.arg("ntp_server3").length() + 1);
   _preferences.putBytes("tz", _server.arg("ntp_timezone").c_str(), _server.arg("ntp_timezone").length() + 1);
+  if (_server.hasArg("ntp_sync_interval")) {
+    int syncInt = atoi(_server.arg("ntp_sync_interval").c_str());
+    _preferences.putUInt("syncInt", syncInt > 0 ? (uint32_t)syncInt : 15);
+  }
   _preferences.end();
 
 #if AUDIO_SETTINGS_ENABLED == 1

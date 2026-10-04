@@ -47,6 +47,7 @@ public:
   static const char* ntpServer2Label(Language lang);
   static const char* ntpServer3Label(Language lang);
   static const char* ntpTimezoneLabel(Language lang);
+  static const char* ntpSyncIntervalLabel(Language lang);
   
   static const char* audioHeader(Language lang);
   static const char* audioPrebufferSizeLabel(Language lang);

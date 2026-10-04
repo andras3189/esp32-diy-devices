@@ -1,6 +1,7 @@
 #include "SystemTimeModule.h"
 
 #include <time.h>
+#include <esp_sntp.h>
 
 static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 
@@ -10,6 +11,12 @@ void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
 
   if (!isAPMode) {
+    sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);
+
+    uint32_t si = sntp_get_sync_interval();
+    Serial.printf("Default sync interval: %u ms, configuring: %u min (%u ms)\n", (unsigned int)si, (unsigned int)_config.syncIntervalMin, (unsigned int)(_config.syncIntervalMin * 60 * 1000));
+    sntp_set_sync_interval(_config.syncIntervalMin * 60 * 1000);
+
     configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
   }
   setenv("TZ", _config.timeZone, 1);
@@ -56,6 +63,7 @@ void SystemTimeModule::loadFromPreferences() {
   size_t server2Read = _preferences.getBytes("server2", server2, sizeof(server2) - 1);
   size_t server3Read = _preferences.getBytes("server3", server3, sizeof(server3) - 1);
   size_t timeZoneRead = _preferences.getBytes("tz", timeZone, sizeof(timeZone) - 1);
+  _config.syncIntervalMin = _preferences.getUInt("syncInt", 15);
 
   _preferences.end();
 
