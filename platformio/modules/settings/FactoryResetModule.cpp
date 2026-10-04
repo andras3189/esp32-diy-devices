@@ -35,8 +35,9 @@ void FactoryResetModule::factoryReset() {
   nvs_flash_erase();
   nvs_flash_init();
 
-  if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
-    SPIFFS.remove("/mqtt_ca.crt");
+  if (SPIFFS.begin(true)) {
+    Serial.println("Formatting SPIFFS...");
+    SPIFFS.format();
   }
 
   for (uint8_t i = 0; i < 5; i++) {
