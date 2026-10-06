@@ -9,6 +9,7 @@ static const char* const STR_RESTARTING_MSG_TITLE[]   = { "Restarting device..."
 static const char* const STR_RESTARTING_MSG_TEXT[]    = { "Please wait...", "Kérjük, várjon..." };
 
 static const char* const STR_DEVICE_SETUP_TITLE[]     = { "Device Setup", "Eszköz Beállítások" };
+static const char* const STR_DEVICE_NAME_LABEL[]      = { "Device Name", "Eszköz neve" };
 static const char* const STR_WIFI_HEADER[]            = { "Wi-Fi Settings", "Wi-Fi Beállítások" };
 static const char* const STR_WIFI_SSID_LABEL[]        = { "SSID", "Hálózati név (SSID)" };
 static const char* const STR_WIFI_PW_LABEL[]          = { "Password", "Jelszó" };
@@ -149,6 +150,7 @@ const char* Messages::restartingMsgTitle(Language lang) { return STR_RESTARTING_
 const char* Messages::restartingMsgText(Language lang) { return STR_RESTARTING_MSG_TEXT[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::deviceSetupTitle(Language lang) { return STR_DEVICE_SETUP_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::deviceNameLabel(Language lang) { return STR_DEVICE_NAME_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiHeader(Language lang) { return STR_WIFI_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiSsidLabel(Language lang) { return STR_WIFI_SSID_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiPwLabel(Language lang) { return STR_WIFI_PW_LABEL[static_cast<uint8_t>(lang)]; }

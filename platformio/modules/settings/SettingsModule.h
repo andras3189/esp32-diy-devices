@@ -31,6 +31,7 @@ private:
 
   Language getLanguage();
   void sendValue(const char* value);
+  void sendDeviceName();
 
   void handleMenu();
   void handleInfo();

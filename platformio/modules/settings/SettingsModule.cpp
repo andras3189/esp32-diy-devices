@@ -13,6 +13,7 @@ static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; }
     .card { background-color: #1e1e1e; max-width: 450px; margin: 0 auto; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
+    .device-name { text-align: center; color: #90caf9; font-size: 14px; font-weight: 500; margin-top: -6px; margin-bottom: 18px; word-break: break-all; }
     h2 { color: #4caf50; margin-top: 0; text-align: center; }
     h3 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }
     label { display: block; margin: 10px 0 4px 0; font-size: 14px; color: #b0bec5; }
@@ -50,6 +51,30 @@ Language SettingsModule::getLanguage() {
   return static_cast<Language>(lang);
 }
 
+void SettingsModule::sendDeviceName() {
+  char deviceName[65] = "";
+  _preferences.begin("sys", true);
+  size_t read = _preferences.getBytes("name", deviceName, sizeof(deviceName) - 1);
+  _preferences.end();
+
+  if (read > 0) {
+    deviceName[read] = '\0';
+  } else {
+    deviceName[0] = '\0';
+  }
+
+  if (deviceName[0] == '\0') {
+    strncpy(deviceName, WiFi.getHostname(), sizeof(deviceName) - 1);
+    deviceName[sizeof(deviceName) - 1] = '\0';
+  }
+
+  if (deviceName[0] != '\0') {
+    _server.sendContent(R"rawhtml(<div class="device-name">)rawhtml");
+    sendValue(deviceName);
+    _server.sendContent(R"rawhtml(</div>)rawhtml");
+  }
+}
+
 void SettingsModule::setup() {
   _server.on("/", [this]() { handleMenu(); });
   _server.on("/info", [this]() { handleInfo(); });
@@ -80,7 +105,9 @@ void SettingsModule::handleMenu() {
     <div id="menuContent">
     <h2>)rawhtml");
   _server.sendContent(Messages::deviceMenuTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <a class="btn" href="/info">)rawhtml");
   _server.sendContent(Messages::infoBtn(lang));
   _server.sendContent(R"rawhtml(</a>
@@ -125,6 +152,7 @@ void SettingsModule::handleInfo() {
     <h2>)rawhtml");
   _server.sendContent(Messages::infoPageTitle(lang));
   _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
 
   auto sendRow = [this](const char* label, const char* val) {
     _server.sendContent(R"rawhtml(<div class="info-row"><span class="info-label">)rawhtml");
@@ -140,6 +168,15 @@ void SettingsModule::handleInfo() {
   _server.sendContent(R"rawhtml(<h3>)rawhtml");
   _server.sendContent(Messages::systemCpuHeader(lang));
   _server.sendContent(R"rawhtml(</h3>)rawhtml");
+
+  char deviceNameInfo[65] = "";
+  _preferences.begin("sys", true);
+  size_t devNameReadInfo = _preferences.getBytes("name", deviceNameInfo, sizeof(deviceNameInfo) - 1);
+  _preferences.end();
+  if (devNameReadInfo > 0) deviceNameInfo[devNameReadInfo] = '\0';
+  else deviceNameInfo[0] = '\0';
+
+  sendRow(Messages::deviceNameLabel(lang), deviceNameInfo[0] != '\0' ? deviceNameInfo : "N/A");
 
   snprintf(buf, sizeof(buf), "%s r%u (%uc)", ESP.getChipModel(), ESP.getChipRevision(), ESP.getChipCores());
   sendRow(Messages::chipModelLabel(lang), buf);
@@ -351,6 +388,16 @@ void SettingsModule::loop() {
 void SettingsModule::handleRoot() {
   Language lang = getLanguage();
 
+  char deviceName[65] = "";
+  _preferences.begin("sys", true);
+  size_t devNameRead = _preferences.getBytes("name", deviceName, sizeof(deviceName) - 1);
+  _preferences.end();
+  if (devNameRead > 0) {
+    deviceName[devNameRead] = '\0';
+  } else {
+    deviceName[0] = '\0';
+  }
+
   char wifiSsid[33] = "";
   char wifiPw[65] = "";
   char mqttBroker[65] = "";
@@ -450,9 +497,19 @@ void SettingsModule::handleRoot() {
     <div id="settingsForm">
     <h2>)rawhtml");
   _server.sendContent(Messages::deviceSetupTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <form action="/save" method="POST" onsubmit="document.getElementById('settingsForm').style.display='none';document.getElementById('savingMsg').style.display='block';">
+      <label for="sys_name">)rawhtml");
+  _server.sendContent(Messages::deviceNameLabel(lang));
+  _server.sendContent(R"rawhtml(</label>
+      <input type="text" id="sys_name" name="sys_name" value=")rawhtml");
+  sendValue(deviceName);
+  _server.sendContent(R"rawhtml(">
+
       <label for="sys_lang">)rawhtml");
+
   _server.sendContent(Messages::languageLabel(lang));
   _server.sendContent(R"rawhtml(</label>
       <select id="sys_lang" name="sys_lang">
@@ -691,12 +748,15 @@ void SettingsModule::handleRoot() {
 }
 
 void SettingsModule::handleSave() {
+  _preferences.begin("sys", false);
+  if (_server.hasArg("sys_name")) {
+    _preferences.putBytes("name", _server.arg("sys_name").c_str(), _server.arg("sys_name").length() + 1);
+  }
   if (_server.hasArg("sys_lang")) {
-    _preferences.begin("sys", false);
     uint8_t selectedLang = atoi(_server.arg("sys_lang").c_str());
     _preferences.putUChar("lang", selectedLang);
-    _preferences.end();
   }
+  _preferences.end();
 
   _preferences.begin("wifi", false);
   _preferences.putBytes("ssid", _server.arg("wifi_ssid").c_str(), _server.arg("wifi_ssid").length() + 1);
@@ -793,7 +853,9 @@ void SettingsModule::handleSaved() {
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
   _server.sendContent(Messages::settingsSavedTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <p>)rawhtml");
   _server.sendContent(Messages::deviceRestartedText(lang));
   _server.sendContent(R"rawhtml(</p>
@@ -817,7 +879,9 @@ void SettingsModule::handleFactoryResetConfirm() {
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
   _server.sendContent(Messages::factoryResetConfirmTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <p>)rawhtml");
   _server.sendContent(Messages::factoryResetConfirmText(lang));
   _server.sendContent(R"rawhtml(</p>
@@ -846,7 +910,9 @@ void SettingsModule::handleFactoryReset() {
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
   _server.sendContent(Messages::factoryResetCompleteTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <p>)rawhtml");
   _server.sendContent(Messages::factoryResetCompleteText(lang));
   _server.sendContent(R"rawhtml(</p>
@@ -878,7 +944,9 @@ void SettingsModule::handleRestarted() {
   _server.sendContent(R"rawhtml(
     <h2>)rawhtml");
   _server.sendContent(Messages::deviceRestartedTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
     <a class="btn-secondary" href="/">)rawhtml");
   _server.sendContent(Messages::backToMenuBtn(lang));
   _server.sendContent(R"rawhtml(</a>
@@ -898,7 +966,9 @@ void SettingsModule::handleUpdateForm() {
     <div id="updateContent">
       <h2>)rawhtml");
   _server.sendContent(Messages::otaPageTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
       <form id="uploadForm" method="POST" action="/update" enctype="multipart/form-data">
         <label>)rawhtml");
   _server.sendContent(Messages::otaSelectFileLabel(lang));
@@ -915,7 +985,9 @@ void SettingsModule::handleUpdateForm() {
     <div id="uploadingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
   _server.sendContent(Messages::otaUpdatingTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  _server.sendContent(R"rawhtml(</h2>)rawhtml");
+  sendDeviceName();
+  _server.sendContent(R"rawhtml(
       <p>)rawhtml");
   _server.sendContent(Messages::otaUpdatingText(lang));
   _server.sendContent(R"rawhtml(</p>
@@ -962,7 +1034,9 @@ void SettingsModule::handleUpdateResponse() {
     _server.sendContent(R"rawhtml(
       <h2>)rawhtml");
     _server.sendContent(Messages::otaSuccessTitle(lang));
-    _server.sendContent(R"rawhtml(</h2>
+    _server.sendContent(R"rawhtml(</h2>)rawhtml");
+    sendDeviceName();
+    _server.sendContent(R"rawhtml(
       <p>)rawhtml");
     _server.sendContent(Messages::otaSuccessText(lang));
     _server.sendContent(R"rawhtml(</p>
@@ -972,7 +1046,9 @@ void SettingsModule::handleUpdateResponse() {
     _server.sendContent(R"rawhtml(
       <h2 style="color:#e74c3c;">)rawhtml");
     _server.sendContent(Messages::otaFailedTitle(lang));
-    _server.sendContent(R"rawhtml(</h2>
+    _server.sendContent(R"rawhtml(</h2>)rawhtml");
+    sendDeviceName();
+    _server.sendContent(R"rawhtml(
       <p>)rawhtml");
     _server.sendContent(Messages::otaFailedText(lang));
     _server.sendContent(R"rawhtml(</p>

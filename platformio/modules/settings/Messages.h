@@ -23,6 +23,7 @@ public:
   static const char* restartingMsgText(Language lang);
   
   static const char* deviceSetupTitle(Language lang);
+  static const char* deviceNameLabel(Language lang);
   static const char* wifiHeader(Language lang);
   static const char* wifiSsidLabel(Language lang);
   static const char* wifiPwLabel(Language lang);
