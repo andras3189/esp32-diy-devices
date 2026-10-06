@@ -1,41 +1,3 @@
-#include <Arduino.h>
-#include <ArduinoJson.h>
-#include <OneButton.h>
-#include <WiFi.h>
-#include <WiFiClientSecure.h>
-
-#include <SPIFFS.h> // TODO remove
-
-#include <esp_system.h>
-
-#if NEOPIXEL == 1
-#include "MqttRgbLedEventListener.h"
-#include "RgbLedModule.h"
-#include "RgbLedMqttSubscriber.h"
-#include "RgbLedStatusCollector.h"
-#include <Adafruit_NeoPixel.h>
-#endif
-
-#include "ClockModule.h"
-#include "ClockMqttSubscriber.h"
-#include "ClockStatusCollector.h"
-#include "MqttClockEventListener.h"
-#include "MqttModule.h"
-#include "MqttPhotoresistorEventListener.h"
-#include "PhotoresistorConfig.h"
-#include "PhotoresistorModule.h"
-#include "PhotoresistorStatusCollector.h"
-#include "Sht40Config.h"
-#include "Sht40Module.h"
-#include "Sht40StatusCollector.h"
-#include "SystemTimeConfig.h"
-#include "SystemTimeModule.h"
-#include "SystemTimeStatusCollector.h"
-#include "WifiModule.h"
-#include "FactoryResetModule.h"
-#include "SettingsModule.h"
-
-#include "sdkconfig.h"
 
 #ifndef GREEN_LED_PIN
 #define GREEN_LED_PIN 0
@@ -100,6 +62,55 @@
 #ifndef DEBUG_AUDIO
 #define DEBUG_AUDIO 0
 #endif
+
+#include <Arduino.h>
+#include <ArduinoJson.h>
+#include <OneButton.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+
+#include <SPIFFS.h>
+
+#include <esp_system.h>
+
+#if NEOPIXEL == 1
+#include "MqttRgbLedEventListener.h"
+#include "RgbLedModule.h"
+#include "RgbLedMqttSubscriber.h"
+#include "RgbLedStatusCollector.h"
+#include <Adafruit_NeoPixel.h>
+#endif
+
+#if CLOCK_MODULE_ENABLED == 1
+#include "ClockModule.h"
+#include "ClockMqttSubscriber.h"
+#include "ClockStatusCollector.h"
+#include "MqttClockEventListener.h"
+#endif
+
+#include "MqttModule.h"
+
+#if PHOTORESISTOR_ENABLED == 1
+#include "MqttPhotoresistorEventListener.h"
+#include "PhotoresistorConfig.h"
+#include "PhotoresistorModule.h"
+#include "PhotoresistorStatusCollector.h"
+#endif
+
+#if SHT40_ENABLED == 1
+#include "Sht40Config.h"
+#include "Sht40Module.h"
+#include "Sht40StatusCollector.h"
+#endif
+
+#include "SystemTimeConfig.h"
+#include "SystemTimeModule.h"
+#include "SystemTimeStatusCollector.h"
+#include "WifiModule.h"
+#include "FactoryResetModule.h"
+#include "SettingsModule.h"
+
+#include "sdkconfig.h"
 
 #include "AudioMqttSubscriber.h"
 #include "AudioStatusCollector.h"
@@ -167,6 +178,7 @@ WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttLoopInterval);
 
 // clock module
+#if CLOCK_MODULE_ENABLED == 1
 ClockConfig clockConfig{
     .clkPin = clockClkPin,
     .dioPin = clockDioPin,
@@ -175,8 +187,10 @@ ClockModule clockModule(clockConfig);
 ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule);
 ClockStatusCollector clockStatusCollector(clockModule);
 MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
+#endif
 
 // sht40 module
+#if SHT40_ENABLED == 1
 Sht40Config sht40Config{
     .sdaPin = sht40SdaPin,
     .sclPin = sht40SclPin,
@@ -184,8 +198,10 @@ Sht40Config sht40Config{
     .printToSerial = false};
 Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
+#endif
 
 // photoresistor module
+#if PHOTORESISTOR_ENABLED == 1
 PhotoresistorConfig photoresistorConfig{
     .inputPin = photoresistorPin,
     .loopInterval = photoresistorLoopInterval,
@@ -197,6 +213,7 @@ PhotoresistorConfig photoresistorConfig{
 PhotoresistorModule photoresistorModule(photoresistorConfig);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
+#endif
 
 // audio module
 StandardAudioConfig audioConfig{
@@ -680,7 +697,9 @@ void sendTelemetry() {
   doc["mqtt_errors"] = mqttModule.getMqttErrorCount();
   doc["wifi_errors"] = wifiModule.getWifiErrorCount();
   doc["audio_buf_errors"] = audioModule.getBufferReadErrorCount();
+#if SHT40_ENABLED == 1
   doc["sht40_errors"] = sht40Module.getErrorCount();
+#endif
   doc["temp_internal"] = tempC;
 
   char payload[512];
