@@ -42,7 +42,7 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
     }
   }
 
-  if (strncmp(topic, _playFileTopic, strlen(_playFileTopic)) == 0) {
+  if (strcmp(topic, _playFileTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: Play audio: empty payload");
       return;
@@ -71,15 +71,14 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
       return;
     }
 
+    int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
-
-    int sinkIndex = getSinkIndex(topic, _playFileTopic);
 
     Serial.printf("Playing file: %s on Sink: %d, startAt: %llu\n", path, sinkIndex, (uint64_t)playStartTime);
 
     _audioModule.playFile(path, sinkIndex, playStartTime);
   }
-  if (strncmp(topic, _playHostTopic, strlen(_playHostTopic)) == 0) {
+  if (strcmp(topic, _playHostTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: Play audio: empty payload");
       return;
@@ -108,9 +107,8 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
       return;
     }
 
+    int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
-
-    int sinkIndex = getSinkIndex(topic, _playHostTopic);
 
     Serial.printf("Playing file from url: %s on Sink: %d, startAt: %llu\n", url, sinkIndex, (uint64_t)playStartTime);
 
