@@ -84,6 +84,7 @@ public:
   static const char* wifiInfoHeader(Language lang);
 
   static const char* chipModelLabel(Language lang);
+  static const char* deviceModelLabel(Language lang);
   static const char* chipTempLabel(Language lang);
   static const char* cpuFreqLabel(Language lang);
   static const char* sdkVersionLabel(Language lang);

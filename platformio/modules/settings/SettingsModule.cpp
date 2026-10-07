@@ -68,11 +68,19 @@ void SettingsModule::sendDeviceName() {
     deviceName[sizeof(deviceName) - 1] = '\0';
   }
 
+  _server.sendContent(R"rawhtml(<div class="device-name">)rawhtml");
   if (deviceName[0] != '\0') {
-    _server.sendContent(R"rawhtml(<div class="device-name">)rawhtml");
     sendValue(deviceName);
-    _server.sendContent(R"rawhtml(</div>)rawhtml");
+#ifdef DEVICE_MODEL
+    _server.sendContent(" | ");
+    sendValue(DEVICE_MODEL);
+#endif
+  } else {
+#ifdef DEVICE_MODEL
+    sendValue(DEVICE_MODEL);
+#endif
   }
+  _server.sendContent(R"rawhtml(</div>)rawhtml");
 }
 
 void SettingsModule::setup() {
@@ -177,6 +185,9 @@ void SettingsModule::handleInfo() {
   else deviceNameInfo[0] = '\0';
 
   sendRow(Messages::deviceNameLabel(lang), deviceNameInfo[0] != '\0' ? deviceNameInfo : "N/A");
+#ifdef DEVICE_MODEL
+  sendRow(Messages::deviceModelLabel(lang), DEVICE_MODEL);
+#endif
 
   snprintf(buf, sizeof(buf), "%s r%u (%uc)", ESP.getChipModel(), ESP.getChipRevision(), ESP.getChipCores());
   sendRow(Messages::chipModelLabel(lang), buf);

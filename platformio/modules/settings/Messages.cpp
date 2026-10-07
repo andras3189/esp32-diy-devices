@@ -71,6 +71,7 @@ static const char* const STR_FLASH_FS_HEADER[]        = { "Flash & Filesystem", 
 static const char* const STR_WIFI_INFO_HEADER[]       = { "Wi-Fi Information", "Wi-Fi Információk" };
 
 static const char* const STR_CHIP_MODEL[]             = { "Chip Model & Rev", "Chip modell & revízió" };
+static const char* const STR_DEVICE_MODEL[]           = { "Device Model", "Eszköz Modell" };
 static const char* const STR_CHIP_TEMP[]              = { "Chip Temperature", "Chip Hőmérséklet" };
 static const char* const STR_CPU_FREQ[]              = { "CPU Frequency", "CPU Órajel" };
 static const char* const STR_SDK_VERSION[]           = { "SDK Version", "SDK Verzió" };
@@ -210,6 +211,7 @@ const char* Messages::flashFilesystemHeader(Language lang) { return STR_FLASH_FS
 const char* Messages::wifiInfoHeader(Language lang) { return STR_WIFI_INFO_HEADER[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::chipModelLabel(Language lang) { return STR_CHIP_MODEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::deviceModelLabel(Language lang) { return STR_DEVICE_MODEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::chipTempLabel(Language lang) { return STR_CHIP_TEMP[static_cast<uint8_t>(lang)]; }
 const char* Messages::cpuFreqLabel(Language lang) { return STR_CPU_FREQ[static_cast<uint8_t>(lang)]; }
 const char* Messages::sdkVersionLabel(Language lang) { return STR_SDK_VERSION[static_cast<uint8_t>(lang)]; }
