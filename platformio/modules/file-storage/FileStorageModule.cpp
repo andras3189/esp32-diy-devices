@@ -133,6 +133,8 @@ void FileStorageModule::runTask() {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     setState(FileStorageTaskState::RUNNING);
 
+    vTaskDelay(pdMS_TO_TICKS(50));
+
     switch (_pendingAction) {
     case PendingAction::UPLOAD:
       runUpload();
@@ -160,6 +162,8 @@ void FileStorageModule::runUpload() {
     Serial.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
     SPIFFS.remove(_pendingFilename);
   }
+
+  vTaskDelay(pdMS_TO_TICKS(50));
 
   HttpDataStream httpDataStream(_pendingUrl);
 
