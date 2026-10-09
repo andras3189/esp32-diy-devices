@@ -5,7 +5,7 @@
 #include <Preferences.h>
 #include <WiFiClient.h>
 #include <WiFiClientSecure.h>
-#include <SPIFFS.h>
+#include <LittleFS.h>
 
 #include "MqttConfig.h"
 

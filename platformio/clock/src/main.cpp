@@ -69,7 +69,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
-#include <SPIFFS.h>
+#include <LittleFS.h>
 
 #include <esp_system.h>
 
@@ -733,10 +733,10 @@ void printDeviceData() {
     Serial.println("No PSRAM");
   }
 
-  Serial.println("=== SPIFFS ===");
-  if (SPIFFS.begin()) {
-    Serial.printf("Total: %u\n", SPIFFS.totalBytes());
-    Serial.printf("Used: %u\n", SPIFFS.usedBytes());
+  Serial.println("=== LittleFS ===");
+  if (LittleFS.begin()) {
+    Serial.printf("Total: %u\n", LittleFS.totalBytes());
+    Serial.printf("Used: %u\n", LittleFS.usedBytes());
   }
 }
 

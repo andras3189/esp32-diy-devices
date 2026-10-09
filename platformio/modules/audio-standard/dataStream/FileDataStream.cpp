@@ -1,11 +1,11 @@
 #include "FileDataStream.h"
 
-#include <SPIFFS.h>
+#include <LittleFS.h>
 
 FileDataStream::FileDataStream(const char* path) : _path(path) {}
 
 int FileDataStream::openStream() {
-  _file = SPIFFS.open(_path, "r");
+  _file = LittleFS.open(_path, "r");
 
   // TODO check if file really exists
 

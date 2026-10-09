@@ -1,6 +1,6 @@
 #include "FactoryResetModule.h"
 
-#include <SPIFFS.h>
+#include <LittleFS.h>
 #include <nvs_flash.h>
 
 FactoryResetModule::FactoryResetModule(uint8_t ledPin, unsigned long millisToRestart)
@@ -35,9 +35,9 @@ void FactoryResetModule::factoryReset() {
   nvs_flash_erase();
   nvs_flash_init();
 
-  if (SPIFFS.begin(true)) {
-    Serial.println("Formatting SPIFFS...");
-    SPIFFS.format();
+  if (LittleFS.begin(true)) {
+    Serial.println("Formatting LittleFS...");
+    LittleFS.format();
   }
 
   for (uint8_t i = 0; i < 5; i++) {

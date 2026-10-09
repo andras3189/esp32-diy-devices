@@ -1,6 +1,6 @@
 #include "StandardAudioModule.h"
 
-#include <SPIFFS.h>
+#include <LittleFS.h>
 
 #include "dataStream/FileDataStream.h"
 #include "dataStream/HttpDataStream.h"
@@ -99,7 +99,7 @@ void StandardAudioModule::setup() {
     _filePrebufferSize = RING_BUF_SIZE;
   }
 
-  SPIFFS.begin();
+  LittleFS.begin();
 }
 
 void StandardAudioModule::loop() {

@@ -20,8 +20,8 @@ FileStorageModule::~FileStorageModule() {
 }
 
 void FileStorageModule::setup() {
-  if (!SPIFFS.begin(true)) {
-    Serial.println("FileStorageModule: SPIFFS mount failed");
+  if (!LittleFS.begin(true)) {
+    Serial.println("FileStorageModule: LittleFS mount failed");
   }
 
   xTaskCreatePinnedToCore(
@@ -158,9 +158,9 @@ void FileStorageModule::runTask() {
 void FileStorageModule::runUpload() {
   Serial.printf("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
 
-  if (SPIFFS.exists(_pendingFilename)) {
+  if (LittleFS.exists(_pendingFilename)) {
     Serial.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
-    SPIFFS.remove(_pendingFilename);
+    LittleFS.remove(_pendingFilename);
   }
 
   vTaskDelay(pdMS_TO_TICKS(50));
@@ -172,15 +172,15 @@ void FileStorageModule::runUpload() {
     setResult(false);
     return;
   }
-  size_t freeSpace = SPIFFS.totalBytes() - SPIFFS.usedBytes();
+  size_t freeSpace = LittleFS.totalBytes() - LittleFS.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
-    Serial.printf("FileStorageModule: Not enough free space on SPIFFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
+    Serial.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
     httpDataStream.closeStream();
     setResult(false);
     return;
   }
 
-  File file = SPIFFS.open(_pendingFilename, FILE_WRITE);
+  File file = LittleFS.open(_pendingFilename, FILE_WRITE);
   if (!file) {
     Serial.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
     httpDataStream.closeStream();
@@ -202,7 +202,7 @@ void FileStorageModule::runUpload() {
         lastDataAvailable = millis();
         size_t written = file.write(_downloadBuf, bytesRead);
         if (written != static_cast<size_t>(bytesRead)) {
-          Serial.println("FileStorageModule: SPIFFS write error");
+          Serial.println("FileStorageModule: LittleFS write error");
           downloadSuccess = false;
           break;
         }
@@ -220,7 +220,7 @@ void FileStorageModule::runUpload() {
 
   if (totalRead != contentLength) {
     Serial.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
-    SPIFFS.remove(_pendingFilename);
+    LittleFS.remove(_pendingFilename);
     downloadSuccess = false;
   }
 
@@ -233,8 +233,8 @@ void FileStorageModule::runUpload() {
 
 void FileStorageModule::runDelete() {
   Serial.printf("FileStorageModule: Deleting file %s\n", _pendingFilename);
-  if (SPIFFS.exists(_pendingFilename)) {
-    bool ok = SPIFFS.remove(_pendingFilename);
+  if (LittleFS.exists(_pendingFilename)) {
+    bool ok = LittleFS.remove(_pendingFilename);
     if (ok) {
       Serial.printf("FileStorageModule: File %s deleted\n", _pendingFilename);
     } else {

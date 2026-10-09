@@ -2,7 +2,7 @@
 
 #include <Arduino.h>
 #include <HTTPClient.h>
-#include <SPIFFS.h>
+#include <LittleFS.h>
 #include <WiFiClient.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -14,7 +14,7 @@ class FileStorageModule {
 public:
   static constexpr size_t URL_MAX_LEN = 256;
   static constexpr size_t FILENAME_MAX_LEN = 64;
-  static constexpr size_t DOWNLOAD_BUF_SIZE = 4096;
+  static constexpr size_t DOWNLOAD_BUF_SIZE = 8192;
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
 
   FileStorageModule();

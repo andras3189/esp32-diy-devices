@@ -1,5 +1,5 @@
 #include "SettingsModule.h"
-#include <SPIFFS.h>
+#include <LittleFS.h>
 #include <nvs_flash.h>
 #include <WiFi.h>
 #include <esp_system.h>
@@ -304,9 +304,9 @@ void SettingsModule::handleInfo() {
 
   sendRow(Messages::sketchMd5Label(lang), ESP.getSketchMD5().c_str());
 
-  if (SPIFFS.begin(true)) {
-    size_t totalSpiffs = SPIFFS.totalBytes();
-    size_t usedSpiffs = SPIFFS.usedBytes();
+  if (LittleFS.begin(true)) {
+    size_t totalSpiffs = LittleFS.totalBytes();
+    size_t usedSpiffs = LittleFS.usedBytes();
     size_t freeSpiffs = (totalSpiffs > usedSpiffs) ? (totalSpiffs - usedSpiffs) : 0;
     float usedPct = (totalSpiffs > 0) ? (usedSpiffs * 100.0 / totalSpiffs) : 0.0;
 
@@ -487,8 +487,8 @@ void SettingsModule::handleRoot() {
 #endif
 
   memset(_mqttCaCert, 0, sizeof(_mqttCaCert));
-  if (SPIFFS.begin(true) && SPIFFS.exists("/mqtt_ca.crt")) {
-    File certFile = SPIFFS.open("/mqtt_ca.crt", "r");
+  if (LittleFS.begin(true) && LittleFS.exists("/mqtt_ca.crt")) {
+    File certFile = LittleFS.open("/mqtt_ca.crt", "r");
     if (certFile) {
       size_t size = certFile.size();
       if (size >= sizeof(_mqttCaCert)) {
@@ -836,15 +836,15 @@ void SettingsModule::handleSave() {
   _preferences.end();
 #endif
 
-  if (SPIFFS.begin(true)) {
+  if (LittleFS.begin(true)) {
     if (_server.hasArg("mqtt_cert") && _server.arg("mqtt_cert").length() > 0) {
-      File certFile = SPIFFS.open("/mqtt_ca.crt", "w");
+      File certFile = LittleFS.open("/mqtt_ca.crt", "w");
       if (certFile) {
         certFile.print(_server.arg("mqtt_cert").c_str());
         certFile.close();
       }
-    } else if (SPIFFS.exists("/mqtt_ca.crt")) {
-      SPIFFS.remove("/mqtt_ca.crt");
+    } else if (LittleFS.exists("/mqtt_ca.crt")) {
+      LittleFS.remove("/mqtt_ca.crt");
     }
   }
 

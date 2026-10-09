@@ -99,10 +99,10 @@ static const char* const STR_FLASH_SPEED[]            = { "Flash Speed & Mode", 
 static const char* const STR_SKETCH_SIZE[]            = { "Sketch Size", "Program (Sketch) méret" };
 static const char* const STR_FREE_SKETCH_SPACE[]      = { "Free OTA Space", "Szabad OTA programhely" };
 static const char* const STR_SKETCH_MD5[]             = { "Sketch MD5", "Sketch MD5 Hash" };
-static const char* const STR_SPIFFS_HEADER[]          = { "SPIFFS Partition", "SPIFFS Partíció" };
-static const char* const STR_SPIFFS_TOTAL[]           = { "SPIFFS Total", "SPIFFS Összesen" };
-static const char* const STR_SPIFFS_USED[]            = { "SPIFFS Used", "SPIFFS Használt" };
-static const char* const STR_SPIFFS_FREE[]            = { "SPIFFS Free", "SPIFFS Szabad" };
+static const char* const STR_SPIFFS_HEADER[]          = { "LittleFS Partition", "LittleFS Partíció" };
+static const char* const STR_SPIFFS_TOTAL[]           = { "LittleFS Total", "LittleFS Összesen" };
+static const char* const STR_SPIFFS_USED[]            = { "LittleFS Used", "LittleFS Használt" };
+static const char* const STR_SPIFFS_FREE[]            = { "LittleFS Free", "LittleFS Szabad" };
 
 static const char* const STR_WIFI_MODE[]              = { "Wi-Fi Mode", "Wi-Fi Mód" };
 static const char* const STR_WIFI_STATUS[]            = { "Status", "Állapot" };

@@ -9,7 +9,7 @@ void FileStorageStatusCollector::getStatus(JsonDocument& doc) {
 
   JsonArray files = doc["files"].to<JsonArray>();
 
-  File root = SPIFFS.open("/");
+  File root = LittleFS.open("/");
   if (root && root.isDirectory()) {
     File file = root.openNextFile();
     while (file) {
