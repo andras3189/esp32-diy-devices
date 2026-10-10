@@ -7,6 +7,10 @@ void MqttFileStorageEventListener::onFileStorageStateChanged() {
   _pendingStatusUpdate = true;
 }
 
+void MqttFileStorageEventListener::onUploadRemainingChanged() {
+  _pendingStatusUpdate = true;
+}
+
 void MqttFileStorageEventListener::loop() {
   if (_pendingStatusUpdate) {
     _pendingStatusUpdate = false;

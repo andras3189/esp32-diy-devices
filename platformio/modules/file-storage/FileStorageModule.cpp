@@ -7,6 +7,8 @@ FileStorageModule::FileStorageModule() {
   _pendingFilename[0] = '\0';
   _lastAction[0] = '\0';
   _lastResult[0] = '\0';
+  _uploadRemainingBytes = 0;
+  _lastUploadRemainingBytesSentMillis = 0;
 
   _downloadBuf = (uint8_t*)calloc(1, DOWNLOAD_BUF_SIZE);
 }
@@ -128,6 +130,16 @@ void FileStorageModule::setResult(bool success) {
   _lastResult[sizeof(_lastResult) - 1] = '\0';
 }
 
+void FileStorageModule::setUploadRemainingBytes(int uploadRemainingBytes) {
+  _uploadRemainingBytes = uploadRemainingBytes;
+  if (millis() - _lastUploadRemainingBytesSentMillis > UPLOAD_PROGRESS_SEND_FREQUENCY_MS) {
+    if (_eventListener != nullptr) {
+      _eventListener->onUploadRemainingChanged();
+    }
+    _lastUploadRemainingBytesSentMillis = millis();
+  }
+}
+
 void FileStorageModule::runTask() {
   while (true) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
@@ -188,6 +200,8 @@ void FileStorageModule::runUpload() {
     return;
   }
 
+  setUploadRemainingBytes(contentLength);
+
   int totalRead = 0;
   bool downloadSuccess = true;
   unsigned long lastDataAvailable = millis();
@@ -207,6 +221,7 @@ void FileStorageModule::runUpload() {
           break;
         }
         totalRead += bytesRead;
+        setUploadRemainingBytes(contentLength - totalRead);
       }
     }
     if (millis() - lastTaskDelay > 200) {

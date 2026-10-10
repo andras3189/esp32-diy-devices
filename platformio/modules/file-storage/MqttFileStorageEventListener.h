@@ -9,6 +9,7 @@ public:
   explicit MqttFileStorageEventListener(MqttModule& mqtt, FileStorageStatusCollector& statusCollector);
 
   void onFileStorageStateChanged() override;
+  void onUploadRemainingChanged() override;
   void loop();
 
 private:

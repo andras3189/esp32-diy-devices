@@ -16,6 +16,7 @@ public:
   static constexpr size_t FILENAME_MAX_LEN = 64;
   static constexpr size_t DOWNLOAD_BUF_SIZE = 8192;
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
+  static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 
   FileStorageModule();
   ~FileStorageModule();
@@ -29,6 +30,7 @@ public:
   FileStorageTaskState getState() const { return _state; }
   const char* getLastAction() const { return _lastAction; }
   const char* getLastResult() const { return _lastResult; }
+  const int getUploadRemainingBytes() const { return _uploadRemainingBytes; }
 
   void setEventListener(FileStorageEventListener* listener) {
     _eventListener = listener;
@@ -54,9 +56,13 @@ private:
 
   char _lastAction[16]; // "upload", "delete", "list"
   char _lastResult[16]; // "SUCCESS", "ERROR", ""
+  int _uploadRemainingBytes;
+
+  unsigned int _lastUploadRemainingBytesSentMillis;
 
   void setState(FileStorageTaskState newState);
   void setResult(bool success);
+  void setUploadRemainingBytes(int uploadRemainingBytes);
 
   void runTask();
   void runUpload();

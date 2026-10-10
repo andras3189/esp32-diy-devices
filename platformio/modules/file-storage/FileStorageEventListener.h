@@ -5,4 +5,5 @@ public:
   virtual ~FileStorageEventListener() = default;
 
   virtual void onFileStorageStateChanged() {}
+  virtual void onUploadRemainingChanged() {}
 };
