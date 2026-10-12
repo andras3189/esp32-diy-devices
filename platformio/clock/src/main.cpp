@@ -127,6 +127,8 @@
 #include "FileStorageStatusCollector.h"
 #include "MqttFileStorageEventListener.h"
 
+#include "GeneralStatusCollector.h"
+
 // mqtt
 char generalCommandTopic[100];
 
@@ -256,6 +258,8 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 // settings module
 SettingsModule settingsModule(factoryResetModule);
 
+GeneralStatusCollector generalStatusCollector;
+
 // collector lists
 StatusCollector* statusCollectors[] = {
 #if CLOCK_MODULE_ENABLED == 1
@@ -272,6 +276,7 @@ StatusCollector* statusCollectors[] = {
 #if NEOPIXEL == 1
     &onBoardRgbLedStatusCollector,
 #endif
+    &generalStatusCollector,
 };
 
 TelemetryCollector* telemetryCollectors[] = {
@@ -307,6 +312,7 @@ void checkMenuconfigSettings();
 
 void setup() {
   lastResetReason = esp_reset_reason();
+  generalStatusCollector.setResetReason(lastResetReason);
 
   Serial.begin(115200);
   delay(100);
@@ -592,8 +598,6 @@ void sendStatusUpdate() {
   for (auto* collector : statusCollectors) {
     collector->getStatus(doc);
   }
-
-  doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
   char statusPayload[512];
   serializeJson(doc, statusPayload);

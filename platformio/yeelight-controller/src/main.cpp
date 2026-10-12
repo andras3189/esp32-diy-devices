@@ -14,6 +14,7 @@
 #include "WifiTelemetryCollector.h"
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
+#include "GeneralStatusCollector.h"
 
 #ifndef DEBUG_BUTTONS
 #define DEBUG_BUTTONS 0
@@ -123,9 +124,12 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 // settings module
 SettingsModule settingsModule(factoryResetModule);
 
+GeneralStatusCollector generalStatusCollector;
+
 // collector lists
 StatusCollector* statusCollectors[] = {
     &systemTimeStatusCollector,
+    &generalStatusCollector,
 };
 
 TelemetryCollector* telemetryCollectors[] = {
@@ -151,6 +155,7 @@ const char* resetReasonToStr(esp_reset_reason_t reason);
 
 void setup() {
   lastResetReason = esp_reset_reason();
+  generalStatusCollector.setResetReason(lastResetReason);
 
   Serial.begin(115200);
 
@@ -424,8 +429,6 @@ void sendStatusUpdate() {
   for (auto* collector : statusCollectors) {
     collector->getStatus(doc);
   }
-
-  doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
   char statusPayload[512];
   serializeJson(doc, statusPayload);
