@@ -2,13 +2,14 @@
 
 #include <ArduinoJson.h>
 
+#include "StatusCollector.h"
 #include "SystemTimeModule.h"
 
-class SystemTimeStatusCollector {
+class SystemTimeStatusCollector : public StatusCollector {
 
 public:
   SystemTimeStatusCollector(SystemTimeModule& systemTimeModule);
-  void getStatus(JsonDocument& doc);
+  void getStatus(JsonDocument& doc) override;
 
 private:
   SystemTimeModule& _systemTimeModule;

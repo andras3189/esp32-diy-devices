@@ -3,12 +3,13 @@
 #include <ArduinoJson.h>
 
 #include "ClockModule.h"
+#include "StatusCollector.h"
 
-class ClockStatusCollector {
+class ClockStatusCollector : public StatusCollector {
 
 public:
   ClockStatusCollector(ClockModule& clockModule);
-  void getStatus(JsonDocument& doc);
+  void getStatus(JsonDocument& doc) override;
 
 private:
   ClockModule& _clockModule;

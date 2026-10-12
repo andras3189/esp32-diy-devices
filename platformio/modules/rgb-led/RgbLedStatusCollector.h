@@ -3,12 +3,13 @@
 #include <ArduinoJson.h>
 
 #include "RgbLedModule.h"
+#include "StatusCollector.h"
 
-class RgbLedStatusCollector {
+class RgbLedStatusCollector : public StatusCollector {
 
 public:
   RgbLedStatusCollector(RgbLedModule& rgbLedModule);
-  void getStatus(JsonDocument& doc);
+  void getStatus(JsonDocument& doc) override;
 
 private:
   RgbLedModule& _rgbLedModule;

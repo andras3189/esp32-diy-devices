@@ -4,12 +4,13 @@
 #include <LittleFS.h>
 
 #include "FileStorageModule.h"
+#include "StatusCollector.h"
 
-class FileStorageStatusCollector {
+class FileStorageStatusCollector : public StatusCollector {
 public:
   explicit FileStorageStatusCollector(FileStorageModule& module);
 
-  void getStatus(JsonDocument& doc);
+  void getStatus(JsonDocument& doc) override;
 
 private:
   FileStorageModule& _module;

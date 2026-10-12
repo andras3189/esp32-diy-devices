@@ -3,12 +3,13 @@
 #include <ArduinoJson.h>
 
 #include "PhotoresistorModule.h"
+#include "StatusCollector.h"
 
-class PhotoresistorStatusCollector {
+class PhotoresistorStatusCollector : public StatusCollector {
 
 public:
   PhotoresistorStatusCollector(PhotoresistorModule& photoresistorModule);
-  void getStatus(JsonDocument& doc);
+  void getStatus(JsonDocument& doc) override;
 
 private:
   PhotoresistorModule& _photoresistorModule;
