@@ -256,6 +256,33 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 // settings module
 SettingsModule settingsModule(factoryResetModule);
 
+// collector lists
+StatusCollector* statusCollectors[] = {
+#if CLOCK_MODULE_ENABLED == 1
+    &clockStatusCollector,
+#endif
+#if SHT40_ENABLED == 1
+    &sht40StatusCollector,
+#endif
+    &systemTimeStatusCollector,
+#if PHOTORESISTOR_ENABLED == 1
+    &photoresistorStatusCollector,
+#endif
+    &audioStatusCollector,
+#if NEOPIXEL == 1
+    &onBoardRgbLedStatusCollector,
+#endif
+};
+
+TelemetryCollector* telemetryCollectors[] = {
+    &mqttTelemetryCollector,
+    &wifiTelemetryCollector,
+    &audioTelemetryCollector,
+#if SHT40_ENABLED == 1
+    &sht40TelemetryCollector,
+#endif
+};
+
 // function definitions
 void printDeviceData();
 void aquireMacAddress();
@@ -562,21 +589,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void sendStatusUpdate() {
   JsonDocument doc;
 
-#if CLOCK_MODULE_ENABLED == 1
-  clockStatusCollector.getStatus(doc);
-#endif
-#if SHT40_ENABLED == 1
-  sht40StatusCollector.getStatus(doc);
-#endif
-  systemTimeStatusCollector.getStatus(doc);
-#if PHOTORESISTOR_ENABLED == 1
-  photoresistorStatusCollector.getStatus(doc);
-#endif
-  audioStatusCollector.getStatus(doc);
-
-#if NEOPIXEL == 1
-  onBoardRgbLedStatusCollector.getStatus(doc);
-#endif
+  for (auto* collector : statusCollectors) {
+    collector->getStatus(doc);
+  }
 
   doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
@@ -701,12 +716,9 @@ void sendTelemetry() {
   doc["freeheap_percent"] = heapPercent;
   doc["temp_internal"] = tempC;
 
-  mqttTelemetryCollector.getTelemetry(doc);
-  wifiTelemetryCollector.getTelemetry(doc);
-  audioTelemetryCollector.getTelemetry(doc);
-#if SHT40_ENABLED == 1
-  sht40TelemetryCollector.getTelemetry(doc);
-#endif
+  for (auto* collector : telemetryCollectors) {
+    collector->getTelemetry(doc);
+  }
 
   char payload[512];
   serializeJson(doc, payload);

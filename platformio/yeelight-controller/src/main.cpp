@@ -123,6 +123,16 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 // settings module
 SettingsModule settingsModule(factoryResetModule);
 
+// collector lists
+StatusCollector* statusCollectors[] = {
+    &systemTimeStatusCollector,
+};
+
+TelemetryCollector* telemetryCollectors[] = {
+    &mqttTelemetryCollector,
+    &wifiTelemetryCollector,
+};
+
 // function definitions
 void setupMqttTopics();
 void sendTelemetry();
@@ -411,7 +421,9 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 void sendStatusUpdate() {
   JsonDocument doc;
 
-  systemTimeStatusCollector.getStatus(doc);
+  for (auto* collector : statusCollectors) {
+    collector->getStatus(doc);
+  }
 
   doc["esp"]["lastResetReason"] = resetReasonToStr(lastResetReason);
 
@@ -437,8 +449,9 @@ void sendTelemetry() {
   doc["freeheap_percent"] = heapPercent;
   doc["temp_internal"] = tempC;
 
-  mqttTelemetryCollector.getTelemetry(doc);
-  wifiTelemetryCollector.getTelemetry(doc);
+  for (auto* collector : telemetryCollectors) {
+    collector->getTelemetry(doc);
+  }
 
   char payload[512];
   serializeJson(doc, payload);
