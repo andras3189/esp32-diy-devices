@@ -15,6 +15,7 @@
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 #include "GeneralStatusCollector.h"
+#include "GeneralTelemetryCollector.h"
 
 #ifndef DEBUG_BUTTONS
 #define DEBUG_BUTTONS 0
@@ -125,6 +126,7 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 SettingsModule settingsModule(factoryResetModule);
 
 GeneralStatusCollector generalStatusCollector;
+GeneralTelemetryCollector generalTelemetryCollector;
 
 // collector lists
 StatusCollector* statusCollectors[] = {
@@ -133,6 +135,7 @@ StatusCollector* statusCollectors[] = {
 };
 
 TelemetryCollector* telemetryCollectors[] = {
+    &generalTelemetryCollector,
     &mqttTelemetryCollector,
     &wifiTelemetryCollector,
 };
@@ -444,13 +447,6 @@ void loopTelemetry() {
 
 void sendTelemetry() {
   JsonDocument doc;
-
-  int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
-  float tempC = temperatureRead();
-
-  doc["uptime"] = millis();
-  doc["freeheap_percent"] = heapPercent;
-  doc["temp_internal"] = tempC;
 
   for (auto* collector : telemetryCollectors) {
     collector->getTelemetry(doc);
