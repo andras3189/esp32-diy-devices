@@ -101,12 +101,15 @@
 #include "Sht40Config.h"
 #include "Sht40Module.h"
 #include "Sht40StatusCollector.h"
+#include "Sht40TelemetryCollector.h"
 #endif
 
 #include "SystemTimeConfig.h"
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
+#include "WifiTelemetryCollector.h"
+#include "MqttTelemetryCollector.h"
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
@@ -114,6 +117,7 @@
 
 #include "AudioMqttSubscriber.h"
 #include "AudioStatusCollector.h"
+#include "AudioTelemetryCollector.h"
 #include "MqttAudioEventListener.h"
 #include "StandardAudioConfig.h"
 #include "StandardAudioModule.h"
@@ -167,6 +171,7 @@ esp_reset_reason_t lastResetReason;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
+WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
 SystemTimeModule systemTimeModule;
@@ -176,6 +181,7 @@ SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 WiFiClient espClient; // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttLoopInterval);
+MqttTelemetryCollector mqttTelemetryCollector(mqttModule);
 
 // clock module
 #if CLOCK_MODULE_ENABLED == 1
@@ -198,6 +204,7 @@ Sht40Config sht40Config{
     .printToSerial = false};
 Sht40Module sht40Module(sht40Config);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
+Sht40TelemetryCollector sht40TelemetryCollector(sht40Module);
 #endif
 
 // photoresistor module
@@ -226,6 +233,7 @@ StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule);
 AudioStatusCollector audioStatusCollector(audioModule);
+AudioTelemetryCollector audioTelemetryCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
 
 // file storage module
@@ -689,18 +697,16 @@ void sendTelemetry() {
   int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
   float tempC = temperatureRead();
 
-  doc["name"] = mqttModule.getBaseMqttTopic();
-  doc["ip"] = WiFi.localIP().toString();
-  doc["rssi"] = WiFi.RSSI();
   doc["uptime"] = millis();
   doc["freeheap_percent"] = heapPercent;
-  doc["mqtt_errors"] = mqttModule.getMqttErrorCount();
-  doc["wifi_errors"] = wifiModule.getWifiErrorCount();
-  doc["audio_buf_errors"] = audioModule.getBufferReadErrorCount();
-#if SHT40_ENABLED == 1
-  doc["sht40_errors"] = sht40Module.getErrorCount();
-#endif
   doc["temp_internal"] = tempC;
+
+  mqttTelemetryCollector.getTelemetry(doc);
+  wifiTelemetryCollector.getTelemetry(doc);
+  audioTelemetryCollector.getTelemetry(doc);
+#if SHT40_ENABLED == 1
+  sht40TelemetryCollector.getTelemetry(doc);
+#endif
 
   char payload[512];
   serializeJson(doc, payload);

@@ -9,7 +9,9 @@
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "MqttModule.h"
+#include "MqttTelemetryCollector.h"
 #include "WifiModule.h"
+#include "WifiTelemetryCollector.h"
 #include "FactoryResetModule.h"
 #include "SettingsModule.h"
 
@@ -103,6 +105,7 @@ esp_reset_reason_t lastResetReason;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
+WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
 SystemTimeModule systemTimeModule;
@@ -112,6 +115,7 @@ SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 WiFiClient espClient; // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttLoopInterval);
+MqttTelemetryCollector mqttTelemetryCollector(mqttModule);
 
 // factory reset module
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
@@ -429,14 +433,12 @@ void sendTelemetry() {
   int heapPercent = (ESP.getFreeHeap() * 100) / ESP.getHeapSize();
   float tempC = temperatureRead();
 
-  doc["name"] = mqttModule.getBaseMqttTopic();
-  doc["ip"] = WiFi.localIP().toString();
-  doc["rssi"] = WiFi.RSSI();
   doc["uptime"] = millis();
   doc["freeheap_percent"] = heapPercent;
-  doc["mqtt_errors"] = mqttModule.getMqttErrorCount();
-  doc["wifi_errors"] = wifiModule.getWifiErrorCount();
   doc["temp_internal"] = tempC;
+
+  mqttTelemetryCollector.getTelemetry(doc);
+  wifiTelemetryCollector.getTelemetry(doc);
 
   char payload[512];
   serializeJson(doc, payload);
