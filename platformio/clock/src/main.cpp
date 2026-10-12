@@ -129,9 +129,9 @@
 
 #include "GeneralStatusCollector.h"
 #include "GeneralTelemetryCollector.h"
-
-// mqtt
-char generalCommandTopic[100];
+#include "GeneralModule.h"
+#include "GeneralMqttSubscriber.h"
+#include "MqttGeneralEventListener.h"
 
 // pins
 // const int redLedPin = 4;
@@ -157,11 +157,6 @@ unsigned long greenLedLastOnTime = 0;
 bool greenLedState = false;
 const unsigned long greenLedKeepOnTime = 500;
 
-// device status
-unsigned long lastTelemetrySendMillis = 0;
-unsigned long telemetrySendFrequency = 120000; // ms. adjust this to telemetry update mqtt message frequency
-bool initialStatusSent = false;
-
 // loop intervals
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
@@ -169,8 +164,6 @@ const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
 const unsigned long photoresistorLoopInterval = 200;
 const unsigned long volumeChangeDurationMs = 500;
-
-esp_reset_reason_t lastResetReason;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
@@ -291,14 +284,22 @@ TelemetryCollector* telemetryCollectors[] = {
 #endif
 };
 
+// general module
+MqttGeneralEventListener mqttGeneralEventListener(
+    mqttModule,
+    statusCollectors, std::size(statusCollectors),
+    telemetryCollectors, std::size(telemetryCollectors));
+GeneralConfig generalConfig{
+    .telemetrySendFrequency = 120000 // ms
+};
+GeneralModule generalModule(generalConfig);
+GeneralMqttSubscriber generalMqttSubscriber(mqttModule, generalModule);
+
 // function definitions
 void printDeviceData();
 void aquireMacAddress();
 void setupMqttTopics();
-void sendTelemetry();
-void loopTelemetry();
 void mqttCallback(char*, byte*, unsigned int);
-void sendStatusUpdate();
 void wifiConnectionCallback(WifiModule::ConnectionResult);
 void mqttConnectionCallback(MqttModule::ConnectionResult);
 void mqttMessageSendCallback(bool);
@@ -310,13 +311,9 @@ void attachButtonHandlers();
 static void handleClick(int);
 static void handleDoubleClick(int);
 static void handleLongPressStart(int);
-const char* resetReasonToStr(esp_reset_reason_t reason);
 void checkMenuconfigSettings();
 
 void setup() {
-  lastResetReason = esp_reset_reason();
-  generalStatusCollector.setResetReason(lastResetReason);
-
   Serial.begin(115200);
   delay(100);
   printDeviceData();
@@ -372,6 +369,11 @@ void setup() {
   mqttModule.setMessageSendCallback(mqttMessageSendCallback);
   mqttModule.setMqttCallback(mqttCallback);
 
+  // general module
+  generalModule.setup();
+  generalModule.setEventListener(&mqttGeneralEventListener);
+  generalStatusCollector.setResetReason(esp_reset_reason());
+
 #if CLOCK_MODULE_ENABLED == 1
   // display
   clockModule.setEventListener(&mqttClockEventListener);
@@ -423,11 +425,8 @@ void loop() {
   // mqtt connection loop + check
   mqttModule.loopMqtt(wifiModule.isAPMode());
 
-  if (!initialStatusSent && mqttModule.isConnected()) {
-    sendStatusUpdate();
-    sendTelemetry();
-    initialStatusSent = true;
-  }
+  // general module
+  generalModule.loop(mqttModule.isConnected());
 
 #if CLOCK_MODULE_ENABLED == 1
   // clock
@@ -465,8 +464,6 @@ void loop() {
   if (millis() - greenLedLastOnTime > greenLedKeepOnTime) {
     greenLedTurnOff();
   }
-
-  loopTelemetry();
 }
 
 void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
@@ -552,11 +549,11 @@ void setupMqttTopics() {
 #endif
 
   // general topics
-  static const char* generalTopics[1];
-  mqttModule.getMqttTopic(generalCommandTopic, sizeof(generalCommandTopic), "command");
-  generalTopics[0] = generalCommandTopic;
-
-  mqttModule.addTopics(generalTopics, 1);
+  generalMqttSubscriber.setup(mqttModule.getBaseMqttTopic());
+  const char** generalTopics;
+  size_t generalTopicCount;
+  generalMqttSubscriber.getTopics(&generalTopics, &generalTopicCount);
+  mqttModule.addTopics(generalTopics, generalTopicCount);
 }
 
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
@@ -570,41 +567,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   audioMqttSubscriber.mqttCallback(topic, payload, length);
   commonFileStorageMqttSubscriber.mqttCallback(topic, payload, length);
   fileStorageMqttSubscriber.mqttCallback(topic, payload, length);
-
-  if (strcmp(topic, generalCommandTopic) == 0) {
-    char buf[32];
-
-    if (length >= sizeof(buf)) {
-      return;
-    }
-
-    memcpy(buf, payload, length);
-    buf[length] = '\0';
-
-    if (strcmp(buf, "status_update") == 0) {
-      sendStatusUpdate();
-    }
-
-    if (strcmp(buf, "telemetry_update") == 0) {
-      sendTelemetry();
-    }
-
-    if (strcmp(buf, "restart") == 0) {
-      ESP.restart();
-    }
-  }
-}
-
-void sendStatusUpdate() {
-  JsonDocument doc;
-
-  for (auto* collector : statusCollectors) {
-    collector->getStatus(doc);
-  }
-
-  char statusPayload[512];
-  serializeJson(doc, statusPayload);
-  mqttModule.sendMqttMessageSilent("status", statusPayload);
+  generalMqttSubscriber.mqttCallback(topic, payload, length);
 }
 
 void updateErrorDisplay() {
@@ -706,25 +669,6 @@ static void handleLongPressStart(int index) {
   mqttModule.sendMqttMessage(topic, "longPressStart");
 }
 
-void loopTelemetry() {
-  if (millis() - lastTelemetrySendMillis > telemetrySendFrequency) {
-    sendTelemetry();
-    lastTelemetrySendMillis = millis();
-  }
-}
-
-void sendTelemetry() {
-  JsonDocument doc;
-
-  for (auto* collector : telemetryCollectors) {
-    collector->getTelemetry(doc);
-  }
-
-  char payload[512];
-  serializeJson(doc, payload);
-  mqttModule.sendMqttMessageSilent("telemetry", payload);
-}
-
 void printDeviceData() {
   Serial.println("=== General ===");
   Serial.printf("Chip cores %u\n", ESP.getChipCores());
@@ -776,31 +720,6 @@ void greenLedTurnOn() {
 void greenLedTurnOff() {
   digitalWrite(greenLedPin, 0);
   greenLedState = false;
-}
-
-const char* resetReasonToStr(esp_reset_reason_t reason) {
-  switch (reason) {
-  case ESP_RST_POWERON:
-    return "POWERON";
-  case ESP_RST_SW:
-    return "SOFTWARE";
-  case ESP_RST_PANIC:
-    return "PANIC";
-  case ESP_RST_INT_WDT:
-    return "INT_WDT";
-  case ESP_RST_TASK_WDT:
-    return "TASK_WDT";
-  case ESP_RST_WDT:
-    return "WDT";
-  case ESP_RST_DEEPSLEEP:
-    return "DEEPSLEEP";
-  case ESP_RST_BROWNOUT:
-    return "BROWNOUT";
-  case ESP_RST_SDIO:
-    return "SDIO";
-  default:
-    return "UNKNOWN";
-  }
 }
 
 void checkMenuconfigSettings() {
