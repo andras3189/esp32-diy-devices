@@ -1,0 +1,56 @@
+site_name: ESP32 Devices & Modules
+site_description: Documentation for ESP32 based smart home devices, modules, and MQTT API
+docs_dir: docs/en
+site_dir: site/en
+
+theme:
+  name: readthedocs
+  locale: en
+  highlightjs: true
+  hljs_languages:
+    - cpp
+    - json
+    - yaml
+    - bash
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - fenced_code
+  - admonition
+  - mdx_truly_sane_lists:
+      nested_indent: 2
+      truly_sane: true
+  - toc:
+      permalink: true
+
+nav:
+  - Home: index.md
+  - How-to Guides:
+      - Overview: how-to/index.md
+      - Quick start: how-to/quick-start.md
+      - Factory reset: how-to/factory-reset.md
+      - Firmware update: how-to/firmware-update.md
+  - Devices:
+      - Overview: devices/index.md
+      - Audio player v0: devices/audio-player-v0.md
+      - Audio player v1: devices/audio-player-v1.md
+      - Audio player v1 S: devices/audio-player-v1s.md
+      - Button box v1: devices/button-box-v1.md
+  - Settings: settings/index.md
+  - Modules:
+      - Overview: modules/index.md
+      - General: modules/general.md
+      - Audio: modules/audio.md
+      - File storage: modules/file-storage.md
+      - MQTT: modules/mqtt.md
+      - RGB LED: modules/rgb-led.md
+      - Settings: modules/settings.md
+      - SHT40: modules/sht40.md
+      - Time: modules/time.md
+      - WiFi: modules/wifi.md
+      - Button: modules/button.md
+      - Button matrix: modules/button-matrix.md
+      - Rotary encoder: modules/rotary-encoder.md
+      - RYG status LED: modules/ryg-status-led.md
+      - Factory reset: modules/factory-reset.md

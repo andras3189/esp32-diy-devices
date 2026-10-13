@@ -1,0 +1,3 @@
+# Rotary Encoder Modul
+
+TODO
