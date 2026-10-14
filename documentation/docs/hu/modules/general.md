@@ -77,3 +77,13 @@ Periodikus vagy kérésre küldött telemetriai adatok:
     // további modulok telemetry mezői ide ágyazódnak be
 }
 ```
+
+---
+
+## Beállítások
+
+A General modul webes beállítási felületén az alábbi paraméterek adhatók meg:
+
+* **Eszköz neve:** Az eszköz egyedi, azonosításra szolgáló neve, amely a webes felhasználói felületen (UI) megjelenik.
+* **Nyelv:** A webes felület nyelve (támogatott: **angol** és **magyar**).
+

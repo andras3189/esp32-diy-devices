@@ -77,3 +77,13 @@ Periodically published system metrics:
     // telemetry metrics from other modules are nested here
 }
 ```
+
+---
+
+## Settings
+
+The following parameters can be configured in the web interface for the General module:
+
+* **Device name:** Friendly identifier for the device, displayed in the web UI header.
+* **Language:** Web interface language (supported options: **English** and **Hungarian**).
+

@@ -27,6 +27,9 @@ Az **Audio** modul lehetővé teszi hangfájlok és hangfolyamok lejátszását 
 
 ### Feliratkozások (Parancsok)
 
+!!! info "Egyedi és Közös (Common) Topic Támogatás"
+    Az alábbi parancstopicok mind az eszköz egyedi alap topicjára (`<topic>/command/...`), mind a webes beállításokban megadható közös topicra (`<common_topic>/command/...`) feliratkoznak. Ez lehetővé teszi több audio lejátszó egyszerre történő csoportos leállítását, megszólaltatását vagy hangerejének vezérlését.
+
 #### 1. Lejátszás leállítása
 
 * **Topic:** `<topic>/command/audio`
@@ -137,3 +140,15 @@ A modul lejátszás közben és állapotváltozásokkor publikálja az aktuális
   "audio_buf_errors": 0
 }
 ```
+
+---
+
+## Beállítások
+
+Az Audio modul webes felületén konfigurálható indítási pufferméretek:
+
+* **Fájl indító puffer (bájt):** A lejátszás ennyi adat beolvasása és pufferelése után indulhat el, ha a belső flash memóriából történik a WAV fájl lejátszása.
+  * *Javasolt érték:* **16 kB** (16384 bájt).
+* **Hálózati indító puffer (bájt):** A lejátszás ennyi adat letöltése és pufferelése után indulhat el, ha HTTP URL-ről történik a lejátszás.
+  * *Javasolt érték:* A helyi Wi-Fi hálózat minőségétől és zajától függően **16–256 kB**. Akadozva, recsegve induló hálózati lejátszás esetén érdemes megemelni ezt az értéket.
+

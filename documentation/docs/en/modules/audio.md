@@ -27,6 +27,9 @@ The **Audio** module provides playback capabilities for WAV audio streams and fi
 
 ### Subscriptions (Commands)
 
+!!! info "Unique and Common Topic Support"
+    All command topics listed below subscribe to both the device-specific base topic (`<topic>/command/...`) and the configurable shared common topic (`<common_topic>/command/...`). This allows simultaneous playback, group stopping, or mass volume changes across multiple audio player nodes at once.
+
 #### 1. Stop Playback
 
 * **Topic:** `<topic>/command/audio`
@@ -137,3 +140,15 @@ Published on playback state transitions:
   "audio_buf_errors": 0
 }
 ```
+
+---
+
+## Settings
+
+Configurable buffering parameters in the web portal:
+
+* **File start buffer (bytes):** Playback begins after reading and filling the buffer with this amount of data when playing local WAV files from flash storage.
+  * *Recommended value:* **16 kB** (16384 bytes).
+* **Network start buffer (bytes):** Playback begins after downloading and filling the buffer with this amount of data when streaming from a remote HTTP URL.
+  * *Recommended value:* **16–256 kB** (depending on Wi-Fi channel noise and latency). Increase this value if audio playback starts with stuttering or initial pops.
+

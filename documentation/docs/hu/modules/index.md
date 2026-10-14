@@ -1,27 +1,22 @@
 # Modulok Áttekintése
 
-Az ESP32 firmware moduláris felépítésű, az egyes eszközök az alábbi szoftver- és hardvermodulokból épülnek fel.
+Az ESP32 firmware moduláris felépítésű: minden eszköz az alábbi specializált hardver- és szoftvermodulok kombinációjából épül fel. Az egyes modulok önálló feladatkört látnak el, és egységes MQTT interfészen keresztül kommunikálnak.
 
 ---
 
-## Kidolgozott modulok
+## Elérhető Modulok
 
 * [**General**](general.md): Rendszerfelügyelet, állapotküldés, telemetria gyűjtés és eszköz újraindítás.
-* [**Audio**](audio.md): Többcsatornás (10 sink) WAV audio lejátszás flash memóriából vagy hálózati URL-ről.
-
----
-
-## További modulok
-
-* [**File storage**](file-storage.md) *(TODO)*
-* [**MQTT**](mqtt.md) *(TODO)*
-* [**RGB LED**](rgb-led.md) *(TODO)*
-* [**Settings**](settings.md) *(TODO)*
-* [**SHT40 (Hőmérséklet & Páratartalom)**](sht40.md) *(TODO)*
-* [**Time (Rendszeridő)**](time.md) *(TODO)*
-* [**WiFi**](wifi.md) *(TODO)*
-* [**Gomb**](gomb.md) *(TODO)*
-* [**Gomb mátrix**](gomb-matrix.md) *(TODO)*
-* [**Rotary encoder**](rotary-encoder.md) *(TODO)*
-* [**RYG status LED**](ryg-status-led.md) *(TODO)*
-* [**Factory reset**](factory-reset.md) *(TODO)*
+* [**Audio**](audio.md): Többcsatornás (10 sink) WAV audio lejátszás flash memóriából vagy hálózati URL-ről, prioritáskezeléssel és puffereléssel.
+* [**File storage**](file-storage.md): Belső flash tárhely kezelése (8MB), fájlok távoli feltöltése, törlése és listázása MQTT-n keresztül.
+* [**MQTT**](mqtt.md): Broker kapcsolatkezelés, SSL/TLS titkosítás, egyedi és közös topic előfizetések, telemetria hibakövetés.
+* [**RGB LED**](rgb-led.md): Címezhető Neopixel LED vezérlés, szín- és fényerőállítás, valamint offline hálózati állapotjelzés.
+* [**Settings**](settings.md): Beépített aszinkron webszerver a modulok és eszközök böngészős konfigurálásához.
+* [**SHT40**](sht40.md): Sensirion digitális hőmérséklet- és relatív páratartalom-érzékelő mérései és hibakövetése.
+* [**Time**](time.md): Hálózati NTP időszinkronizáció, POSIX időzónakezelés és Unix időbélyeg publikálás.
+* [**WiFi**](wifi.md): AP (konfigurációs) és STA (kliens) módok kezelése, mesh hálózati jelerősség alapú csatlakozás.
+* [**Gomb**](gomb.md): Nyomógombok kezelése szimpla, dupla és hosszú gombnyomás eseményekkel.
+* [**Gomb mátrix**](gomb-matrix.md): Multiplexelt gombmátrixok kezelése (pl. 16 gombos felületen) és hardveres vészkapcsoló újraindítás.
+* [**Rotary encoder**](rotary-encoder.md): Forgójeladók elfordulási lépéseinek összegzése és relatív pozícióváltozás publikálása.
+* [**RYG status LED**](ryg-status-led.md): Háromszínű (piros-sárga-zöld) hardveres állapotjelzés (Wi-Fi, MQTT és üzenetküldés).
+* [**Factory reset**](factory-reset.md): Flash memória törlése, gyári állapot visszaállítása, hardveres LED villogási minták.
