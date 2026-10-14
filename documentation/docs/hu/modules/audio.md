@@ -76,7 +76,8 @@ Az **Audio** modul lehetővé teszi hangfájlok és hangfolyamok lejátszását 
 
 #### 4. Hangerő beállítása
 
-* **Topic:** `<topic>/command/volume`
+* **Topic:** `<topic>/command/volume/<sink>`
+  * `sink`: Célsink indexe (`0`–`9`)
 * **Üzenet:** A kívánt hangerő értéke számmal kifejezve `0` és `100` között.
 
 ---

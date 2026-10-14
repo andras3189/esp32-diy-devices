@@ -76,7 +76,8 @@ The **Audio** module provides playback capabilities for WAV audio streams and fi
 
 #### 4. Set Volume
 
-* **Topic:** `<topic>/command/volume`
+* **Topic:** `<topic>/command/volume/<sink>`
+  * `sink`: Target sink index (`0`–`9`)
 * **Payload:** Volume integer between `0` and `100`.
 
 ---

@@ -16,4 +16,3 @@ struct MqttConfig {
   bool active = false;
   uint16_t bufferSize = 512;
 };
-
