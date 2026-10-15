@@ -133,6 +133,8 @@ public:
 
   // OTA Update Strings
   static const char* otaBtn(Language lang);
+  static const char* documentationBtn(Language lang);
+  static const char* languageCode(Language lang);
   static const char* otaPageTitle(Language lang);
   static const char* otaSelectFileLabel(Language lang);
   static const char* otaUploadBtn(Language lang);

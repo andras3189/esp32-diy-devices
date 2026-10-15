@@ -124,8 +124,18 @@ void SettingsModule::handleMenu() {
   _server.sendContent(R"rawhtml(</a>
     <a class="btn" href="/update">)rawhtml");
   _server.sendContent(Messages::otaBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
-    <a class="btn-secondary" href="/factory-reset">)rawhtml");
+  _server.sendContent(R"rawhtml(</a>)rawhtml");
+#ifdef DOCUMENTATION_URL
+  char docUrl[256];
+  getDocumentationUrl(docUrl, sizeof(docUrl), lang);
+  _server.sendContent(R"rawhtml(
+    <a class="btn" href=")rawhtml");
+  _server.sendContent(docUrl);
+  _server.sendContent(R"rawhtml(" target="_blank" rel="noopener noreferrer">)rawhtml");
+  _server.sendContent(Messages::documentationBtn(lang));
+  _server.sendContent(R"rawhtml(</a>)rawhtml");
+#endif
+  _server.sendContent(R"rawhtml(<a class="btn-secondary" href="/factory-reset">)rawhtml");
   _server.sendContent(Messages::factoryResetBtn(lang));
   _server.sendContent(R"rawhtml(</a>
     <form id="restartForm" action="/restart" method="POST">
@@ -1087,3 +1097,18 @@ void SettingsModule::sendValue(const char* value) {
     _server.sendContent(value);
   }
 }
+
+#ifdef DOCUMENTATION_URL
+void SettingsModule::getDocumentationUrl(char* outBuf, size_t bufSize, Language lang) {
+  const char* rawUrl = DOCUMENTATION_URL;
+  const char* placeholder = strstr(rawUrl, "{LANG}");
+  if (placeholder != nullptr) {
+    size_t prefixLen = placeholder - rawUrl;
+    const char* langCode = Messages::languageCode(lang);
+    const char* suffix = placeholder + 6; // strlen("{LANG}")
+    snprintf(outBuf, bufSize, "%.*s%s%s", static_cast<int>(prefixLen), rawUrl, langCode, suffix);
+  } else {
+    snprintf(outBuf, bufSize, "%s", rawUrl);
+  }
+}
+#endif

@@ -119,6 +119,7 @@ static const char* const STR_HOSTNAME[]               = { "Hostname", "Gépnév 
 static const char* const STR_CONNECTED_CLIENTS[]      = { "Connected Stations", "Csatlakozott Kliensek" };
 
 static const char* const STR_OTA_BTN[]               = { "Firmware Update", "Firmware Frissítés" };
+static const char* const STR_DOCUMENTATION_BTN[]      = { "Documentation", "Dokumentáció" };
 static const char* const STR_OTA_PAGE_TITLE[]        = { "Firmware Update", "Firmware Frissítés" };
 static const char* const STR_OTA_SELECT_FILE_LABEL[] = { "Select .bin firmware file:", "Válassza ki a .bin firmware fájlt:" };
 static const char* const STR_OTA_UPLOAD_BTN[]        = { "Upload & Update", "Feltöltés és Frissítés" };
@@ -259,6 +260,17 @@ const char* Messages::hostnameLabel(Language lang) { return STR_HOSTNAME[static_
 const char* Messages::connectedClientsLabel(Language lang) { return STR_CONNECTED_CLIENTS[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::otaBtn(Language lang) { return STR_OTA_BTN[static_cast<uint8_t>(lang)]; }
+const char* Messages::documentationBtn(Language lang) { return STR_DOCUMENTATION_BTN[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::languageCode(Language lang) {
+  switch (lang) {
+    case Language::HU:
+      return "hu";
+    case Language::EN:
+    default:
+      return "en";
+  }
+}
 const char* Messages::otaPageTitle(Language lang) { return STR_OTA_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::otaSelectFileLabel(Language lang) { return STR_OTA_SELECT_FILE_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::otaUploadBtn(Language lang) { return STR_OTA_UPLOAD_BTN[static_cast<uint8_t>(lang)]; }

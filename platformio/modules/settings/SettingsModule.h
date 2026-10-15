@@ -46,4 +46,8 @@ private:
   void handleUpdateResponse();
   void handleUpdateUpload();
   void handleNotFound();
+
+#ifdef DOCUMENTATION_URL
+  void getDocumentationUrl(char* outBuf, size_t bufSize, Language lang);
+#endif
 };
