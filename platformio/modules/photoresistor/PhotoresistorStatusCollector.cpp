@@ -1,4 +1,3 @@
-#ifndef UNIT_TEST
 #include "PhotoresistorStatusCollector.h"
 
 PhotoresistorStatusCollector::PhotoresistorStatusCollector(PhotoresistorModule& photoresistorModule)
@@ -13,4 +12,3 @@ void PhotoresistorStatusCollector::getStatus(JsonDocument& doc) {
     doc["lightSensor"]["value"] = value;
   }
 }
-#endif

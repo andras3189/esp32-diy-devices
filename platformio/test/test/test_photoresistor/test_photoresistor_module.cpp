@@ -7,6 +7,8 @@
 #include "MockLogger.h"
 #include "mock/MockPhotoresistorEventListener.h"
 
+#include <ArduinoJson.h>
+
 using ::testing::Return;
 using ::testing::_;
 using ::testing::NiceMock;
