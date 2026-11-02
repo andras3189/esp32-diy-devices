@@ -1,5 +1,6 @@
 #pragma once
 
+#ifndef UNIT_TEST
 #include "PhotoresistorEventListener.h"
 #include "PhotoresistorStatusCollector.h"
 #include "MqttModule.h"
@@ -15,3 +16,4 @@ private:
   PhotoresistorStatusCollector& _statusCollector;
   void sendStatusUpdate();
 };
+#endif

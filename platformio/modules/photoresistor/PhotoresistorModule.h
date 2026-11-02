@@ -2,12 +2,18 @@
 
 #include <cmath>
 
+#include "AdcReader.h"
+#include "Logger.h"
 #include "PhotoresistorConfig.h"
 #include "PhotoresistorEventListener.h"
+#include "TimeProvider.h"
 
 class PhotoresistorModule {
 public:
-  PhotoresistorModule(const PhotoresistorConfig& config);
+  PhotoresistorModule(const PhotoresistorConfig& config,
+                      AdcReader& adcReader,
+                      TimeProvider& timeProvider,
+                      Logger& logger);
   void loop();
   void setEventListener(PhotoresistorEventListener* listener) {
     _eventListener = listener;
@@ -17,6 +23,9 @@ public:
 
 private:
   PhotoresistorConfig _config;
+  AdcReader& _adcReader;
+  TimeProvider& _timeProvider;
+  Logger& _logger;
   PhotoresistorEventListener* _eventListener = nullptr;
   unsigned long _lastSensorLoop = 0;
 

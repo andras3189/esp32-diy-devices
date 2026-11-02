@@ -1,3 +1,4 @@
+#ifndef UNIT_TEST
 #include <ArduinoJson.h>
 #include <stdio.h>
 
@@ -19,3 +20,4 @@ void MqttPhotoresistorEventListener::sendStatusUpdate() {
   serializeJson(doc, statusPayload);
   _mqtt.sendMqttMessageSilent("status", statusPayload);
 }
+#endif

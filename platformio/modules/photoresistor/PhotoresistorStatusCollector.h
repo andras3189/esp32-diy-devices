@@ -1,5 +1,6 @@
 #pragma once
 
+#ifndef UNIT_TEST
 #include <ArduinoJson.h>
 
 #include "PhotoresistorModule.h"
@@ -14,3 +15,4 @@ public:
 private:
   PhotoresistorModule& _photoresistorModule;
 };
+#endif

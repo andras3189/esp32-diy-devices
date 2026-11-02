@@ -73,6 +73,10 @@
 
 #include <esp_system.h>
 
+#include "EspAdcReader.h"
+#include "EspSerialLogger.h"
+#include "EspTimeProvider.h"
+
 #if NEOPIXEL == 1
 #include "MqttRgbLedEventListener.h"
 #include "RgbLedModule.h"
@@ -165,6 +169,11 @@ const unsigned long sht40LoopInterval = 5000;
 const unsigned long photoresistorLoopInterval = 200;
 const unsigned long volumeChangeDurationMs = 500;
 
+// esp32-hal
+EspAdcReader adcReader;
+EspTimeProvider timeProvider;
+EspSerialLogger logger;
+
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
@@ -213,7 +222,7 @@ PhotoresistorConfig photoresistorConfig{
     .changeThreshold = 300,
     .eventListenerCallDebounceMs = 1000,
     .printToSerial = false};
-PhotoresistorModule photoresistorModule(photoresistorConfig);
+PhotoresistorModule photoresistorModule(photoresistorConfig, adcReader, timeProvider, logger);
 PhotoresistorStatusCollector photoresistorStatusCollector(photoresistorModule);
 MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photoresistorStatusCollector);
 #endif

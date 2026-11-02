@@ -1,20 +1,26 @@
 #include "PhotoresistorModule.h"
 
-#include "Arduino.h"
-
-PhotoresistorModule::PhotoresistorModule(const PhotoresistorConfig& config) : _config(config) {}
+PhotoresistorModule::PhotoresistorModule(const PhotoresistorConfig& config,
+                                         AdcReader& adcReader,
+                                         TimeProvider& timeProvider,
+                                         Logger& logger)
+    : _config(config)
+    , _adcReader(adcReader)
+    , _timeProvider(timeProvider)
+    , _logger(logger)
+{}
 
 void PhotoresistorModule::loop() {
-  unsigned long now = millis();
+  unsigned long now = _timeProvider.millis();
   if (!_initialized) {
     _initialized = true;
-    _baselineValue = _lastReadValue = _value = analogRead(_config.inputPin);
+    _baselineValue = _lastReadValue = _value = _adcReader.read(_config.inputPin);
     _lastChangeMillis = now;
     _lastEventListenerValue = _value;
     _lastEventListenerCallMillis = now;
     _lastSensorLoop = now;
   } else if (now - _lastSensorLoop > _config.loopInterval) {
-    uint16_t rawValue = analogRead(_config.inputPin);
+    uint16_t rawValue = _adcReader.read(_config.inputPin);
     _lastReadValue = calculateAverageValue(rawValue);
     if (abs((int)_lastReadValue - (int)_baselineValue) > _config.changeThreshold) {
       if (!_changing) {
@@ -44,8 +50,8 @@ void PhotoresistorModule::loop() {
       }
     }
     if (_config.printToSerial) {
-      Serial.printf("Photoresistor raw value: %d prev read value: %d last read value: %d value: %d sent value: %d\n",
-                    rawValue, _baselineValue, _lastReadValue, _value, _lastEventListenerValue);
+      _logger.printf("Photoresistor raw value: %d prev read value: %d last read value: %d value: %d sent value: %d\n",
+                     rawValue, _baselineValue, _lastReadValue, _value, _lastEventListenerValue);
     }
     _lastSensorLoop = now;
   }
