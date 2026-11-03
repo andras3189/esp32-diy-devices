@@ -8,12 +8,13 @@
 #include <LittleFS.h>
 
 #include "MqttConfig.h"
+#include "MqttSender.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
 #endif
 
-class MqttModule {
+class MqttModule : public MqttSender {
 public:
   enum class ConnectionResult {
     NOT_CONNECTED,
@@ -32,8 +33,8 @@ public:
   void addTopics(const char* topics[], size_t count);
   void setConnectionCallback(ConnectionCallback connectionCallback);
   void setMessageSendCallback(MessageSendCallback messageSendCallback);
-  void sendMqttMessage(const char* topicSuffix, const char* message);
-  void sendMqttMessageSilent(const char* topicSuffix, const char* message);
+  void sendMqttMessage(const char* topicSuffix, const char* message) override;
+  void sendMqttMessageSilent(const char* topicSuffix, const char* message) override;
   uint32_t getMqttErrorCount() const { return _mqttErrorCount; }
   void getMqttTopic(char* out, size_t size, const char* suffix);
   bool isConnected() const { return _connected; }

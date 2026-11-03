@@ -1,10 +1,9 @@
-#ifndef UNIT_TEST
+#include "MqttPhotoresistorEventListener.h"
+
 #include <ArduinoJson.h>
 #include <stdio.h>
 
-#include "MqttPhotoresistorEventListener.h"
-
-MqttPhotoresistorEventListener::MqttPhotoresistorEventListener(MqttModule& mqtt, PhotoresistorStatusCollector& statusCollector)
+MqttPhotoresistorEventListener::MqttPhotoresistorEventListener(MqttSender& mqtt, PhotoresistorStatusCollector& statusCollector)
     : _mqtt(mqtt), _statusCollector(statusCollector) {}
 
 void MqttPhotoresistorEventListener::onValueChanged(uint16_t value) {
@@ -20,4 +19,3 @@ void MqttPhotoresistorEventListener::sendStatusUpdate() {
   serializeJson(doc, statusPayload);
   _mqtt.sendMqttMessageSilent("status", statusPayload);
 }
-#endif

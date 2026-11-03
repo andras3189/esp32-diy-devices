@@ -5,6 +5,9 @@
 #include "MockAdcReader.h"
 #include "FakeTimeProvider.h"
 #include "MockLogger.h"
+#include "MockMqttSender.h"
+#include "MqttPhotoresistorEventListener.h"
+#include "PhotoresistorStatusCollector.h"
 #include "mock/MockPhotoresistorEventListener.h"
 
 #include <ArduinoJson.h>
@@ -148,6 +151,29 @@ TEST_F(PhotoresistorModuleTest, PrintToSerial_LogsFormattedMessageWhenEnabled) {
   module.loop(); // Init
   fakeTime.advanceTime(config.loopInterval + 1);
   module.loop(); // Logs message
+}
+
+TEST_F(PhotoresistorModuleTest, MqttEventListener_SendsStatusMessageOnCommit) {
+  PhotoresistorModule module(config, mockAdc, fakeTime, mockLogger);
+  PhotoresistorStatusCollector statusCollector(module);
+  NiceMock<MockMqttSender> mockMqtt;
+  MqttPhotoresistorEventListener mqttListener(mockMqtt, statusCollector);
+
+  module.setEventListener(&mqttListener);
+  EXPECT_CALL(mockMqtt, sendMqttMessageSilent(::testing::StrEq("status"), ::testing::_)).Times(1);
+
+  // Initialize
+  ON_CALL(mockAdc, read(config.inputPin)).WillByDefault(Return(500));
+  module.loop();
+
+  // Jump value to trigger debounce
+  ON_CALL(mockAdc, read(config.inputPin)).WillByDefault(Return(2000));
+  for (int i = 0; i < 6; i++) {
+    fakeTime.advanceTime(config.loopInterval + 1);
+    module.loop();
+  }
+  fakeTime.advanceTime(config.minDebounceMs + config.eventListenerCallDebounceMs + 50);
+  module.loop();
 }
 
 int main(int argc, char **argv) {
