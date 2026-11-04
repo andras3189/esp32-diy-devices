@@ -195,6 +195,10 @@ void StandardAudioModule::playNext() {
 
   setDownloadState(DownloadTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);
+  _bufferReadState = BufferState::PROCESSING;
+  _bufferWriteState = BufferState::PROCESSING;
+
+  drainRingBuffer();
 
   xTaskNotifyGive(_downloadTaskHandle);
   xTaskNotifyGive(_audioTaskHandle);
@@ -302,11 +306,11 @@ void StandardAudioModule::downloadTask(void* arg) {
 
     if (_pathBuf[0] == '\0') {
       self->setDownloadState(DownloadTaskState::STOPPED);
+      self->_bufferWriteState = BufferState::ERROR;
       continue;
     }
 
     self->setDownloadState(DownloadTaskState::STARTING);
-    drainRingBuffer();
     self->_fileSize = 0;
     vTaskDelay(pdMS_TO_TICKS(5));
 
@@ -327,11 +331,11 @@ void StandardAudioModule::downloadTask(void* arg) {
     }
 
     self->setDownloadState(DownloadTaskState::STOPPED);
+    self->_bufferWriteState = BufferState::STOPPED;
   }
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
-  int bytesToDownload = 0;
   int zeroRead = 0;
   _lastDataAvailable = millis();
   unsigned long lastTaskDelay = millis();
@@ -340,24 +344,22 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   if (_fileSize == 0) {
     return;
   }
-  bytesToDownload = _fileSize;
 
   setDownloadState(DownloadTaskState::RUNNING);
-  while (_downloadState != DownloadTaskState::STOPPED && dataStream.isConnected() && bytesToDownload > 0 &&
-         millis() - _lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
+  while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING) {
 
-    if (_downloadState == DownloadTaskState::REQUEST_STOP) {
-      if (bytesToDownload > xRingbufferGetCurFreeSize(_buf_handle)) {
-        bytesToDownload = xRingbufferGetCurFreeSize(_buf_handle);
+    size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
+
+    if (ringBufferFreeSize > 0) {
+      size_t br = readStreamChunk(dataStream, ringBufferFreeSize);
+
+      if (br > 0) {
+        _lastDataAvailable = millis();
+      } else if (millis() - _lastDataAvailable >= MAX_STREAM_ZERO_READ_MS) {
+        _bufferWriteState = BufferState::ERROR;
+        break;
       }
-      if (bytesToDownload > MAX_FADE) {
-        bytesToDownload = MAX_FADE;
-      }
-      setDownloadState(DownloadTaskState::STOPPING);
     }
-    size_t br = readStreamChunk(dataStream, bytesToDownload);
-
-    bytesToDownload -= br;
 
     if (millis() - lastTaskDelay > 200) {
       vTaskDelay(pdMS_TO_TICKS(5));
@@ -368,25 +370,14 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   dataStream.closeStream();
 }
 
-size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytesToDownload) {
-  size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
+size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload) {
   int streamAvailable = dataStream.getAvailable();
-  unsigned long previousLastDataAvailable = _lastDataAvailable;
-  if (streamAvailable > 0) {
-    _lastDataAvailable = millis();
-  }
   int available = streamAvailable;
   if (available > IN_BUF_SIZE) {
     available = IN_BUF_SIZE;
   }
-  if (available > ringBufferFreeSize) {
-    available = ringBufferFreeSize;
-  }
   if (available > maxBytesToDownload) {
     available = maxBytesToDownload;
-  }
-  if (available % 2) {
-    available--;
   }
 
   if (available <= 0) {
@@ -395,7 +386,6 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, int maxBytes
 
   int bytesRead = dataStream.read(_inBuf, available);
   if (bytesRead <= 0) {
-    _lastDataAvailable = previousLastDataAvailable;
     return 0;
   }
 
@@ -446,11 +436,6 @@ void StandardAudioModule::audioTask(void* arg) {
   while (1) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-    if (_pathBuf[0] == '\0') {
-      setPlayState(AudioTaskState::STOPPED);
-      continue;
-    }
-
     setPlayState(AudioTaskState::STARTING);
     size_t bw;
     i2s_channel_enable(_txChan);
@@ -465,19 +450,13 @@ void StandardAudioModule::audioTask(void* arg) {
     Serial.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
 
-    // wait for download running
-    while (_downloadState == DownloadTaskState::REQUEST_START || _downloadState == DownloadTaskState::STARTING) {
-      vTaskDelay(pdMS_TO_TICKS(50));
-    }
-
-    setPlayState(AudioTaskState::PREBUFFER);
     // wait for prebuffer
+    setPlayState(AudioTaskState::PREBUFFER);
     unsigned long waitStart = millis();
     while (true) {
       int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-      // file size is known here already from download task
-      if (ringBufferAvailable >= _prebufferSize || ringBufferAvailable == _fileSize ||
-          _downloadState == DownloadTaskState::STOPPED || _playState == AudioTaskState::REQUEST_STOP) {
+      if (ringBufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
+          _playState == AudioTaskState::REQUEST_STOP) {
         break;
       }
       vTaskDelay(pdMS_TO_TICKS(50));
@@ -534,17 +513,17 @@ void StandardAudioModule::audioTask(void* arg) {
     i2s_channel_disable(_txChan);
 
     setPlayState(AudioTaskState::STOPPED);
+    _bufferReadState = BufferState::STOPPED;
   }
 }
 
 void StandardAudioModule::playAudio(WavHeader& wavHeader) {
-  int bytesToPlay = _fileSize - WAV_HEADER_SIZE;
+  int bytesToPlay = wavHeader.subchunk2Size;
   int bytesPlayed = 0;
   int zeroRead = 0;
   _bufUsed = 0;
 
-  while (_playState != AudioTaskState::STOPPED && bytesToPlay > 0 && zeroRead < MAX_PLAY_ZERO_READ) {
-
+  while (bytesToPlay > 0) {
     if (_playState == AudioTaskState::REQUEST_STOP) {
       if (bytesToPlay > RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle)) {
         bytesToPlay = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
@@ -564,18 +543,9 @@ void StandardAudioModule::playAudio(WavHeader& wavHeader) {
 
     size_t br = readRingBuffer(maxBytesToRead, bufFreeBlockStartPointer);
 
-    if (br % 2) {
-      Serial.printf("Received odd number of bytes from ringbuffer: %i ring buffer available: %i\n",
-                    br, RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle));
-      _bufReadErrorCount++;
-      setDownloadState(DownloadTaskState::STOPPED);
-      break;
-    }
-
     _bufUsed += br;
 
-    uint16_t frameSize = (wavHeader.bitsPerSample / 8) * wavHeader.numChannels;
-    size_t bytesToProcess = (_bufUsed / frameSize) * frameSize;
+    size_t bytesToProcess = (_bufUsed / wavHeader.blockAlign) * wavHeader.blockAlign;
     size_t targetSize;
 
     if (bytesToProcess > 0) {
@@ -588,6 +558,11 @@ void StandardAudioModule::playAudio(WavHeader& wavHeader) {
       targetSize = BUF_SIZE;
       zeroRead++;
       vTaskDelay(pdMS_TO_TICKS(5));
+    }
+
+    if (zeroRead >= MAX_PLAY_ZERO_READ) {
+      _bufferReadState = BufferState::ERROR;
+      break;
     }
 
     bool success = writeI2S(_targetBuf, targetSize);
@@ -612,27 +587,23 @@ void StandardAudioModule::playAudio(WavHeader& wavHeader) {
 }
 
 bool StandardAudioModule::readWavHeader(WavHeader& wavHeader) {
-  int zeroRead = 0;
   size_t headerRead = 0;
 
-  int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-  if (_downloadState == DownloadTaskState::STOPPED && ringBufferAvailable < WAV_HEADER_SIZE) {
-    return false;
-  }
+  while (headerRead < WAV_HEADER_SIZE && _playState != AudioTaskState::REQUEST_STOP) {
+    // check writing flag before ring buffer because of download task runs in another thread
+    bool writing = _bufferWriteState == BufferState::PROCESSING;
+    int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+    if (!writing && ringBufferAvailable < WAV_HEADER_SIZE - headerRead) {
+      return false;
+    }
 
-  while (_playState != AudioTaskState::STOPPED && headerRead < WAV_HEADER_SIZE && zeroRead < MAX_PLAY_ZERO_READ) {
     size_t br = readRingBuffer(WAV_HEADER_SIZE - headerRead, _buf);
     if (br > 0) {
       memcpy(((uint8_t*)&wavHeader) + headerRead, _buf, br);
       headerRead += br;
-      zeroRead = 0;
     }
     if (br == 0) {
       vTaskDelay(pdMS_TO_TICKS(10));
-      zeroRead++;
-    }
-    if (_playState == AudioTaskState::REQUEST_STOP) {
-      return false;
     }
   }
   if (headerRead != WAV_HEADER_SIZE) {
@@ -649,9 +620,6 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
   int available = ringBufferAvailable;
   if (available > maxBytesToRead) {
     available = maxBytesToRead;
-  }
-  if (available % 2) {
-    available--;
   }
 
   if (available <= 0) {

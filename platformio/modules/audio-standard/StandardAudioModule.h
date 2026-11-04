@@ -15,6 +15,7 @@
 #include "types/AudioTaskState.h"
 #include "types/DownloadTaskState.h"
 #include "types/DownloadSource.h"
+#include "types/BufferState.h"
 #include "wav/WavHeader.h"
 
 class StandardAudioModule : public AudioModule {
@@ -67,6 +68,8 @@ private:
   TaskHandle_t _audioTaskHandle = NULL;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
+  volatile BufferState _bufferWriteState = BufferState::STOPPED;
+  volatile BufferState _bufferReadState = BufferState::STOPPED;
   volatile int _fileSize = 0;
   volatile uint8_t _volume[SINK_COUNT];
   uint8_t _startVolume[SINK_COUNT];
@@ -122,7 +125,7 @@ private:
   void audioTask(void* arg);
 
   void downloadFromStream(DataStream& dataStream);
-  size_t readStreamChunk(DataStream& dataStream, int maxBytesToDownload);
+  size_t readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload);
   void drainRingBuffer();
 
   void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0);
