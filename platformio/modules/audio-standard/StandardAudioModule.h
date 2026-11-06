@@ -85,19 +85,19 @@ private:
   size_t _bufUsed = 0;
   uint32_t _bufReadErrorCount = 0;
 #ifdef BOARD_HAS_PSRAM
-  const size_t IN_BUF_SIZE = 8192;
-  const size_t BUF_SIZE = 8192;
-  const size_t RING_BUF_SIZE = 4 * 1024 * 1024;
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024;
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024;
+  const size_t IN_BUF_SIZE = 8192; // min. 512 B (recommended >= 2048 B for stream reads)
+  const size_t BUF_SIZE = 8192; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
+  const size_t RING_BUF_SIZE = 4 * 1024 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
 #else
-  const size_t IN_BUF_SIZE = 4096;
-  const size_t BUF_SIZE = 4096;
-  const size_t RING_BUF_SIZE = 16 * 1024;
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 8192;
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 4096;
+  const size_t IN_BUF_SIZE = 4096; // min. 512 B (recommended >= 2048 B for stream reads)
+  const size_t BUF_SIZE = 4096; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
+  const size_t RING_BUF_SIZE = 16 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 8192; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 4096; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
 #endif
-  static constexpr size_t PCM_OUT_BUF_SIZE = Mp3Decoder::MAX_PCM_BYTES_PER_FRAME;
+  static constexpr size_t PCM_OUT_BUF_SIZE = Mp3Decoder::MAX_PCM_BYTES_PER_FRAME; // min. 4608 B (1152 samples * 2 ch * 2 B)
   size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
   size_t _filePrebufferSize = DEFAULT_FILE_PREBUFFER_SIZE;
   size_t _prebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
