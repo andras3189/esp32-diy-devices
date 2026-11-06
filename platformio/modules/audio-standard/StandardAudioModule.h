@@ -16,8 +16,10 @@
 #include "types/DownloadTaskState.h"
 #include "types/DownloadSource.h"
 #include "types/BufferState.h"
-#include "wav/WavHeader.h"
-
+#include "types/AudioFormat.h"
+#include "decoder/AudioDecoder.h"
+#include "decoder/WavDecoder.h"
+#include "decoder/Mp3Decoder.h"
 class StandardAudioModule : public AudioModule {
 public:
   StandardAudioModule(const StandardAudioConfig& config);
@@ -57,7 +59,6 @@ public:
   }
 
 private:
-  static constexpr size_t WAV_HEADER_SIZE = 44;
   static constexpr int SINK_COUNT = 10;
 
   StandardAudioConfig _config;
@@ -78,13 +79,14 @@ private:
   unsigned long _volumeChangeStartMs[SINK_COUNT];
   uint8_t* _inBuf;
   uint8_t* _buf;
+  uint8_t* _pcmOutBuf;
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
   uint32_t _bufReadErrorCount = 0;
 #ifdef BOARD_HAS_PSRAM
   const size_t IN_BUF_SIZE = 8192;
-  const size_t BUF_SIZE = 2048;
+  const size_t BUF_SIZE = 8192;
   const size_t RING_BUF_SIZE = 4 * 1024 * 1024;
   static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024;
   static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024;
@@ -95,14 +97,16 @@ private:
   static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 2048;
   static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 1024;
 #endif
+  static constexpr size_t PCM_OUT_BUF_SIZE = Mp3Decoder::MAX_PCM_BYTES_PER_FRAME;
   size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
   size_t _filePrebufferSize = DEFAULT_FILE_PREBUFFER_SIZE;
   size_t _prebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
   const size_t MAX_STREAM_ZERO_READ_MS = 10000;
   const size_t MAX_PLAY_ZERO_READ = 2048;
-  RingbufHandle_t _buf_handle;
   const uint8_t MAX_VOLUME = 100;
   static constexpr uint64_t MAX_PLAY_WAIT_TIME_MS = 15000ULL;
+
+  RingbufHandle_t _buf_handle;
 
   unsigned long lastPlayCheckLoopMillis = 0;
   static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;
@@ -115,8 +119,16 @@ private:
   DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
   volatile int _playingOnSink = -1;
   int _nextPlayingOnSink = -1;
+  volatile AudioFormat _audioFormat = AudioFormat::UNKNOWN;
+  AudioFormat _nextAudioFormat = AudioFormat::UNKNOWN;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
   unsigned long _lastDataAvailable = 0;
+
+  WavDecoder _wavDecoder;
+  Mp3Decoder _mp3Decoder;
+
+  uint32_t _sampleRate = 48000;
+  uint8_t _channels = 2;
 
   void setPlayState(AudioTaskState playState);
   void setDownloadState(DownloadTaskState downloadState);
@@ -130,10 +142,9 @@ private:
 
   void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0);
   void playNext();
-  void playAudio(WavHeader& wavHeader);
-  bool readWavHeader(WavHeader& wavHeader);
+  void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
-  void processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader);
+  void processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed);
   bool writeI2S(uint8_t* data, size_t size);
   void initI2SConfig();
   void updateI2SConfig(uint32_t rate, uint16_t channels);

@@ -63,6 +63,9 @@
 #define DEBUG_AUDIO 0
 #endif
 
+#define MINIMP3_ONLY_MP3
+#define MINIMP3_IMPLEMENTATION   // csak egyszer, egy .cpp fájlban!
+
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <OneButton.h>

@@ -33,6 +33,7 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
+  _pcmOutBuf = (uint8_t*)calloc(1, PCM_OUT_BUF_SIZE);
 
 #ifdef BOARD_HAS_PSRAM
   _buf_handle = xRingbufferCreateWithCaps(RING_BUF_SIZE, RINGBUF_TYPE_BYTEBUF, MALLOC_CAP_SPIRAM);
@@ -67,7 +68,7 @@ void StandardAudioModule::setup() {
   xTaskCreatePinnedToCore(
       [](void* arg) { ((StandardAudioModule*)arg)->audioTask(arg); },
       "audioTask",
-      4096,
+      20480, // minimp3 needs ~15KB stack
       this,
       6,
       &_audioTaskHandle,
@@ -156,8 +157,8 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
   }
 
   size_t len = strlen(path);
-  if (len < 4 || strcasecmp(path + len - 4, ".wav") != 0) {
-    Serial.println("Error: Only wav files are supported");
+  if (len < 4 || (strcasecmp(path + len - 4, ".wav") != 0 && strcasecmp(path + len - 4, ".mp3") != 0)) {
+    Serial.println("Error: Only wav and mp3 files are supported");
     return;
   }
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
@@ -171,6 +172,13 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
     _nextDownloadSource = downloadSource;
     _nextPlayingOnSink = sinkIndex;
     _nextPlayStartTime = playStartTime;
+    if (strcasecmp(path + len - 4, ".wav") == 0) {
+      _nextAudioFormat = AudioFormat::WAV;
+    } else if (strcasecmp(path + len - 4, ".mp3") == 0) {
+      _nextAudioFormat = AudioFormat::MP3;
+    } else {
+      _nextAudioFormat = AudioFormat::UNKNOWN;
+    }
   }
 }
 
@@ -181,11 +189,13 @@ void StandardAudioModule::playNext() {
   _downloadSource = _nextDownloadSource;
   _playingOnSink = _nextPlayingOnSink;
   _playStartTime = _nextPlayStartTime;
+  _audioFormat = _nextAudioFormat;
 
   _nextPathBuf[0] = '\0';
   _nextDownloadSource = DownloadSource::EMPTY;
   _nextPlayingOnSink = -1;
   _nextPlayStartTime = 0;
+  _nextAudioFormat = AudioFormat::UNKNOWN;
 
   if (_downloadSource == DownloadSource::FILE) {
     _prebufferSize = _filePrebufferSize;
@@ -488,12 +498,10 @@ void StandardAudioModule::audioTask(void* arg) {
 
     setPlayState(AudioTaskState::RUNNING);
 
-    // read wav header
-    WavHeader wavHeader;
-    bool wavHeaderRead = readWavHeader(wavHeader);
-    if (wavHeaderRead) {
-      updateI2SConfig(wavHeader.sampleRate, wavHeader.numChannels);
-      self->playAudio(wavHeader);
+    if (_audioFormat == AudioFormat::WAV) {
+      self->playAudio(_wavDecoder);
+    } else if (_audioFormat == AudioFormat::MP3) {
+      self->playAudio(_mp3Decoder);
     }
 
     // dma_desc_num * dma_frame_num * bytes per frame
@@ -517,26 +525,33 @@ void StandardAudioModule::audioTask(void* arg) {
   }
 }
 
-void StandardAudioModule::playAudio(WavHeader& wavHeader) {
-  int bytesToPlay = wavHeader.subchunk2Size;
+void StandardAudioModule::playAudio(AudioDecoder& decoder) {
+  decoder.begin(_fileSize);
+  int bytesToPlay = -1;
   int bytesPlayed = 0;
   int zeroRead = 0;
   _bufUsed = 0;
 
-  while (bytesToPlay > 0) {
+  while (true) {
+    bool writing = _bufferWriteState == BufferState::PROCESSING;
+    int ringBufferUsed = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+    if (!writing && ringBufferUsed == 0 && _bufUsed == 0) {
+      break;
+    }
+    if (_playState == AudioTaskState::STOPPING && bytesToPlay == 0) {
+      break;
+    }
     if (_playState == AudioTaskState::REQUEST_STOP) {
-      if (bytesToPlay > RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle)) {
-        bytesToPlay = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-      }
-      if (bytesToPlay > MAX_FADE) {
-        bytesToPlay = MAX_FADE;
+      bytesToPlay = MAX_FADE;
+      if (bytesToPlay > ringBufferUsed + _bufUsed) {
+        bytesToPlay = ringBufferUsed + _bufUsed;
       }
       setPlayState(AudioTaskState::STOPPING);
     }
 
     uint8_t* bufFreeBlockStartPointer = _buf + _bufUsed;
 
-    size_t maxBytesToRead = bytesToPlay;
+    size_t maxBytesToRead = ringBufferUsed;
     if (maxBytesToRead > BUF_SIZE - _bufUsed) {
       maxBytesToRead = BUF_SIZE - _bufUsed;
     }
@@ -545,19 +560,69 @@ void StandardAudioModule::playAudio(WavHeader& wavHeader) {
 
     _bufUsed += br;
 
-    size_t bytesToProcess = (_bufUsed / wavHeader.blockAlign) * wavHeader.blockAlign;
+    DecodeResult decodeResult = decoder.decode(_buf, _bufUsed, _pcmOutBuf, PCM_OUT_BUF_SIZE);
+
+    if (decodeResult.error) {
+      _bufferReadState = BufferState::ERROR;
+      break;
+    }
+
+    // copy remaining data to beginning of buffer
+    if (decodeResult.consumed > 0) {
+      size_t leftover = _bufUsed - decodeResult.consumed;
+      if (leftover > 0) {
+        memmove(_buf, _buf + decodeResult.consumed, leftover);
+        _bufUsed = leftover;
+      } else {
+        _bufUsed = 0;
+      }
+    }
+
+    // buffer full but nothing was consumed -> would be the same on next iteration
+    if (decodeResult.consumed == 0 && _bufUsed == BUF_SIZE) {
+      _bufferReadState = BufferState::ERROR;
+      break;
+    }
+
     size_t targetSize;
 
-    if (bytesToProcess > 0) {
-      processSamples(bytesToProcess, bytesToPlay, bytesPlayed, wavHeader);
-      _targetBuf = _buf;
-      targetSize = bytesToProcess;
+    if (decodeResult.pcmBytes > 0) {
+      if (decodeResult.format.channels != 0 && decodeResult.format.sampleRate != 0) {
+        if (_channels != decodeResult.format.channels || _sampleRate != decodeResult.format.sampleRate) {
+          _sampleRate = decodeResult.format.sampleRate;
+          _channels = decodeResult.format.channels;
+          updateI2SConfig(_sampleRate, _channels);
+          vTaskDelay(pdMS_TO_TICKS(10));
+        }
+      }
+
+      int bytesAvailable = bytesToPlay != -1 ? bytesToPlay : RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) + _bufUsed + decodeResult.consumed;
+      processSamples(_pcmOutBuf, decodeResult.pcmBytes, bytesAvailable, bytesPlayed);
+      _targetBuf = _pcmOutBuf;
+      targetSize = decodeResult.pcmBytes;
       zeroRead = 0;
-    } else {
+      if (bytesToPlay != -1) {
+        bytesToPlay = (bytesToPlay > (int)decodeResult.pcmBytes) ? (bytesToPlay - decodeResult.pcmBytes) : 0;
+      }
+      bytesPlayed += decodeResult.pcmBytes;
+    } else if (decodeResult.consumed > 0 || RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) > 0) {
+      // don't send zeros to i2s if decoder skipped non-audio data or data is already waiting in ringbuffer
+      // in this case this is also true: _bufUsed < BUF_SIZE
+      // continue playing as soon as possible
+      // (use latest ring buffer used size)
+      _targetBuf = _zeroBuf;
+      targetSize = 0;
+      zeroRead = 0;
+    } else if (writing) {
+      // more data is coming but not in ring buffer yet
+      // (use latest ring buffer used size)
       _targetBuf = _zeroBuf;
       targetSize = BUF_SIZE;
       zeroRead++;
+      bytesPlayed = 0;
       vTaskDelay(pdMS_TO_TICKS(5));
+    } else {
+      break;
     }
 
     if (zeroRead >= MAX_PLAY_ZERO_READ) {
@@ -565,54 +630,13 @@ void StandardAudioModule::playAudio(WavHeader& wavHeader) {
       break;
     }
 
-    bool success = writeI2S(_targetBuf, targetSize);
-    if (!success) {
-      break;
-    }
-
-    // copy remaining data to beginning of buffer
-    if (bytesToProcess > 0) {
-      size_t leftover = _bufUsed - bytesToProcess;
-      if (leftover > 0) {
-        memmove(_buf, _buf + bytesToProcess, leftover);
-        _bufUsed = leftover;
-      } else {
-        _bufUsed = 0;
+    if (targetSize > 0) {
+      bool success = writeI2S(_targetBuf, targetSize);
+      if (!success) {
+        break;
       }
     }
-
-    bytesToPlay -= bytesToProcess;
-    bytesPlayed += bytesToProcess;
   }
-}
-
-bool StandardAudioModule::readWavHeader(WavHeader& wavHeader) {
-  size_t headerRead = 0;
-
-  while (headerRead < WAV_HEADER_SIZE && _playState != AudioTaskState::REQUEST_STOP) {
-    // check writing flag before ring buffer because of download task runs in another thread
-    bool writing = _bufferWriteState == BufferState::PROCESSING;
-    int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-    if (!writing && ringBufferAvailable < WAV_HEADER_SIZE - headerRead) {
-      return false;
-    }
-
-    size_t br = readRingBuffer(WAV_HEADER_SIZE - headerRead, _buf);
-    if (br > 0) {
-      memcpy(((uint8_t*)&wavHeader) + headerRead, _buf, br);
-      headerRead += br;
-    }
-    if (br == 0) {
-      vTaskDelay(pdMS_TO_TICKS(10));
-    }
-  }
-  if (headerRead != WAV_HEADER_SIZE) {
-    Serial.println("Failed to read wav header");
-    return false;
-  }
-
-  Serial.printf("WAV: %u Hz, %u channels, %u bits\n", wavHeader.sampleRate, wavHeader.numChannels, wavHeader.bitsPerSample);
-  return true;
 }
 
 size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) {
@@ -650,8 +674,8 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
   return bytesRead;
 }
 
-void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int bytesPlayed, WavHeader& wavHeader) {
-  int16_t* s = (int16_t*)_buf;
+void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed) {
+  int16_t* s = (int16_t*)inBuf;
 
   bool fadeIn = false;
   bool fadeOut = false;
@@ -672,16 +696,16 @@ void StandardAudioModule::processSamples(size_t br, int bytesLeftToPlay, int byt
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
       s[i] = ((int32_t)scaleSample(s[i], _volume[_playingOnSink]) * fadeCount) >> shiftAmount;
-      if (i % wavHeader.numChannels == 0) {
+      if (i % _channels == 0) {
         if (fadeIn) {
-          if (fadeCount + 2 * wavHeader.numChannels <= MAX_FADE) {
-            fadeCount = fadeCount + 2 * wavHeader.numChannels;
+          if (fadeCount + 2 * _channels <= MAX_FADE) {
+            fadeCount = fadeCount + 2 * _channels;
           } else {
             fadeCount = MAX_FADE;
           }
         } else if (fadeOut) {
-          if (fadeCount >= 2 * wavHeader.numChannels) {
-            fadeCount = fadeCount - 2 * wavHeader.numChannels;
+          if (fadeCount >= 2 * _channels) {
+            fadeCount = fadeCount - 2 * _channels;
           } else {
             fadeCount = 0;
           }
@@ -714,8 +738,8 @@ void StandardAudioModule::initI2SConfig() {
   i2s_new_channel(&chan_cfg, &_txChan, NULL);
 
   i2s_std_config_t std_cfg = {
-      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(48000),
-      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO),
+      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(_sampleRate),
+      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, (_channels == 2) ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO),
       .gpio_cfg = {
           .mclk = I2S_GPIO_UNUSED,
           .bclk = (gpio_num_t)_config.bclkPin,
