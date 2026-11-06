@@ -92,10 +92,10 @@ private:
   static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024;
 #else
   const size_t IN_BUF_SIZE = 4096;
-  const size_t BUF_SIZE = 2048;
+  const size_t BUF_SIZE = 4096;
   const size_t RING_BUF_SIZE = 16 * 1024;
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 2048;
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 1024;
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 8192;
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 4096;
 #endif
   static constexpr size_t PCM_OUT_BUF_SIZE = Mp3Decoder::MAX_PCM_BYTES_PER_FRAME;
   size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
