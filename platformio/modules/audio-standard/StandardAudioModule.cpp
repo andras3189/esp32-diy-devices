@@ -646,28 +646,28 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
     return 0;
   }
 
-  size_t bytesRead;
-  uint8_t* received = (uint8_t*)xRingbufferReceiveUpTo(_buf_handle, &bytesRead, pdMS_TO_TICKS(100), available);
-#if DEBUG_AUDIO == 1
-  _totalBufferReadCounter += bytesRead;
-#endif
-
-  if (bytesRead <= 0) {
-    return 0;
-  }
-
-  if (received != NULL) {
-    memcpy(target, received, bytesRead);
+  size_t totalBytesRead = 0;
+  while (totalBytesRead < (size_t)available) {
+    size_t bytesRead = 0;
+    uint8_t* received = (uint8_t*)xRingbufferReceiveUpTo(
+        _buf_handle, &bytesRead, totalBytesRead == 0 ? pdMS_TO_TICKS(100) : 0, available - totalBytesRead);
+    if (received == NULL || bytesRead == 0) {
+      break;
+    }
+    memcpy(target + totalBytesRead, received, bytesRead);
     vRingbufferReturnItem(_buf_handle, (void*)received);
-  } else {
-    return 0;
+    totalBytesRead += bytesRead;
   }
+
+#if DEBUG_AUDIO == 1
+  _totalBufferReadCounter += totalBytesRead;
+#endif
 
 #if DEBUG_RING_BUFFER == 1
-  Serial.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", bytesRead, available, ringBufferAvailable);
+  Serial.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", totalBytesRead, available, ringBufferAvailable);
 #endif
 
-  return bytesRead;
+  return totalBytesRead;
 }
 
 void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed) {
