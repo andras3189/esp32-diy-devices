@@ -542,10 +542,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       break;
     }
     if (_playState == AudioTaskState::REQUEST_STOP) {
-      bytesToPlay = MAX_FADE;
-      if (bytesToPlay > ringBufferUsed + _bufUsed) {
-        bytesToPlay = ringBufferUsed + _bufUsed;
-      }
+      bytesToPlay = (bytesPlayed < (int)MAX_FADE) ? bytesPlayed : MAX_FADE;
       setPlayState(AudioTaskState::STOPPING);
     }
 
@@ -596,8 +593,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
         }
       }
 
-      int bytesAvailable = bytesToPlay != -1 ? bytesToPlay : RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) + _bufUsed + decodeResult.consumed;
-      processSamples(_pcmOutBuf, decodeResult.pcmBytes, bytesAvailable, bytesPlayed);
+      processSamples(_pcmOutBuf, decodeResult.pcmBytes, bytesToPlay, bytesPlayed);
       _targetBuf = _pcmOutBuf;
       targetSize = decodeResult.pcmBytes;
       zeroRead = 0;
@@ -681,14 +677,14 @@ void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLef
   bool fadeOut = false;
   uint32_t fadeCount = MAX_FADE;
 
-  if (bytesPlayed <= (int)MAX_FADE) {
-    fadeCount = bytesPlayed;
-    fadeIn = true;
-    // Serial.printf("Fade in from %i bytes\n", fadeCount);
-  } else if (bytesLeftToPlay <= (int)MAX_FADE) {
+  if (bytesLeftToPlay != -1 && bytesLeftToPlay <= (int)MAX_FADE) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
     // Serial.printf("Fade out from %i bytes\n", fadeCount);
+  } else if (bytesPlayed <= (int)MAX_FADE) {
+    fadeCount = bytesPlayed;
+    fadeIn = true;
+    // Serial.printf("Fade in from %i bytes\n", fadeCount);
   }
 
   // shiftAmount == log(2, MAX_FADE)
