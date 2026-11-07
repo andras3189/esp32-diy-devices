@@ -346,6 +346,7 @@ void StandardAudioModule::downloadTask(void* arg) {
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
+  int bytesRead = 0;
   int zeroRead = 0;
   _lastDataAvailable = millis();
   unsigned long lastTaskDelay = millis();
@@ -356,12 +357,13 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   }
 
   setDownloadState(DownloadTaskState::RUNNING);
-  while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING) {
+  while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING && (_fileSize == -1 || bytesRead < _fileSize)) {
 
     size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
 
     if (ringBufferFreeSize > 0) {
       size_t br = readStreamChunk(dataStream, ringBufferFreeSize);
+      bytesRead += br;
 
       if (br > 0) {
         _lastDataAvailable = millis();

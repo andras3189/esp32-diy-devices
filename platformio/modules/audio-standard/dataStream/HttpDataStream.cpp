@@ -18,7 +18,7 @@ int HttpDataStream::openStream() {
     _http.end();
     return 0;
   }
-  if (len < 0) {
+  if (len == 0) {
     _http.end();
     return 0;
   }
