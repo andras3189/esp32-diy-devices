@@ -2,7 +2,7 @@
 
 #include "GeneralModule.h"
 #include "MqttModule.h"
-#include "MqttSubscriber.h"
+#include "mqtt/MqttSubscriber.h"
 
 class GeneralMqttSubscriber : public MqttSubscriber {
 public:

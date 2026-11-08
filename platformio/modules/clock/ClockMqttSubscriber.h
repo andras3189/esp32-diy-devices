@@ -2,7 +2,7 @@
 
 #include "ClockModule.h"
 #include "MqttModule.h"
-#include "MqttSubscriber.h"
+#include "mqtt/MqttSubscriber.h"
 
 class ClockMqttSubscriber : public MqttSubscriber {
 public:

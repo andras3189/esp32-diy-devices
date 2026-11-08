@@ -4,7 +4,7 @@
 
 #include "AudioModule.h"
 #include "mqtt/MqttPublisher.h"
-#include "MqttSubscriber.h"
+#include "mqtt/MqttSubscriber.h"
 
 class AudioMqttSubscriber : public MqttSubscriber {
 public:

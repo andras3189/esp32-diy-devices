@@ -2,7 +2,7 @@
 
 #include "RgbLedModule.h"
 #include "MqttModule.h"
-#include "MqttSubscriber.h"
+#include "mqtt/MqttSubscriber.h"
 
 class RgbLedMqttSubscriber : public MqttSubscriber {
 public:
