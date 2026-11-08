@@ -14,4 +14,5 @@ void AudioStatusCollector::getStatus(JsonDocument& doc) {
   doc["audio"]["playState"] = _audioModule.getPlayState();
   doc["audio"]["downloadState"] = _audioModule.getDownloadState();
   doc["audio"]["bufferUsed"] = _audioModule.getBufferUsed();
+  doc["audio"]["paused"] = _audioModule.isPaused();
 }

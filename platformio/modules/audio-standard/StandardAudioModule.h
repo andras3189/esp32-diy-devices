@@ -58,6 +58,9 @@ public:
   uint8_t getSinkCount() const override {
     return SINK_COUNT;
   }
+  bool isPaused() const override {
+    return _paused;
+  }
 
 private:
   static constexpr int SINK_COUNT = 10;

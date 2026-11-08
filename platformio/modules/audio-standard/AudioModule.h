@@ -31,6 +31,7 @@ public:
   virtual size_t getHostPrebufferSize() const { return getPrebufferSize(); }
   virtual size_t getFilePrebufferSize() const { return getPrebufferSize(); }
   virtual uint8_t getSinkCount() const = 0;
+  virtual bool isPaused() const = 0;
 
 protected:
   AudioEventListener* _eventListener = nullptr;
