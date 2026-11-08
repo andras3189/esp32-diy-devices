@@ -8,13 +8,13 @@
 #include <LittleFS.h>
 
 #include "MqttConfig.h"
-#include "MqttSender.h"
+#include "MqttPublisher.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
 #endif
 
-class MqttModule : public MqttSender {
+class MqttModule : public MqttPublisher {
 public:
   enum class ConnectionResult {
     NOT_CONNECTED,

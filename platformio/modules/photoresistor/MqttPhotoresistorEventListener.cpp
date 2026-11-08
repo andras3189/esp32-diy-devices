@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <stdio.h>
 
-MqttPhotoresistorEventListener::MqttPhotoresistorEventListener(MqttSender& mqtt, PhotoresistorStatusCollector& statusCollector)
+MqttPhotoresistorEventListener::MqttPhotoresistorEventListener(MqttPublisher& mqtt, PhotoresistorStatusCollector& statusCollector)
     : _mqtt(mqtt), _statusCollector(statusCollector) {}
 
 void MqttPhotoresistorEventListener::onValueChanged(uint16_t value) {
