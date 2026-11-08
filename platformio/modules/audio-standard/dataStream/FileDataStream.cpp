@@ -4,7 +4,7 @@
 
 FileDataStream::FileDataStream(const char* path) : _path(path) {}
 
-int FileDataStream::openStream() {
+int FileDataStream::openStream(int startOffset) {
   _file = LittleFS.open(_path, "r");
 
   // TODO check if file really exists
@@ -15,6 +15,11 @@ int FileDataStream::openStream() {
 
   size_t fileSize = _file.size();
   Serial.printf("File size: %i\n", fileSize);
+
+  if (startOffset > 0) {
+    _file.seek(startOffset);
+  }
+
   return fileSize;
 }
 

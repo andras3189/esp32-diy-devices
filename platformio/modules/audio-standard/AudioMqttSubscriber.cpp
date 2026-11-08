@@ -40,6 +40,12 @@ void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int 
     if (strcmp(command, "stop") == 0) {
       _audioModule.stop();
     }
+    if (strcmp(command, "pause") == 0) {
+      _audioModule.pause();
+    }
+    if (strcmp(command, "resume") == 0) {
+      _audioModule.resume();
+    }
   }
 
   if (strcmp(topic, _playFileTopic) == 0) {

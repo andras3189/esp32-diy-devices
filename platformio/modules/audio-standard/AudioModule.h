@@ -14,6 +14,7 @@ public:
   virtual void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) {}
   virtual void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) {}
   virtual void pause() {}
+  virtual void resume() {}
   virtual void stop() {}
   virtual void setVolume(uint8_t volume, int sinkIndex) {}
   virtual void increaseVolume(int sinkIndex) {}

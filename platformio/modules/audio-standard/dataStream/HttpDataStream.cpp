@@ -3,11 +3,19 @@
 HttpDataStream::HttpDataStream(const char* url) : _url(url) {
 }
 
-int HttpDataStream::openStream() {
+int HttpDataStream::openStream(int startOffset) {
   if (!_http.begin(_url)) {
     return 0;
   }
-  if (_http.GET() != HTTP_CODE_OK) {
+
+  if (startOffset > 0) {
+    char range[32];
+    snprintf(range, sizeof(range), "bytes=%u-", startOffset);
+    _http.addHeader("Range", range);
+  }
+
+  int httpCode = _http.GET();
+  if (httpCode != HTTP_CODE_OK && httpCode != HTTP_CODE_PARTIAL_CONTENT) {
     _http.end();
     return 0;
   }
@@ -23,7 +31,7 @@ int HttpDataStream::openStream() {
     return 0;
   }
   Serial.printf("http stream size = %i\n", len);
-  return len;
+  return (httpCode == HTTP_CODE_PARTIAL_CONTENT && len > 0) ? (len + startOffset) : len;
 }
 
 bool HttpDataStream::isConnected() {

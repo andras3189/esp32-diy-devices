@@ -144,14 +144,14 @@ void StandardAudioModule::loop() {
 // MAIN METHODS
 
 void StandardAudioModule::playFile(const char* path, int sinkIndex, uint64_t playStartTime) {
-  play(path, DownloadSource::FILE, sinkIndex, playStartTime);
+  play(path, DownloadSource::FILE, sinkIndex, playStartTime, false);
 }
 
 void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t playStartTime) {
-  play(url, DownloadSource::HOST, sinkIndex, playStartTime);
+  play(url, DownloadSource::HOST, sinkIndex, playStartTime, false);
 }
 
-void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime) {
+void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime, bool resume) {
   if (path == nullptr) {
     return;
   }
@@ -165,7 +165,9 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
     sinkIndex = SINK_COUNT - 1;
   }
   if ((_nextPlayingOnSink == -1 || _nextPlayingOnSink > sinkIndex) &&
-      (_playingOnSink == -1 || _playingOnSink > sinkIndex)) {
+      (_playState == AudioTaskState::STOPPED || _playingOnSink > sinkIndex)) {
+        // note: to protect the priority play during pause, use for the second part:
+        // (!_paused && _playState == AudioTaskState::STOPPED) || _playingOnSink > sinkIndex 
     strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
     _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
 
@@ -179,6 +181,8 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
     } else {
       _nextAudioFormat = AudioFormat::UNKNOWN;
     }
+    _nextResumeFromPause = resume;
+    _paused = false;
   }
 }
 
@@ -190,12 +194,14 @@ void StandardAudioModule::playNext() {
   _playingOnSink = _nextPlayingOnSink;
   _playStartTime = _nextPlayStartTime;
   _audioFormat = _nextAudioFormat;
+  _resumeFromPause = _nextResumeFromPause;
 
   _nextPathBuf[0] = '\0';
   _nextDownloadSource = DownloadSource::EMPTY;
   _nextPlayingOnSink = -1;
   _nextPlayStartTime = 0;
   _nextAudioFormat = AudioFormat::UNKNOWN;
+  _nextResumeFromPause = false;
 
   if (_downloadSource == DownloadSource::FILE) {
     _prebufferSize = _filePrebufferSize;
@@ -208,17 +214,39 @@ void StandardAudioModule::playNext() {
   _bufferReadState = BufferState::PROCESSING;
   _bufferWriteState = BufferState::PROCESSING;
 
-  drainRingBuffer();
+  if (!_resumeFromPause) {
+    drainRingBuffer();
+    _bufUsed = 0;
+    _fileSize = 0;
+    _bytesDownloaded = 0;
+  }
 
   xTaskNotifyGive(_downloadTaskHandle);
   xTaskNotifyGive(_audioTaskHandle);
 }
 
 void StandardAudioModule::pause() {
-  // no pause implenetation
+  if (_playState != AudioTaskState::RUNNING) {
+    return;
+  }
+  if (!_paused) {
+    stop();
+    _paused = true;
+  }
+}
+
+void StandardAudioModule::resume() {
+  if (_playState != AudioTaskState::STOPPED) {
+    return;
+  }
+  if (_paused) {
+    // play will set paused = false
+    play(_pathBuf, _downloadSource, _playingOnSink, 0, true);
+  }
 }
 
 void StandardAudioModule::stop() {
+  _paused = false;
   setPlayState(AudioTaskState::REQUEST_STOP);
   setDownloadState(DownloadTaskState::REQUEST_STOP);
 }
@@ -279,9 +307,6 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
   }
   if (validChange) {
-    if (_playState == AudioTaskState::STOPPED) {
-      _playingOnSink = -1;
-    }
 #if DEBUG_AUDIO == 1
     Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
 #endif
@@ -297,9 +322,6 @@ void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
     _eventListener->onDownloadStateChanged(DownloadTaskStateUtil::getTaskStateName(_downloadState));
   }
   if (validChange) {
-    if (_downloadState == DownloadTaskState::STOPPED) {
-      _downloadSource = DownloadSource::EMPTY;
-    }
 #if DEBUG_AUDIO == 1
     Serial.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
 #endif
@@ -321,7 +343,6 @@ void StandardAudioModule::downloadTask(void* arg) {
     }
 
     self->setDownloadState(DownloadTaskState::STARTING);
-    self->_fileSize = 0;
     vTaskDelay(pdMS_TO_TICKS(5));
 
     switch (self->_downloadSource) {
@@ -346,24 +367,26 @@ void StandardAudioModule::downloadTask(void* arg) {
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
-  int bytesRead = 0;
+  if (_resumeFromPause && _fileSize > 0 && _bytesDownloaded >= _fileSize) {
+    return;
+  }
   int zeroRead = 0;
   _lastDataAvailable = millis();
   unsigned long lastTaskDelay = millis();
 
-  _fileSize = dataStream.openStream();
+  _fileSize = dataStream.openStream(_bytesDownloaded);
   if (_fileSize == 0) {
     return;
   }
 
   setDownloadState(DownloadTaskState::RUNNING);
-  while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING && (_fileSize == -1 || bytesRead < _fileSize)) {
+  while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING && (_fileSize == -1 || _bytesDownloaded < _fileSize)) {
 
     size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
 
     if (ringBufferFreeSize > 0) {
       size_t br = readStreamChunk(dataStream, ringBufferFreeSize);
-      bytesRead += br;
+      _bytesDownloaded += br;
 
       if (br > 0) {
         _lastDataAvailable = millis();
@@ -466,8 +489,11 @@ void StandardAudioModule::audioTask(void* arg) {
     setPlayState(AudioTaskState::PREBUFFER);
     unsigned long waitStart = millis();
     while (true) {
-      int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-      if (ringBufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
+      int bufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+      if (_resumeFromPause) {
+        bufferAvailable += _bufUsed;
+      }
+      if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
           _playState == AudioTaskState::REQUEST_STOP) {
         break;
       }
@@ -528,11 +554,12 @@ void StandardAudioModule::audioTask(void* arg) {
 }
 
 void StandardAudioModule::playAudio(AudioDecoder& decoder) {
-  decoder.begin(_fileSize);
+  if (!_resumeFromPause) {
+    decoder.begin(_fileSize);
+  }
   int bytesToPlay = -1;
   int bytesPlayed = 0;
   int zeroRead = 0;
-  _bufUsed = 0;
 
   while (true) {
     bool writing = _bufferWriteState == BufferState::PROCESSING;

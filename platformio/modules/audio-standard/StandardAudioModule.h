@@ -28,6 +28,7 @@ public:
   void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) override;
   void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) override;
   void pause() override;
+  void resume() override;
   void stop() override;
   void setVolume(uint8_t volume, int sinkIndex) override;
   void increaseVolume(int sinkIndex) override;
@@ -71,7 +72,9 @@ private:
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile BufferState _bufferWriteState = BufferState::STOPPED;
   volatile BufferState _bufferReadState = BufferState::STOPPED;
+  bool _paused = false;
   volatile int _fileSize = 0;
+  volatile int _bytesDownloaded = 0;
   volatile uint8_t _volume[SINK_COUNT];
   uint8_t _startVolume[SINK_COUNT];
   uint8_t _targetVolume[SINK_COUNT];
@@ -121,6 +124,8 @@ private:
   int _nextPlayingOnSink = -1;
   volatile AudioFormat _audioFormat = AudioFormat::UNKNOWN;
   AudioFormat _nextAudioFormat = AudioFormat::UNKNOWN;
+  volatile bool _nextResumeFromPause = false;
+  bool _resumeFromPause = false;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
   unsigned long _lastDataAvailable = 0;
 
@@ -140,7 +145,7 @@ private:
   size_t readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload);
   void drainRingBuffer();
 
-  void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0);
+  void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0, bool resume = false);
   void playNext();
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);

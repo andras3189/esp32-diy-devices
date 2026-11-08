@@ -6,7 +6,7 @@ class FileDataStream : public DataStream {
 public:
     FileDataStream(const char* path);
 
-    int openStream() override;
+    int openStream(int startOffset) override;
     bool isConnected() override;
     size_t getAvailable() const override;
     int read(uint8_t* target, size_t bytesToRead) override;

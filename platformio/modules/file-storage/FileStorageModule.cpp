@@ -179,7 +179,7 @@ void FileStorageModule::runUpload() {
 
   HttpDataStream httpDataStream(_pendingUrl);
 
-  int contentLength = httpDataStream.openStream();
+  int contentLength = httpDataStream.openStream(0);
   if (contentLength == 0) {
     setResult(false);
     return;
