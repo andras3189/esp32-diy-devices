@@ -489,10 +489,7 @@ void StandardAudioModule::audioTask(void* arg) {
     setPlayState(AudioTaskState::PREBUFFER);
     unsigned long waitStart = millis();
     while (true) {
-      int bufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-      if (_resumeFromPause) {
-        bufferAvailable += _bufUsed;
-      }
+      int bufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) + _bufUsed;
       if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
           _playState == AudioTaskState::REQUEST_STOP) {
         break;
