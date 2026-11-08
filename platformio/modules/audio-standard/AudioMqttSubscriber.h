@@ -3,12 +3,12 @@
 #include <ArduinoJson.h>
 
 #include "AudioModule.h"
-#include "MqttModule.h"
+#include "MqttPublisher.h"
 #include "MqttSubscriber.h"
 
 class AudioMqttSubscriber : public MqttSubscriber {
 public:
-  explicit AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule);
+  explicit AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule);
 
   void setup(const char* baseTopic) override;
 
@@ -17,7 +17,7 @@ public:
   void mqttCallback(char* topic, byte* payload, unsigned int length) override;
 
 protected:
-  MqttModule& _mqttModule;
+  MqttPublisher& _mqttPublisher;
   AudioModule& _audioModule;
   const char* _baseTopic;
 

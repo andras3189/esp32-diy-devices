@@ -1,7 +1,7 @@
 #include "AudioMqttSubscriber.h"
 
-AudioMqttSubscriber::AudioMqttSubscriber(MqttModule& mqttModule, AudioModule& audioModule)
-    : _mqttModule(mqttModule), _audioModule(audioModule) {
+AudioMqttSubscriber::AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule)
+    : _mqttPublisher(mqttPublisher), _audioModule(audioModule) {
 }
 
 void AudioMqttSubscriber::setup(const char* baseTopic) {
