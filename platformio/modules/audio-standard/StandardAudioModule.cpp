@@ -166,8 +166,8 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
   }
   if ((_nextPlayingOnSink == -1 || _nextPlayingOnSink > sinkIndex) &&
       (_playState == AudioTaskState::STOPPED || _playingOnSink > sinkIndex)) {
-        // note: to protect the priority play during pause, use for the second part:
-        // (!_paused && _playState == AudioTaskState::STOPPED) || _playingOnSink > sinkIndex 
+    // note: to protect the priority play during pause, use for the second part:
+    // (!_paused && _playState == AudioTaskState::STOPPED) || _playingOnSink > sinkIndex
     strncpy(_nextPathBuf, path, PATH_MAX_LEN - 1);
     _nextPathBuf[PATH_MAX_LEN - 1] = '\0';
 
@@ -236,7 +236,7 @@ void StandardAudioModule::pause() {
 }
 
 void StandardAudioModule::resume() {
-  if (_playState != AudioTaskState::STOPPED) {
+  if (_playState != AudioTaskState::STOPPED || _downloadState != DownloadTaskState::STOPPED) {
     return;
   }
   if (_paused) {
