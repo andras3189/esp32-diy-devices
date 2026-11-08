@@ -4,8 +4,8 @@
 
 #include "GeneralEventListener.h"
 #include "MqttModule.h"
-#include "StatusCollector.h"
-#include "TelemetryCollector.h"
+#include "collector/StatusCollector.h"
+#include "collector/TelemetryCollector.h"
 
 class MqttGeneralEventListener : public GeneralEventListener {
 public:

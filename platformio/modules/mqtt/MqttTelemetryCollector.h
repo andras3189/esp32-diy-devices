@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "MqttModule.h"
-#include "TelemetryCollector.h"
+#include "collector/TelemetryCollector.h"
 
 class MqttTelemetryCollector : public TelemetryCollector {
 

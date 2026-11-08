@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "RgbLedModule.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class RgbLedStatusCollector : public StatusCollector {
 

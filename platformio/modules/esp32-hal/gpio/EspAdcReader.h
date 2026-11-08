@@ -1,6 +1,6 @@
 #pragma once
 
-#include "AdcReader.h"
+#include "gpio/AdcReader.h"
 #include <Arduino.h>
 
 class EspAdcReader : public AdcReader {

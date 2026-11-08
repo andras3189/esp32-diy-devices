@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "PhotoresistorModule.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class PhotoresistorStatusCollector : public StatusCollector {
 

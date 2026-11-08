@@ -2,7 +2,7 @@
 
 #include <ArduinoJson.h>
 
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 #include "SystemTimeModule.h"
 
 class SystemTimeStatusCollector : public StatusCollector {

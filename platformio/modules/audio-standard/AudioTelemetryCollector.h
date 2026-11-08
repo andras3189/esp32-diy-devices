@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "AudioModule.h"
-#include "TelemetryCollector.h"
+#include "collector/TelemetryCollector.h"
 
 class AudioTelemetryCollector : public TelemetryCollector {
 

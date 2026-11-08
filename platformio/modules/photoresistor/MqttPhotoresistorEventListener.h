@@ -1,6 +1,6 @@
 #pragma once
 
-#include "MqttPublisher.h"
+#include "mqtt/MqttPublisher.h"
 #include "PhotoresistorEventListener.h"
 #include "PhotoresistorStatusCollector.h"
 

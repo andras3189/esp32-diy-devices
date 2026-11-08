@@ -4,7 +4,7 @@
 #include <LittleFS.h>
 
 #include "FileStorageModule.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class FileStorageStatusCollector : public StatusCollector {
 public:

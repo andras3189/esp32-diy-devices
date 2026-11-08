@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "AudioModule.h"
-#include "MqttPublisher.h"
+#include "mqtt/MqttPublisher.h"
 #include "MqttSubscriber.h"
 
 class AudioMqttSubscriber : public MqttSubscriber {

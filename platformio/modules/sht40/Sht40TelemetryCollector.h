@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "Sht40Module.h"
-#include "TelemetryCollector.h"
+#include "collector/TelemetryCollector.h"
 
 class Sht40TelemetryCollector : public TelemetryCollector {
 

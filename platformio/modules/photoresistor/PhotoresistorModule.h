@@ -2,11 +2,11 @@
 
 #include <cmath>
 
-#include "AdcReader.h"
-#include "Logger.h"
+#include "gpio/AdcReader.h"
+#include "log/Logger.h"
 #include "PhotoresistorConfig.h"
 #include "PhotoresistorEventListener.h"
-#include "TimeProvider.h"
+#include "time/TimeProvider.h"
 
 class PhotoresistorModule {
 public:

@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "AudioModule.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class AudioStatusCollector : public StatusCollector {
 

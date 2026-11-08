@@ -76,9 +76,9 @@
 
 #include <esp_system.h>
 
-#include "EspAdcReader.h"
-#include "EspSerialLogger.h"
-#include "EspTimeProvider.h"
+#include "gpio/EspAdcReader.h"
+#include "log/EspSerialLogger.h"
+#include "time/EspTimeProvider.h"
 
 #if NEOPIXEL == 1
 #include "MqttRgbLedEventListener.h"

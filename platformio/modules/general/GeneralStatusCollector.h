@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 #include <esp_system.h>
 
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class GeneralStatusCollector : public StatusCollector {
 

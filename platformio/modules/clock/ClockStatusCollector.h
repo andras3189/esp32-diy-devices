@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "ClockModule.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class ClockStatusCollector : public StatusCollector {
 

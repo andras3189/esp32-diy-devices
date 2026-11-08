@@ -2,7 +2,7 @@
 
 #include <ArduinoJson.h>
 
-#include "TelemetryCollector.h"
+#include "collector/TelemetryCollector.h"
 
 class GeneralTelemetryCollector : public TelemetryCollector {
 

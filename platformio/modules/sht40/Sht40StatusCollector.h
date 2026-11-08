@@ -3,7 +3,7 @@
 #include <ArduinoJson.h>
 
 #include "Sht40Module.h"
-#include "StatusCollector.h"
+#include "collector/StatusCollector.h"
 
 class Sht40StatusCollector : public StatusCollector {
 

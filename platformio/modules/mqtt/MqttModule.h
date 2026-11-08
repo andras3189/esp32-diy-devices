@@ -8,7 +8,7 @@
 #include <LittleFS.h>
 
 #include "MqttConfig.h"
-#include "MqttPublisher.h"
+#include "mqtt/MqttPublisher.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096

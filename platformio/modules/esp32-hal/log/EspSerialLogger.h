@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Logger.h"
+#include "log/Logger.h"
 #include <Arduino.h>
 
 class EspSerialLogger : public Logger {
