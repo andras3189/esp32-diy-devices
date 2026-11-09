@@ -1,7 +1,7 @@
 #include "AudioMqttSubscriber.h"
 
-AudioMqttSubscriber::AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule)
-    : _mqttPublisher(mqttPublisher), _audioModule(audioModule) {
+AudioMqttSubscriber::AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule, Logger& logger)
+    : _mqttPublisher(mqttPublisher), _audioModule(audioModule), _logger(logger) {
 }
 
 void AudioMqttSubscriber::setup(const char* baseTopic) {
@@ -23,13 +23,13 @@ void AudioMqttSubscriber::getTopics(const char*** topics, size_t* count) {
 void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _generalCommandTopic) == 0) {
     if (length == 0) {
-      Serial.println("Error: General command: empty payload");
+      _logger.println("Error: General command: empty payload");
       return;
     }
 
     const size_t maxLength = 32;
     if (length >= maxLength) {
-      Serial.println("Error: General command: Payload too long");
+      _logger.println("Error: General command: Payload too long");
       return;
     }
 
@@ -50,13 +50,13 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
 
   if (strcmp(topic, _playFileTopic) == 0) {
     if (length == 0) {
-      Serial.println("Error: Play audio: empty payload");
+      _logger.println("Error: Play audio: empty payload");
       return;
     }
 
     const size_t maxLength = 512;
     if (length >= maxLength) {
-      Serial.println("Error: Play audio: Payload too long");
+      _logger.println("Error: Play audio: Payload too long");
       return;
     }
 
@@ -67,32 +67,32 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, payloadStr);
     if (error) {
-      Serial.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
+      _logger.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
       return;
     }
 
     const char* path = doc["path"];
     if (!path) {
-      Serial.println("Error: Play audio: missing 'path' field");
+      _logger.println("Error: Play audio: missing 'path' field");
       return;
     }
 
     int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
 
-    Serial.printf("Playing file: %s on Sink: %d, startAt: %llu\n", path, sinkIndex, (uint64_t)playStartTime);
+    _logger.printf("Playing file: %s on Sink: %d, startAt: %llu\n", path, sinkIndex, (uint64_t)playStartTime);
 
     _audioModule.playFile(path, sinkIndex, playStartTime);
   }
   if (strcmp(topic, _playHostTopic) == 0) {
     if (length == 0) {
-      Serial.println("Error: Play audio: empty payload");
+      _logger.println("Error: Play audio: empty payload");
       return;
     }
 
     const size_t maxLength = 512;
     if (length >= maxLength) {
-      Serial.println("Error: Play audio: Payload too long");
+      _logger.println("Error: Play audio: Payload too long");
       return;
     }
 
@@ -103,32 +103,32 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
     JsonDocument doc;
     DeserializationError error = deserializeJson(doc, payloadStr);
     if (error) {
-      Serial.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
+      _logger.printf("Error: Play audio: JSON parse failed: %s\n", error.c_str());
       return;
     }
 
     const char* url = doc["url"];
     if (!url) {
-      Serial.println("Error: Play audio: missing 'url' field");
+      _logger.println("Error: Play audio: missing 'url' field");
       return;
     }
 
     int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
 
-    Serial.printf("Playing file from url: %s on Sink: %d, startAt: %llu\n", url, sinkIndex, (uint64_t)playStartTime);
+    _logger.printf("Playing file from url: %s on Sink: %d, startAt: %llu\n", url, sinkIndex, (uint64_t)playStartTime);
 
     _audioModule.playHost(url, sinkIndex, playStartTime);
   }
   if (strncmp(topic, _setVolumeTopic, strlen(_setVolumeTopic)) == 0) {
     if (length == 0) {
-      Serial.println("Error: Set volume: empty payload");
+      _logger.println("Error: Set volume: empty payload");
       return;
     }
 
     const size_t maxLength = 5;
     if (length >= maxLength) {
-      Serial.println("Error: Set volume: Value too long");
+      _logger.println("Error: Set volume: Value too long");
       return;
     }
 

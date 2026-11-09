@@ -238,8 +238,8 @@ StandardAudioConfig audioConfig{
     .sdPin = AUDIO_SD_PIN,
     .volumeChangeDurationMs = volumeChangeDurationMs};
 StandardAudioModule audioModule(audioConfig);
-AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule);
-AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule);
+AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
+AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);
 AudioTelemetryCollector audioTelemetryCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);

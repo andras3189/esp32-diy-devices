@@ -5,10 +5,11 @@
 #include "AudioModule.h"
 #include "mqtt/MqttPublisher.h"
 #include "mqtt/MqttSubscriber.h"
+#include "log/Logger.h"
 
 class AudioMqttSubscriber : public MqttSubscriber {
 public:
-  explicit AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule);
+  explicit AudioMqttSubscriber(MqttPublisher& mqttPublisher, AudioModule& audioModule, Logger& logger);
 
   void setup(const char* baseTopic) override;
 
@@ -19,6 +20,7 @@ public:
 protected:
   MqttPublisher& _mqttPublisher;
   AudioModule& _audioModule;
+  Logger& _logger;
   const char* _baseTopic;
 
   static constexpr size_t MAX_TOPICS = 5; // change this when adding new topics which are subscribed
