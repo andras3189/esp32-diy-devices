@@ -12,7 +12,7 @@ public:
 
   void getTopics(const char*** topics, size_t* count) override;
 
-  void mqttCallback(char* topic, byte* payload, unsigned int length) override;
+  void mqttCallback(char* topic, uint8_t* payload, unsigned int length) override;
 
 protected:
   MqttModule& _mqttModule;

@@ -17,7 +17,7 @@ void FileStorageMqttSubscriber::getTopics(const char*** topics, size_t* count) {
   *topics = _topics;
 }
 
-void FileStorageMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+void FileStorageMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _commandTopic) != 0) {
     return;
   }

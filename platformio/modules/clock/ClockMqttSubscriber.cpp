@@ -16,7 +16,7 @@ void ClockMqttSubscriber::getTopics(const char*** topics, size_t* count) {
   *topics = _topics;
 }
 
-void ClockMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+void ClockMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _brightnessTopic) == 0) {
     char buf[16];
     if (length >= sizeof(buf)) {

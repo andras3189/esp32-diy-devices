@@ -568,7 +568,7 @@ void setupMqttTopics() {
   mqttModule.addTopics(generalTopics, generalTopicCount);
 }
 
-void mqttCallback(char* topic, byte* payload, unsigned int length) {
+void mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
 #if CLOCK_MODULE_ENABLED == 1
   clockMqttSubscriber.mqttCallback(topic, payload, length);
 #endif

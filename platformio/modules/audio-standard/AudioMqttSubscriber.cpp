@@ -20,7 +20,7 @@ void AudioMqttSubscriber::getTopics(const char*** topics, size_t* count) {
   *topics = _topics;
 }
 
-void AudioMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _generalCommandTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: General command: empty payload");

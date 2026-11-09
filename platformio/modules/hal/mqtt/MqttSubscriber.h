@@ -1,5 +1,7 @@
 #pragma once
-#include <Arduino.h>
+
+#include <stdint.h>
+#include <stdlib.h>
 
 class MqttSubscriber {
 public:
@@ -9,5 +11,5 @@ public:
 
   virtual void getTopics(const char*** topics, size_t* count) = 0;
 
-  virtual void mqttCallback(char* topic, byte* payload, unsigned int length) = 0;
+  virtual void mqttCallback(char* topic, uint8_t* payload, unsigned int length) = 0;
 };

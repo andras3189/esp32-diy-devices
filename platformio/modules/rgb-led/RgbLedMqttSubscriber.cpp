@@ -19,7 +19,7 @@ void RgbLedMqttSubscriber::getTopics(const char*** topics, size_t* count) {
   *topics = _topics;
 }
 
-void RgbLedMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+void RgbLedMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _setOfflineBrightnessTopic) == 0) {
     if (length == 0) {
       Serial.println("Error: Rgb led: Empty payload");

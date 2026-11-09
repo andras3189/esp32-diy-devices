@@ -16,7 +16,7 @@ void GeneralMqttSubscriber::getTopics(const char*** topics, size_t* count) {
   *topics = _topics;
 }
 
-void GeneralMqttSubscriber::mqttCallback(char* topic, byte* payload, unsigned int length) {
+void GeneralMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _commandTopic) == 0) {
     char buf[32];
 
