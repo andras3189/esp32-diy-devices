@@ -3,8 +3,8 @@
 
 #include "MqttAudioEventListener.h"
 
-MqttAudioEventListener::MqttAudioEventListener(MqttModule& mqtt, AudioStatusCollector& audioStatusCollector)
-    : _mqttModule(mqtt), _audioStatusCollector(audioStatusCollector) {}
+MqttAudioEventListener::MqttAudioEventListener(MqttPublisher& mqttPublisher, AudioStatusCollector& audioStatusCollector)
+    : _mqttPublisher(mqttPublisher), _audioStatusCollector(audioStatusCollector) {}
 
 void MqttAudioEventListener::loop() {
   if (sendStatusUpdateScheduled && nextStatusUpdateMillis < millis()) {
@@ -36,5 +36,5 @@ void MqttAudioEventListener::sendStatusUpdate() {
 
   char statusPayload[256];
   serializeJson(doc, statusPayload);
-  _mqttModule.sendMqttMessageSilent("status", statusPayload);
+  _mqttPublisher.sendMqttMessageSilent("status", statusPayload);
 }
