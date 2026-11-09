@@ -1,6 +1,5 @@
 #pragma once
 
-#include <FS.h>
 #include <Preferences.h>
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
