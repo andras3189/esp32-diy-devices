@@ -1,5 +1,5 @@
 #pragma once
-#include "DataStream.h"
+#include "dataStream/DataStream.h"
 #include <FS.h>
 
 class FileDataStream : public DataStream {

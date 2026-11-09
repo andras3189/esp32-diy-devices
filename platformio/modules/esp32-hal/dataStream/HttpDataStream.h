@@ -1,6 +1,6 @@
 #pragma once
 
-#include "DataStream.h"
+#include "dataStream/DataStream.h"
 
 #include <WiFi.h>
 #include <HTTPClient.h>

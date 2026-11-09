@@ -1,6 +1,6 @@
 #include "FileStorageModule.h"
 
-#include "../audio-standard/dataStream/HttpDataStream.h"
+#include "dataStream/HttpDataStream.h"
 
 FileStorageModule::FileStorageModule() {
   _pendingUrl[0] = '\0';
