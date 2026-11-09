@@ -20,7 +20,7 @@
 class StandardAudioModule : public AudioModule {
 public:
   StandardAudioModule(const StandardAudioConfig& config);
-  void setup();
+  virtual void setup();
   void loop();
   void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) override;
   void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) override;

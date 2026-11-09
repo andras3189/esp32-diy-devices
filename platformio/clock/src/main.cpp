@@ -125,9 +125,9 @@
 #include "AudioMqttSubscriber.h"
 #include "AudioStatusCollector.h"
 #include "AudioTelemetryCollector.h"
+#include "Esp32StandardAudioModule.h"
 #include "MqttAudioEventListener.h"
 #include "StandardAudioConfig.h"
-#include "StandardAudioModule.h"
 
 #include "FileStorageModule.h"
 #include "FileStorageMqttSubscriber.h"
@@ -237,7 +237,7 @@ StandardAudioConfig audioConfig{
     .lrcPin = AUDIO_LRC_PIN,
     .sdPin = AUDIO_SD_PIN,
     .volumeChangeDurationMs = volumeChangeDurationMs};
-StandardAudioModule audioModule(audioConfig);
+Esp32StandardAudioModule audioModule(audioConfig);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);

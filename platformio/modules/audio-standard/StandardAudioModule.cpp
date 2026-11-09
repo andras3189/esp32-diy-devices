@@ -1,7 +1,5 @@
 #include "StandardAudioModule.h"
 
-#include <LittleFS.h>
-
 #include "dataStream/FileDataStream.h"
 #include "dataStream/HttpDataStream.h"
 
@@ -99,8 +97,6 @@ void StandardAudioModule::setup() {
   if (_filePrebufferSize > RING_BUF_SIZE) {
     _filePrebufferSize = RING_BUF_SIZE;
   }
-
-  LittleFS.begin();
 }
 
 void StandardAudioModule::loop() {
