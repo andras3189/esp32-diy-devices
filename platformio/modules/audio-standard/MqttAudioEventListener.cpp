@@ -3,11 +3,12 @@
 
 #include "MqttAudioEventListener.h"
 
-MqttAudioEventListener::MqttAudioEventListener(MqttPublisher& mqttPublisher, AudioStatusCollector& audioStatusCollector)
-    : _mqttPublisher(mqttPublisher), _audioStatusCollector(audioStatusCollector) {}
+MqttAudioEventListener::MqttAudioEventListener(MqttPublisher& mqttPublisher, AudioStatusCollector& audioStatusCollector,
+                                               TimeProvider& timeProvider)
+    : _mqttPublisher(mqttPublisher), _audioStatusCollector(audioStatusCollector), _timeProvider(timeProvider) {}
 
 void MqttAudioEventListener::loop() {
-  if (sendStatusUpdateScheduled && nextStatusUpdateMillis < millis()) {
+  if (sendStatusUpdateScheduled && nextStatusUpdateMillis < _timeProvider.millis()) {
     sendStatusUpdateScheduled = false;
     sendStatusUpdate();
   }
@@ -25,7 +26,7 @@ void MqttAudioEventListener::onVolumeChanged(uint8_t volume, int sinkIndex) {
 }
 
 void MqttAudioEventListener::scheduleSendStatusUpdate() {
-  nextStatusUpdateMillis = millis() + statusUpdateDebounceMs;
+  nextStatusUpdateMillis = _timeProvider.millis() + statusUpdateDebounceMs;
   sendStatusUpdateScheduled = true;
 }
 

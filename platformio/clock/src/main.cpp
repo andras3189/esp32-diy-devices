@@ -242,7 +242,7 @@ AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);
 AudioTelemetryCollector audioTelemetryCollector(audioModule);
-MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector);
+MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector, timeProvider);
 
 // file storage module
 FileStorageModule fileStorageModule;
