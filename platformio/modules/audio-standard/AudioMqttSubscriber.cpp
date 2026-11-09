@@ -149,7 +149,7 @@ int AudioMqttSubscriber::getSinkIndex(const char* topic, const char* baseTopic) 
     return -1;
   }
 
-  char* lastSlash = strrchr(topic, '/');
+  const char* lastSlash = strrchr(topic, '/');
   if (lastSlash && (lastSlash > topic + strlen(baseTopic) - 1)) {
     return atoi(lastSlash + 1);
   }
