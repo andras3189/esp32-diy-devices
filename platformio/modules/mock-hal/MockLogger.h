@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Logger.h"
+#include "log/Logger.h"
 #include <gmock/gmock.h>
 
 class MockLogger : public Logger {

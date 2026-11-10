@@ -1,7 +1,7 @@
 #pragma once
 
 #include <gmock/gmock.h>
-#include "AdcReader.h"
+#include "gpio/AdcReader.h"
 
 class MockAdcReader : public AdcReader {
 public:
