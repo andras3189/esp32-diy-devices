@@ -15,6 +15,7 @@ public:
 
   void begin(size_t totalBytes = 0) override;
   DecodeResult decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) override;
+  const char* getSupportedExtension() const override { return ".wav"; }
 
   const WavHeader& getHeader() const { return _header; }
   bool isHeaderParsed() const { return _headerParsed; }

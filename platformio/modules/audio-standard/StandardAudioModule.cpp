@@ -136,6 +136,29 @@ void StandardAudioModule::loop() {
 
 // MAIN METHODS
 
+void StandardAudioModule::addDecoder(AudioDecoder& decoder) {
+  if (_decoderCount < MAX_DECODERS) {
+    _decoders[_decoderCount++] = &decoder;
+  }
+}
+
+AudioDecoder* StandardAudioModule::findDecoder(const char* path) const {
+  if (path == nullptr) {
+    return nullptr;
+  }
+  size_t pathLen = strlen(path);
+  for (size_t i = 0; i < _decoderCount; i++) {
+    if (_decoders[i] != nullptr) {
+      const char* ext = _decoders[i]->getSupportedExtension();
+      size_t extLen = strlen(ext);
+      if (pathLen >= extLen && strcasecmp(path + pathLen - extLen, ext) == 0) {
+        return _decoders[i];
+      }
+    }
+  }
+  return nullptr;
+}
+
 void StandardAudioModule::playFile(const char* path, int sinkIndex, uint64_t playStartTime) {
   play(path, DownloadSource::FILE, sinkIndex, playStartTime, false);
 }
@@ -145,13 +168,9 @@ void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t play
 }
 
 void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime, bool resume) {
-  if (path == nullptr) {
-    return;
-  }
-
-  size_t len = strlen(path);
-  if (len < 4 || (strcasecmp(path + len - 4, ".wav") != 0 && strcasecmp(path + len - 4, ".mp3") != 0)) {
-    Serial.println("Error: Only wav and mp3 files are supported");
+  AudioDecoder* decoder = findDecoder(path);
+  if (decoder == nullptr) {
+    Serial.println("Error: Unsupported audio format");
     return;
   }
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
@@ -167,13 +186,7 @@ void StandardAudioModule::play(const char* path, const DownloadSource downloadSo
     _nextDownloadSource = downloadSource;
     _nextPlayingOnSink = sinkIndex;
     _nextPlayStartTime = playStartTime;
-    if (strcasecmp(path + len - 4, ".wav") == 0) {
-      _nextAudioFormat = AudioFormat::WAV;
-    } else if (strcasecmp(path + len - 4, ".mp3") == 0) {
-      _nextAudioFormat = AudioFormat::MP3;
-    } else {
-      _nextAudioFormat = AudioFormat::UNKNOWN;
-    }
+    _nextDecoder = decoder;
     _nextResumeFromPause = resume;
     _paused = false;
   }
@@ -186,14 +199,14 @@ void StandardAudioModule::playNext() {
   _downloadSource = _nextDownloadSource;
   _playingOnSink = _nextPlayingOnSink;
   _playStartTime = _nextPlayStartTime;
-  _audioFormat = _nextAudioFormat;
+  _decoder = _nextDecoder;
   _resumeFromPause = _nextResumeFromPause;
 
   _nextPathBuf[0] = '\0';
   _nextDownloadSource = DownloadSource::EMPTY;
   _nextPlayingOnSink = -1;
   _nextPlayStartTime = 0;
-  _nextAudioFormat = AudioFormat::UNKNOWN;
+  _nextDecoder = nullptr;
   _nextResumeFromPause = false;
 
   if (_downloadSource == DownloadSource::FILE) {
@@ -505,10 +518,8 @@ void StandardAudioModule::audioTask(void* arg) {
 
     setPlayState(AudioTaskState::RUNNING);
 
-    if (_audioFormat == AudioFormat::WAV) {
-      self->playAudio(_wavDecoder);
-    } else if (_audioFormat == AudioFormat::MP3) {
-      self->playAudio(_mp3Decoder);
+    if (_decoder != nullptr) {
+      self->playAudio(*_decoder);
     }
 
     // dma_desc_num * dma_frame_num * bytes per frame

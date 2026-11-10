@@ -23,4 +23,5 @@ public:
 
   virtual DecodeResult decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) = 0;
 
+  virtual const char* getSupportedExtension() const = 0;
 };

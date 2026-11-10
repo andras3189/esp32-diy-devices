@@ -15,15 +15,14 @@
 #include "types/DownloadTaskState.h"
 #include "types/DownloadSource.h"
 #include "types/BufferState.h"
-#include "types/AudioFormat.h"
 #include "decoder/AudioDecoder.h"
-#include "decoder/WavDecoder.h"
-#include "decoder/Mp3Decoder.h"
+
 class StandardAudioModule : public AudioModule {
 public:
   StandardAudioModule(const StandardAudioConfig& config);
   virtual void setup();
   void loop();
+  void addDecoder(AudioDecoder& decoder);
   void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) override;
   void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) override;
   void pause() override;
@@ -105,7 +104,7 @@ private:
   static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 8192; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
   static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 4096; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
 #endif
-  static constexpr size_t PCM_OUT_BUF_SIZE = Mp3Decoder::MAX_PCM_BYTES_PER_FRAME; // min. 4608 B (1152 samples * 2 ch * 2 B)
+  static constexpr size_t PCM_OUT_BUF_SIZE = 4608; // min. 4608 B for mp3 (1152 samples * 2 ch * 2 B)
   size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
   size_t _filePrebufferSize = DEFAULT_FILE_PREBUFFER_SIZE;
   size_t _prebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
@@ -127,19 +126,21 @@ private:
   DownloadSource _nextDownloadSource = DownloadSource::EMPTY;
   volatile int _playingOnSink = -1;
   int _nextPlayingOnSink = -1;
-  volatile AudioFormat _audioFormat = AudioFormat::UNKNOWN;
-  AudioFormat _nextAudioFormat = AudioFormat::UNKNOWN;
+  AudioDecoder* _decoder = nullptr;
+  AudioDecoder* _nextDecoder = nullptr;
   volatile bool _nextResumeFromPause = false;
   bool _resumeFromPause = false;
   const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
   unsigned long _lastDataAvailable = 0;
 
-  WavDecoder _wavDecoder;
-  Mp3Decoder _mp3Decoder;
+  static constexpr size_t MAX_DECODERS = 4;
+  AudioDecoder* _decoders[MAX_DECODERS] = {nullptr};
+  size_t _decoderCount = 0;
 
   uint32_t _sampleRate = 48000;
   uint8_t _channels = 2;
 
+  AudioDecoder* findDecoder(const char* path) const;
   void setPlayState(AudioTaskState playState);
   void setDownloadState(DownloadTaskState downloadState);
 

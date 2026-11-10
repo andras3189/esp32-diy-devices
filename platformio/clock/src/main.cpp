@@ -128,6 +128,8 @@
 #include "Esp32StandardAudioModule.h"
 #include "MqttAudioEventListener.h"
 #include "StandardAudioConfig.h"
+#include "decoder/Mp3Decoder.h"
+#include "decoder/WavDecoder.h"
 
 #include "FileStorageModule.h"
 #include "FileStorageMqttSubscriber.h"
@@ -231,6 +233,8 @@ MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photor
 #endif
 
 // audio module
+WavDecoder wavDecoder;
+Mp3Decoder mp3Decoder;
 StandardAudioConfig audioConfig{
     .doutPin = AUDIO_DOUT_PIN,
     .bclkPin = AUDIO_BCLK_PIN,
@@ -407,6 +411,8 @@ void setup() {
 #endif
 
   // audio
+  audioModule.addDecoder(wavDecoder);
+  audioModule.addDecoder(mp3Decoder);
   audioModule.setup();
   audioModule.setEventListener(&audioEventListener);
 
