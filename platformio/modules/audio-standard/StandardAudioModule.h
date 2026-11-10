@@ -1,5 +1,7 @@
 #pragma once
 
+#include <memory>
+
 #include <Preferences.h>
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
@@ -58,6 +60,9 @@ public:
   bool isPaused() const override {
     return _paused;
   }
+
+protected:
+  virtual std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) = 0;
 
 private:
   static constexpr int SINK_COUNT = 10;

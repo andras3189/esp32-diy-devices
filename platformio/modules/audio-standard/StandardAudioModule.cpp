@@ -1,8 +1,5 @@
 #include "StandardAudioModule.h"
 
-#include "dataStream/FileDataStream.h"
-#include "dataStream/HttpDataStream.h"
-
 static const uint16_t volumeLUT[101] = {
     0, 6, 26, 58, 104, 163, 235, 321, 419, 530,
     655, 792, 943, 1107, 1284, 1474, 1677, 1893, 2123, 2365,
@@ -341,20 +338,9 @@ void StandardAudioModule::downloadTask(void* arg) {
     self->setDownloadState(DownloadTaskState::STARTING);
     vTaskDelay(pdMS_TO_TICKS(5));
 
-    switch (self->_downloadSource) {
-    case DownloadSource::FILE: {
-      FileDataStream fileDataStream(_pathBuf);
-      self->downloadFromStream(fileDataStream);
-      break;
-    }
-    case DownloadSource::HOST: {
-      HttpDataStream httpDataStream(_pathBuf);
-      self->downloadFromStream(httpDataStream);
-      break;
-    }
-    case DownloadSource::EMPTY: {
-      break;
-    }
+    std::unique_ptr<DataStream> dataStream = self->createDataStream(self->_downloadSource, _pathBuf);
+    if (dataStream != nullptr) {
+      self->downloadFromStream(*dataStream);
     }
 
     self->setDownloadState(DownloadTaskState::STOPPED);

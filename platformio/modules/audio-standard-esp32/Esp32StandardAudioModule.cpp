@@ -2,7 +2,22 @@
 
 #include <LittleFS.h>
 
+#include "dataStream/FileDataStream.h"
+#include "dataStream/HttpDataStream.h"
+
 void Esp32StandardAudioModule::setup() {
   StandardAudioModule::setup();
   LittleFS.begin();
+}
+
+std::unique_ptr<DataStream> Esp32StandardAudioModule::createDataStream(DownloadSource source, const char* path) {
+  switch (source) {
+  case DownloadSource::FILE:
+    return std::make_unique<FileDataStream>(path);
+  case DownloadSource::HOST:
+    return std::make_unique<HttpDataStream>(path);
+  case DownloadSource::EMPTY:
+  default:
+    return nullptr;
+  }
 }
