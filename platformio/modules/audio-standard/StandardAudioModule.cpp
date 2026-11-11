@@ -102,14 +102,14 @@ void StandardAudioModule::loop() {
 
       if (elapsed >= _config.volumeChangeDurationMs) {
         _volume[i] = _targetVolume[i];
-        // Serial.printf("volume = %u\n", _volume[i]);
+        // _logger.printf("volume = %u\n", _volume[i]);
       } else {
         int32_t totalChange = (int32_t)_targetVolume[i] - _startVolume[i];
         int32_t currentOffset = (totalChange * (int32_t)elapsed) / (int32_t)_config.volumeChangeDurationMs;
 
         _volume[i] = (uint8_t)(_startVolume[i] + currentOffset);
         // if (currentOffset != 0) {
-        //   Serial.printf("volume = %u\n", _volume[i]);
+        //   _logger.printf("volume = %u\n", _volume[i]);
         // }
       }
     }
@@ -161,7 +161,7 @@ void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t play
 void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime, bool resume) {
   AudioDecoder* decoder = findDecoder(path);
   if (decoder == nullptr) {
-    Serial.println("Error: Unsupported audio format");
+    _logger.println("Error: Unsupported audio format");
     return;
   }
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
@@ -276,7 +276,7 @@ void StandardAudioModule::setVolume(uint8_t volume, int sinkIndex) {
   char volKey[10];
   snprintf(volKey, sizeof(volKey), "volume%d", sinkIndex);
   _preferences.putUInt(volKey, _targetVolume[sinkIndex]);
-  Serial.printf("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
+  _logger.printf("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
 }
 
 void StandardAudioModule::increaseVolume(int sinkIndex) {
@@ -305,7 +305,7 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
   }
   if (validChange) {
 #if DEBUG_AUDIO == 1
-    Serial.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
+    _logger.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
 #endif
   }
 }
@@ -320,7 +320,7 @@ void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
   }
   if (validChange) {
 #if DEBUG_AUDIO == 1
-    Serial.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
+    _logger.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
 #endif
   }
 }
@@ -417,7 +417,7 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBy
   getRingBuffer().write(_inBuf, bytesRead, 100);
 
 #if DEBUG_RING_BUFFER == 1
-  Serial.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
+  _logger.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
 #endif
   return (size_t)bytesRead;
 }
@@ -432,7 +432,7 @@ void StandardAudioModule::drainRingBuffer() {
   size_t freeSizeAtEnd = getRingBuffer().getFreeSize();
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
   unsigned long endMs = millis();
-  Serial.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
+  _logger.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
                 RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
@@ -452,8 +452,8 @@ void StandardAudioModule::audioTask(void* arg) {
     }
 
 #if DEBUG_AUDIO == 1
-    Serial.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
-    Serial.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
+    _logger.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
+    _logger.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
 
     // wait for prebuffer
@@ -468,7 +468,7 @@ void StandardAudioModule::audioTask(void* arg) {
       vTaskDelay(pdMS_TO_TICKS(50));
     }
     unsigned long waitEnd = millis();
-    Serial.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
+    _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
     // wait for playStartTime
     if (_playStartTime != 0) {
@@ -481,7 +481,7 @@ void StandardAudioModule::audioTask(void* arg) {
           setPlayState(AudioTaskState::WAITING);
           unsigned long startMillis = millis();
 #if DEBUG_AUDIO == 1
-          Serial.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
+          _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
                         currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
 #endif
           while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
@@ -635,7 +635,7 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
 #endif
 
 #if DEBUG_RING_BUFFER == 1
-  Serial.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", totalBytesRead, available, ringBufferAvailable);
+  _logger.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", totalBytesRead, available, ringBufferAvailable);
 #endif
 
   return totalBytesRead;
@@ -651,11 +651,11 @@ void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLef
   if (bytesLeftToPlay != -1 && bytesLeftToPlay <= (int)MAX_FADE) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
-    // Serial.printf("Fade out from %i bytes\n", fadeCount);
+    // _logger.printf("Fade out from %i bytes\n", fadeCount);
   } else if (bytesPlayed <= (int)MAX_FADE) {
     fadeCount = bytesPlayed;
     fadeIn = true;
-    // Serial.printf("Fade in from %i bytes\n", fadeCount);
+    // _logger.printf("Fade in from %i bytes\n", fadeCount);
   }
 
   // shiftAmount == log(2, MAX_FADE)
