@@ -14,12 +14,13 @@
 #include "types/DownloadSource.h"
 #include "types/BufferState.h"
 #include "decoder/AudioDecoder.h"
+#include "log/Logger.h"
 #include "output/AudioOutput.h"
 #include "ringBuffer/RingBuffer.h"
 
 class StandardAudioModule : public AudioModule {
 public:
-  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output);
+  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, Logger& logger);
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
@@ -64,6 +65,8 @@ protected:
   virtual std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) = 0;
   virtual RingBuffer& getRingBuffer() = 0;
   virtual const RingBuffer& getRingBuffer() const = 0;
+
+  Logger& _logger;
 
 private:
   static constexpr int SINK_COUNT = 10;

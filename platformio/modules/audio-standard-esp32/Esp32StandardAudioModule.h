@@ -7,7 +7,8 @@
 
 class Esp32StandardAudioModule : public StandardAudioModule {
 public:
-  using StandardAudioModule::StandardAudioModule;
+  Esp32StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, Logger& logger)
+      : StandardAudioModule(config, output, logger), _ringBuffer(logger) {}
   void setup() override;
 
 protected:

@@ -24,8 +24,8 @@ static inline uint64_t getCurrentMs() {
   return static_cast<uint64_t>(tv.tv_sec) * 1000ULL + (tv.tv_usec / 1000);
 }
 
-StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output)
-    : _config(config), _output(output) {
+StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, Logger& logger)
+    : _logger(logger), _config(config), _output(output) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);

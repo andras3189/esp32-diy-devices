@@ -2,10 +2,13 @@
 
 #include <freertos/ringbuf.h>
 
+#include "log/Logger.h"
 #include "ringBuffer/RingBuffer.h"
 
 class EspRingBuffer : public RingBuffer {
 public:
+  explicit EspRingBuffer(Logger& logger) : _logger(logger) {}
+
   bool create(size_t size) override;
   bool drain() override;
   bool write(const uint8_t* inBuf, size_t bytesToWrite, int ms) override;
@@ -14,6 +17,7 @@ public:
 
 private:
   const size_t DRAIN_BUF_SIZE = 4096;
-  RingbufHandle_t _buf_handle;
+  Logger& _logger;
+  RingbufHandle_t _buf_handle = nullptr;
   size_t _size = 0;
 };

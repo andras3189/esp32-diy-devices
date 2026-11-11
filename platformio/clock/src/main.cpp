@@ -236,13 +236,15 @@ MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photor
 // audio module
 WavDecoder wavDecoder;
 Mp3Decoder mp3Decoder;
-I2SAudioOutput audioOutput(I2SAudioOutputConfig{
-    .doutPin = AUDIO_DOUT_PIN,
-    .bclkPin = AUDIO_BCLK_PIN,
-    .lrcPin = AUDIO_LRC_PIN,
-    .sdPin = AUDIO_SD_PIN});
+I2SAudioOutput audioOutput(
+    I2SAudioOutputConfig{
+        .doutPin = AUDIO_DOUT_PIN,
+        .bclkPin = AUDIO_BCLK_PIN,
+        .lrcPin = AUDIO_LRC_PIN,
+        .sdPin = AUDIO_SD_PIN},
+    logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
-Esp32StandardAudioModule audioModule(audioConfig, audioOutput);
+Esp32StandardAudioModule audioModule(audioConfig, audioOutput, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);

@@ -1,4 +1,4 @@
-#include "HttpDataStream.h"
+#include "dataStream/HttpDataStream.h"
 
 HttpDataStream::HttpDataStream(const char* url) : _url(url) {
 }
