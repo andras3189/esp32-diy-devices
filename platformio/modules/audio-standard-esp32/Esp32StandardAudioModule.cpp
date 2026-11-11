@@ -21,3 +21,12 @@ std::unique_ptr<DataStream> Esp32StandardAudioModule::createDataStream(DownloadS
     return nullptr;
   }
 }
+
+RingBuffer& Esp32StandardAudioModule::getRingBuffer() {
+  return _ringBuffer;
+}
+
+const RingBuffer& Esp32StandardAudioModule::getRingBuffer() const {
+  return _ringBuffer;
+}
+

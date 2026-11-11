@@ -5,7 +5,6 @@
 #include <Preferences.h>
 #include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
-#include <freertos/ringbuf.h>
 #include <freertos/task.h>
 
 #include "AudioModule.h"
@@ -16,6 +15,7 @@
 #include "types/DownloadSource.h"
 #include "types/BufferState.h"
 #include "decoder/AudioDecoder.h"
+#include "ringBuffer/RingBuffer.h"
 
 class StandardAudioModule : public AudioModule {
 public:
@@ -39,7 +39,7 @@ public:
     return DownloadTaskStateUtil::getTaskStateName(_downloadState);
   }
   int getBufferUsed() const override {
-    return RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+    return RING_BUF_SIZE - getRingBuffer().getFreeSize();
   }
   uint32_t getBufferReadErrorCount() const override {
     return _bufReadErrorCount;
@@ -62,6 +62,8 @@ public:
 
 protected:
   virtual std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) = 0;
+  virtual RingBuffer& getRingBuffer() = 0;
+  virtual const RingBuffer& getRingBuffer() const = 0;
 
 private:
   static constexpr int SINK_COUNT = 10;
@@ -95,8 +97,8 @@ private:
   const size_t IN_BUF_SIZE = 8192; // min. 512 B (recommended >= 2048 B for stream reads)
   const size_t BUF_SIZE = 8192; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
   const size_t RING_BUF_SIZE = 4 * 1024 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
+  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024; // min. BUF_SIZE (8192 B), max. RING_BUF_SIZE
+  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024; // min. BUF_SIZE (8192 B), max. RING_BUF_SIZE
 #else
   const size_t IN_BUF_SIZE = 4096; // min. 512 B (recommended >= 2048 B for stream reads)
   const size_t BUF_SIZE = 4096; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
@@ -112,8 +114,6 @@ private:
   const size_t MAX_PLAY_ZERO_READ = 2048;
   const uint8_t MAX_VOLUME = 100;
   static constexpr uint64_t MAX_PLAY_WAIT_TIME_MS = 15000ULL;
-
-  RingbufHandle_t _buf_handle;
 
   unsigned long lastPlayCheckLoopMillis = 0;
   static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;

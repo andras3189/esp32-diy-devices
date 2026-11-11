@@ -30,14 +30,6 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
   _pcmOutBuf = (uint8_t*)calloc(1, PCM_OUT_BUF_SIZE);
 
-#ifdef BOARD_HAS_PSRAM
-  _buf_handle = xRingbufferCreateWithCaps(RING_BUF_SIZE, RINGBUF_TYPE_BYTEBUF, MALLOC_CAP_SPIRAM);
-#else
-  _buf_handle = xRingbufferCreate(RING_BUF_SIZE, RINGBUF_TYPE_BYTEBUF);
-#endif
-  if (_buf_handle == NULL) {
-    Serial.printf("Failed to create ring buffer\n");
-  }
 
   for (int i = 0; i < SINK_COUNT; i++) {
     _volume[i] = 3;
@@ -49,6 +41,7 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
 }
 
 void StandardAudioModule::setup() {
+  getRingBuffer().create(RING_BUF_SIZE);
   initI2SConfig();
 
   xTaskCreatePinnedToCore(
@@ -377,7 +370,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   setDownloadState(DownloadTaskState::RUNNING);
   while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING && (_fileSize == -1 || _bytesDownloaded < _fileSize)) {
 
-    size_t ringBufferFreeSize = xRingbufferGetCurFreeSize(_buf_handle);
+    size_t ringBufferFreeSize = getRingBuffer().getFreeSize();
 
     if (ringBufferFreeSize > 0) {
       size_t br = readStreamChunk(dataStream, ringBufferFreeSize);
@@ -423,10 +416,7 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBy
   _totalStreamReadCounter += bytesRead;
 #endif
 
-  UBaseType_t res = xRingbufferSend(_buf_handle, _inBuf, bytesRead, pdMS_TO_TICKS(100));
-  if (res != pdTRUE) {
-    Serial.printf("Failed to send item to ring buffer\n");
-  }
+  getRingBuffer().write(_inBuf, bytesRead, 100);
 
 #if DEBUG_RING_BUFFER == 1
   Serial.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
@@ -435,26 +425,17 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBy
 }
 
 void StandardAudioModule::drainRingBuffer() {
+#if DEBUG_AUDIO == 1
   unsigned long startMs = millis();
-  size_t item_size;
-  size_t freeSizeAtStart = xRingbufferGetCurFreeSize(_buf_handle);
-  size_t freeSize = xRingbufferGetCurFreeSize(_buf_handle);
-  while (freeSize < RING_BUF_SIZE) {
-    uint8_t* item = (uint8_t*)xRingbufferReceiveUpTo(_buf_handle, &item_size, pdMS_TO_TICKS(10), IN_BUF_SIZE);
-#if DEBUG_AUDIO == 1
-    _totalBufferReadCounter += item_size;
+  size_t freeSizeAtStart = getRingBuffer().getFreeSize();
 #endif
-    if (item != NULL) {
-      vRingbufferReturnItem(_buf_handle, (void*)item);
-    } else {
-      Serial.printf("Failed to receive item from ring buffer during drain\n");
-    }
-    freeSize = xRingbufferGetCurFreeSize(_buf_handle);
-  }
-  unsigned long endMs = millis();
+  getRingBuffer().drain();
 #if DEBUG_AUDIO == 1
+  size_t freeSizeAtEnd = getRingBuffer().getFreeSize();
+  _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
+  unsigned long endMs = millis();
   Serial.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
-                RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSize, _totalBufferReadCounter, _totalStreamReadCounter);
+                RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
 
@@ -484,7 +465,7 @@ void StandardAudioModule::audioTask(void* arg) {
     setPlayState(AudioTaskState::PREBUFFER);
     unsigned long waitStart = millis();
     while (true) {
-      int bufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) + _bufUsed;
+      int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
       if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
           _playState == AudioTaskState::REQUEST_STOP) {
         break;
@@ -553,7 +534,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
 
   while (true) {
     bool writing = _bufferWriteState == BufferState::PROCESSING;
-    int ringBufferUsed = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
+    int ringBufferUsed = RING_BUF_SIZE - getRingBuffer().getFreeSize();
     if (!writing && ringBufferUsed == 0 && _bufUsed == 0) {
       break;
     }
@@ -620,7 +601,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
         bytesToPlay = (bytesToPlay > (int)decodeResult.pcmBytes) ? (bytesToPlay - decodeResult.pcmBytes) : 0;
       }
       bytesPlayed += decodeResult.pcmBytes;
-    } else if (decodeResult.consumed > 0 || RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle) > 0) {
+    } else if (decodeResult.consumed > 0 || RING_BUF_SIZE - getRingBuffer().getFreeSize() > 0) {
       // don't send zeros to i2s if decoder skipped non-audio data or data is already waiting in ringbuffer
       // in this case this is also true: _bufUsed < BUF_SIZE
       // continue playing as soon as possible
@@ -655,28 +636,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
 }
 
 size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) {
-  int ringBufferAvailable = RING_BUF_SIZE - xRingbufferGetCurFreeSize(_buf_handle);
-  int available = ringBufferAvailable;
-  if (available > maxBytesToRead) {
-    available = maxBytesToRead;
-  }
-
-  if (available <= 0) {
-    return 0;
-  }
-
-  size_t totalBytesRead = 0;
-  while (totalBytesRead < (size_t)available) {
-    size_t bytesRead = 0;
-    uint8_t* received = (uint8_t*)xRingbufferReceiveUpTo(
-        _buf_handle, &bytesRead, totalBytesRead == 0 ? pdMS_TO_TICKS(100) : 0, available - totalBytesRead);
-    if (received == NULL || bytesRead == 0) {
-      break;
-    }
-    memcpy(target + totalBytesRead, received, bytesRead);
-    vRingbufferReturnItem(_buf_handle, (void*)received);
-    totalBytesRead += bytesRead;
-  }
+  size_t totalBytesRead = getRingBuffer().read(target, maxBytesToRead);
 
 #if DEBUG_AUDIO == 1
   _totalBufferReadCounter += totalBytesRead;
