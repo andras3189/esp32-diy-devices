@@ -3,7 +3,6 @@
 #include <memory>
 
 #include <Preferences.h>
-#include <driver/i2s_std.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -15,11 +14,12 @@
 #include "types/DownloadSource.h"
 #include "types/BufferState.h"
 #include "decoder/AudioDecoder.h"
+#include "output/AudioOutput.h"
 #include "ringBuffer/RingBuffer.h"
 
 class StandardAudioModule : public AudioModule {
 public:
-  StandardAudioModule(const StandardAudioConfig& config);
+  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output);
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
@@ -71,7 +71,7 @@ private:
   StandardAudioConfig _config;
   Preferences _preferences;
 
-  i2s_chan_handle_t _txChan;
+  AudioOutput& _output;
   TaskHandle_t _downloadTaskHandle = NULL;
   TaskHandle_t _audioTaskHandle = NULL;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
@@ -156,9 +156,6 @@ private:
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
   void processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed);
-  bool writeI2S(uint8_t* data, size_t size);
-  void initI2SConfig();
-  void updateI2SConfig(uint32_t rate, uint16_t channels);
 
 #if DEBUG_AUDIO == 1
   size_t _totalBufferReadCounter = 0;

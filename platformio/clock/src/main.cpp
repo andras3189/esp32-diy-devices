@@ -127,6 +127,7 @@
 #include "AudioTelemetryCollector.h"
 #include "Esp32StandardAudioModule.h"
 #include "MqttAudioEventListener.h"
+#include "output/I2SAudioOutput.h"
 #include "StandardAudioConfig.h"
 #include "decoder/Mp3Decoder.h"
 #include "decoder/WavDecoder.h"
@@ -235,13 +236,13 @@ MqttPhotoresistorEventListener mqttPhotoresistorEventListener(mqttModule, photor
 // audio module
 WavDecoder wavDecoder;
 Mp3Decoder mp3Decoder;
-StandardAudioConfig audioConfig{
+I2SAudioOutput audioOutput(I2SAudioOutputConfig{
     .doutPin = AUDIO_DOUT_PIN,
     .bclkPin = AUDIO_BCLK_PIN,
     .lrcPin = AUDIO_LRC_PIN,
-    .sdPin = AUDIO_SD_PIN,
-    .volumeChangeDurationMs = volumeChangeDurationMs};
-Esp32StandardAudioModule audioModule(audioConfig);
+    .sdPin = AUDIO_SD_PIN});
+StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
+Esp32StandardAudioModule audioModule(audioConfig, audioOutput);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);

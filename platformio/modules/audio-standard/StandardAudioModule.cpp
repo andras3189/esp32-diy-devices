@@ -24,7 +24,8 @@ static inline uint64_t getCurrentMs() {
   return static_cast<uint64_t>(tv.tv_sec) * 1000ULL + (tv.tv_usec / 1000);
 }
 
-StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _config(config) {
+StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output)
+    : _config(config), _output(output) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
@@ -42,7 +43,7 @@ StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config) : _c
 
 void StandardAudioModule::setup() {
   getRingBuffer().create(RING_BUF_SIZE);
-  initI2SConfig();
+  _output.initConfig(_sampleRate, _channels);
 
   xTaskCreatePinnedToCore(
       [](void* arg) { ((StandardAudioModule*)arg)->downloadTask(arg); },
@@ -61,9 +62,6 @@ void StandardAudioModule::setup() {
       6,
       &_audioTaskHandle,
       1);
-
-  pinMode(_config.sdPin, OUTPUT);
-  digitalWrite(_config.sdPin, LOW);
 
   _preferences.begin("standardaudio", false);
 
@@ -448,12 +446,9 @@ void StandardAudioModule::audioTask(void* arg) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
     setPlayState(AudioTaskState::STARTING);
-    size_t bw;
-    i2s_channel_enable(_txChan);
-    vTaskDelay(pdMS_TO_TICKS(10));
-    digitalWrite(_config.sdPin, HIGH);
+    _output.enable();
     for (int i = 0; i < 4; i++) {
-      i2s_channel_write(_txChan, _zeroBuf, BUF_SIZE, &bw, portMAX_DELAY);
+      _output.write(_zeroBuf, BUF_SIZE);
     }
 
 #if DEBUG_AUDIO == 1
@@ -507,17 +502,14 @@ void StandardAudioModule::audioTask(void* arg) {
     // 10 * 300 * (mono ? 2 : 4)
     // mono: 5.8 kB
     // stereo: 11.7 kB
-    // testing it is possible by commenting the lines below:
-    // - digitalWrite(_config.sdPin, LOW);
-    // - i2s_channel_disable(_txChan);
+    // testing it is possible by commenting the line below:
+    // - _output.disable()
     // silence should be the result if enough zeros were sent to i2s
     for (int i = 0; i < 8; i++) {
-      i2s_channel_write(self->_txChan, self->_zeroBuf, self->BUF_SIZE, &bw, portMAX_DELAY);
+      _output.write(_zeroBuf, BUF_SIZE);
     }
 
-    digitalWrite(_config.sdPin, LOW);
-    vTaskDelay(pdMS_TO_TICKS(50));
-    i2s_channel_disable(_txChan);
+    _output.disable();
 
     setPlayState(AudioTaskState::STOPPED);
     _bufferReadState = BufferState::STOPPED;
@@ -588,7 +580,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
         if (_channels != decodeResult.format.channels || _sampleRate != decodeResult.format.sampleRate) {
           _sampleRate = decodeResult.format.sampleRate;
           _channels = decodeResult.format.channels;
-          updateI2SConfig(_sampleRate, _channels);
+          _output.updateConfig(_sampleRate, _channels);
           vTaskDelay(pdMS_TO_TICKS(10));
         }
       }
@@ -627,7 +619,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
     }
 
     if (targetSize > 0) {
-      bool success = writeI2S(_targetBuf, targetSize);
+      bool success = _output.write(_targetBuf, targetSize);
       if (!success) {
         break;
       }
@@ -690,55 +682,4 @@ void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLef
       s[i] = scaleSample(s[i], _volume[_playingOnSink]);
     }
   }
-}
-
-bool StandardAudioModule::writeI2S(uint8_t* data, size_t size) {
-  size_t bw;
-  esp_err_t err = i2s_channel_write(_txChan, data, size, &bw, portMAX_DELAY);
-  if (err != ESP_OK) {
-    Serial.printf("I2S error: %d\n", err);
-    return false;
-  }
-  if (bw != size) {
-    Serial.printf("I2S short write: %u / %u\n", bw, size);
-    return false;
-  }
-  return true;
-}
-
-void StandardAudioModule::initI2SConfig() {
-  i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);
-  chan_cfg.dma_desc_num = 10;
-  chan_cfg.dma_frame_num = 300;
-  i2s_new_channel(&chan_cfg, &_txChan, NULL);
-
-  i2s_std_config_t std_cfg = {
-      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(_sampleRate),
-      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, (_channels == 2) ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO),
-      .gpio_cfg = {
-          .mclk = I2S_GPIO_UNUSED,
-          .bclk = (gpio_num_t)_config.bclkPin,
-          .ws = (gpio_num_t)_config.lrcPin,
-          .dout = (gpio_num_t)_config.doutPin,
-          .din = I2S_GPIO_UNUSED}};
-
-  i2s_channel_init_std_mode(_txChan, &std_cfg);
-  // i2s_channel_enable(_txChan);
-}
-
-void StandardAudioModule::updateI2SConfig(uint32_t rate, uint16_t channels) {
-  i2s_std_config_t std_cfg = {
-      .clk_cfg = I2S_STD_CLK_DEFAULT_CONFIG(rate),
-      .slot_cfg = I2S_STD_MSB_SLOT_DEFAULT_CONFIG(I2S_DATA_BIT_WIDTH_16BIT, (channels == 2) ? I2S_SLOT_MODE_STEREO : I2S_SLOT_MODE_MONO),
-      .gpio_cfg = {
-          .mclk = I2S_GPIO_UNUSED,
-          .bclk = (gpio_num_t)_config.bclkPin,
-          .ws = (gpio_num_t)_config.lrcPin,
-          .dout = (gpio_num_t)_config.doutPin,
-          .din = I2S_GPIO_UNUSED}};
-
-  i2s_channel_disable(_txChan);
-  i2s_channel_reconfig_std_clock(_txChan, &std_cfg.clk_cfg);
-  i2s_channel_reconfig_std_slot(_txChan, &std_cfg.slot_cfg);
-  i2s_channel_enable(_txChan);
 }
