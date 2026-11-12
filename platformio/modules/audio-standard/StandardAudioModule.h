@@ -3,8 +3,6 @@
 #include <memory>
 
 #include <Preferences.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
@@ -65,7 +63,12 @@ protected:
   virtual std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) = 0;
   virtual RingBuffer& getRingBuffer() = 0;
   virtual const RingBuffer& getRingBuffer() const = 0;
+  virtual void initTasks() = 0;
+  virtual void notifyTasks() = 0;
   virtual void taskDelay(uint32_t ms) = 0;
+
+  void runDownloadTaskIteration();
+  void runAudioTaskIteration();
 
   Logger& _logger;
 
@@ -76,8 +79,6 @@ private:
   Preferences _preferences;
 
   AudioOutput& _output;
-  TaskHandle_t _downloadTaskHandle = NULL;
-  TaskHandle_t _audioTaskHandle = NULL;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile BufferState _bufferWriteState = BufferState::STOPPED;
@@ -147,9 +148,6 @@ private:
   AudioDecoder* findDecoder(const char* path) const;
   void setPlayState(AudioTaskState playState);
   void setDownloadState(DownloadTaskState downloadState);
-
-  void downloadTask(void* arg);
-  void audioTask(void* arg);
 
   void downloadFromStream(DataStream& dataStream);
   size_t readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload);

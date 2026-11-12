@@ -30,7 +30,49 @@ const RingBuffer& Esp32StandardAudioModule::getRingBuffer() const {
   return _ringBuffer;
 }
 
+void Esp32StandardAudioModule::initTasks() {
+  xTaskCreatePinnedToCore(
+      [](void* arg) { ((Esp32StandardAudioModule*)arg)->downloadTask(arg); },
+      "downloadTask",
+      8192,
+      this,
+      5,
+      &_downloadTaskHandle,
+      0);
+
+  xTaskCreatePinnedToCore(
+      [](void* arg) { ((Esp32StandardAudioModule*)arg)->audioTask(arg); },
+      "audioTask",
+      20480, // minimp3 needs ~15KB stack
+      this,
+      6,
+      &_audioTaskHandle,
+      1);
+}
+
+void Esp32StandardAudioModule::notifyTasks() {
+  xTaskNotifyGive(_downloadTaskHandle);
+  xTaskNotifyGive(_audioTaskHandle);
+}
+
 void Esp32StandardAudioModule::taskDelay(uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
+void Esp32StandardAudioModule::downloadTask(void* arg) {
+  Esp32StandardAudioModule* self = (Esp32StandardAudioModule*)arg;
+
+  while (1) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    self->runDownloadTaskIteration();
+  }
+}
+
+void Esp32StandardAudioModule::audioTask(void* arg) {
+  Esp32StandardAudioModule* self = (Esp32StandardAudioModule*)arg;
+
+  while (1) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    self->runAudioTaskIteration();
+  }
+}

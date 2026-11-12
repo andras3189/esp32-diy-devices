@@ -45,23 +45,7 @@ void StandardAudioModule::setup() {
   getRingBuffer().create(RING_BUF_SIZE);
   _output.initConfig(_sampleRate, _channels);
 
-  xTaskCreatePinnedToCore(
-      [](void* arg) { ((StandardAudioModule*)arg)->downloadTask(arg); },
-      "downloadTask",
-      8192,
-      this,
-      5,
-      &_downloadTaskHandle,
-      0);
-
-  xTaskCreatePinnedToCore(
-      [](void* arg) { ((StandardAudioModule*)arg)->audioTask(arg); },
-      "audioTask",
-      20480, // minimp3 needs ~15KB stack
-      this,
-      6,
-      &_audioTaskHandle,
-      1);
+  initTasks();
 
   _preferences.begin("standardaudio", false);
 
@@ -218,8 +202,7 @@ void StandardAudioModule::playNext() {
     _bytesDownloaded = 0;
   }
 
-  xTaskNotifyGive(_downloadTaskHandle);
-  xTaskNotifyGive(_audioTaskHandle);
+  notifyTasks();
 }
 
 void StandardAudioModule::pause() {
@@ -327,29 +310,23 @@ void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
 
 // DOWNLOAD METHODS
 
-void StandardAudioModule::downloadTask(void* arg) {
-  StandardAudioModule* self = (StandardAudioModule*)arg;
-
-  while (1) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-
-    if (_pathBuf[0] == '\0') {
-      self->setDownloadState(DownloadTaskState::STOPPED);
-      self->_bufferWriteState = BufferState::ERROR;
-      continue;
-    }
-
-    self->setDownloadState(DownloadTaskState::STARTING);
-    self->taskDelay(5);
-
-    std::unique_ptr<DataStream> dataStream = self->createDataStream(self->_downloadSource, _pathBuf);
-    if (dataStream != nullptr) {
-      self->downloadFromStream(*dataStream);
-    }
-
-    self->setDownloadState(DownloadTaskState::STOPPED);
-    self->_bufferWriteState = BufferState::STOPPED;
+void StandardAudioModule::runDownloadTaskIteration() {
+  if (_pathBuf[0] == '\0') {
+    setDownloadState(DownloadTaskState::STOPPED);
+    _bufferWriteState = BufferState::ERROR;
+    return;
   }
+
+  setDownloadState(DownloadTaskState::STARTING);
+  taskDelay(5);
+
+  std::unique_ptr<DataStream> dataStream = createDataStream(_downloadSource, _pathBuf);
+  if (dataStream != nullptr) {
+    downloadFromStream(*dataStream);
+  }
+
+  setDownloadState(DownloadTaskState::STOPPED);
+  _bufferWriteState = BufferState::STOPPED;
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
@@ -439,81 +416,75 @@ void StandardAudioModule::drainRingBuffer() {
 
 // AUDIO PLAY METHODS
 
-void StandardAudioModule::audioTask(void* arg) {
-  StandardAudioModule* self = (StandardAudioModule*)arg;
-
-  while (1) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-
-    setPlayState(AudioTaskState::STARTING);
-    _output.enable();
-    for (int i = 0; i < 4; i++) {
-      _output.write(_zeroBuf, BUF_SIZE);
-    }
+void StandardAudioModule::runAudioTaskIteration() {
+  setPlayState(AudioTaskState::STARTING);
+  _output.enable();
+  for (int i = 0; i < 4; i++) {
+    _output.write(_zeroBuf, BUF_SIZE);
+  }
 
 #if DEBUG_AUDIO == 1
-    _logger.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
-    _logger.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
+  _logger.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
+  _logger.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
 
-    // wait for prebuffer
-    setPlayState(AudioTaskState::PREBUFFER);
-    unsigned long waitStart = millis();
-    while (true) {
-      int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
-      if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
-          _playState == AudioTaskState::REQUEST_STOP) {
-        break;
-      }
-      taskDelay(50);
+  // wait for prebuffer
+  setPlayState(AudioTaskState::PREBUFFER);
+  unsigned long waitStart = millis();
+  while (true) {
+    int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
+    if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
+        _playState == AudioTaskState::REQUEST_STOP) {
+      break;
     }
-    unsigned long waitEnd = millis();
-    _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
+    taskDelay(50);
+  }
+  unsigned long waitEnd = millis();
+  _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
-    // wait for playStartTime
-    if (_playStartTime != 0) {
-      uint64_t currentMs = getCurrentMs();
-      uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
+  // wait for playStartTime
+  if (_playStartTime != 0) {
+    uint64_t currentMs = getCurrentMs();
+    uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
 
-      if (playStartMs > currentMs) {
-        uint64_t waitTimeMs = playStartMs - currentMs;
-        if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
-          setPlayState(AudioTaskState::WAITING);
-          unsigned long startMillis = millis();
+    if (playStartMs > currentMs) {
+      uint64_t waitTimeMs = playStartMs - currentMs;
+      if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
+        setPlayState(AudioTaskState::WAITING);
+        unsigned long startMillis = millis();
 #if DEBUG_AUDIO == 1
-          _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
-                        currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
+        _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
+                      currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
 #endif
-          while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
-                 _playState != AudioTaskState::STOPPED) {
-            taskDelay(10);
-          }
+        while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
+               _playState != AudioTaskState::STOPPED) {
+          taskDelay(10);
         }
       }
     }
-
-    setPlayState(AudioTaskState::RUNNING);
-
-    if (_decoder != nullptr) {
-      self->playAudio(*_decoder);
-    }
-
-    // dma_desc_num * dma_frame_num * bytes per frame
-    // 10 * 300 * (mono ? 2 : 4)
-    // mono: 5.8 kB
-    // stereo: 11.7 kB
-    // testing it is possible by commenting the line below:
-    // - _output.disable()
-    // silence should be the result if enough zeros were sent to i2s
-    for (int i = 0; i < 8; i++) {
-      _output.write(_zeroBuf, BUF_SIZE);
-    }
-
-    _output.disable();
-
-    setPlayState(AudioTaskState::STOPPED);
-    _bufferReadState = BufferState::STOPPED;
   }
+
+  setPlayState(AudioTaskState::RUNNING);
+
+  if (_decoder != nullptr) {
+    playAudio(*_decoder);
+  }
+
+  // dma_desc_num * dma_frame_num * bytes per frame
+  // 10 * 300 * (mono ? 2 : 4)
+  // mono: 5.8 kB
+  // stereo: 11.7 kB
+  // testing it is possible by commenting the line below:
+  // - _output.disable()
+  // silence should be the result if enough zeros were sent to i2s
+  for (int i = 0; i < 8; i++) {
+    _output.write(_zeroBuf, BUF_SIZE);
+  }
+
+  _output.disable();
+
+  setPlayState(AudioTaskState::STOPPED);
+  _bufferReadState = BufferState::STOPPED;
 }
 
 void StandardAudioModule::playAudio(AudioDecoder& decoder) {
