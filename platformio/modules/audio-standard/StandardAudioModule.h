@@ -65,6 +65,7 @@ protected:
   virtual std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) = 0;
   virtual RingBuffer& getRingBuffer() = 0;
   virtual const RingBuffer& getRingBuffer() const = 0;
+  virtual void taskDelay(uint32_t ms) = 0;
 
   Logger& _logger;
 

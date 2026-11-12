@@ -15,6 +15,7 @@ protected:
   std::unique_ptr<DataStream> createDataStream(DownloadSource source, const char* path) override;
   RingBuffer& getRingBuffer() override;
   const RingBuffer& getRingBuffer() const override;
+  void taskDelay(uint32_t ms) override;
 
 private:
   EspRingBuffer _ringBuffer;

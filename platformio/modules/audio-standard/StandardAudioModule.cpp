@@ -340,7 +340,7 @@ void StandardAudioModule::downloadTask(void* arg) {
     }
 
     self->setDownloadState(DownloadTaskState::STARTING);
-    vTaskDelay(pdMS_TO_TICKS(5));
+    self->taskDelay(5);
 
     std::unique_ptr<DataStream> dataStream = self->createDataStream(self->_downloadSource, _pathBuf);
     if (dataStream != nullptr) {
@@ -383,7 +383,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
     }
 
     if (millis() - lastTaskDelay > 200) {
-      vTaskDelay(pdMS_TO_TICKS(5));
+      taskDelay(5);
       lastTaskDelay = millis();
     }
   }
@@ -465,7 +465,7 @@ void StandardAudioModule::audioTask(void* arg) {
           _playState == AudioTaskState::REQUEST_STOP) {
         break;
       }
-      vTaskDelay(pdMS_TO_TICKS(50));
+      taskDelay(50);
     }
     unsigned long waitEnd = millis();
     _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
@@ -486,7 +486,7 @@ void StandardAudioModule::audioTask(void* arg) {
 #endif
           while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
                  _playState != AudioTaskState::STOPPED) {
-            vTaskDelay(pdMS_TO_TICKS(10));
+            taskDelay(10);
           }
         }
       }
@@ -581,7 +581,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
           _sampleRate = decodeResult.format.sampleRate;
           _channels = decodeResult.format.channels;
           _output.updateConfig(_sampleRate, _channels);
-          vTaskDelay(pdMS_TO_TICKS(10));
+          taskDelay(10);
         }
       }
 
@@ -608,7 +608,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       targetSize = BUF_SIZE;
       zeroRead++;
       bytesPlayed = 0;
-      vTaskDelay(pdMS_TO_TICKS(5));
+      taskDelay(5);
     } else {
       break;
     }

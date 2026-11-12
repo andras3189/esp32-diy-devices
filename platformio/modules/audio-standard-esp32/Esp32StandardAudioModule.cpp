@@ -30,3 +30,7 @@ const RingBuffer& Esp32StandardAudioModule::getRingBuffer() const {
   return _ringBuffer;
 }
 
+void Esp32StandardAudioModule::taskDelay(uint32_t ms) {
+  vTaskDelay(pdMS_TO_TICKS(ms));
+}
+
