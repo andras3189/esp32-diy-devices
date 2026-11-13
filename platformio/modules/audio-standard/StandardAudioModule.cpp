@@ -434,45 +434,49 @@ void StandardAudioModule::runAudioTaskIteration() {
   _logger.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
 
-  // wait for prebuffer
-  setPlayState(AudioTaskState::PREBUFFER);
-  unsigned long waitStart = _timeProvider.millis();
-  while (true) {
-    int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
-    if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
-        _playState == AudioTaskState::REQUEST_STOP) {
-      break;
+  if (_decoder != nullptr) {
+    if (!_resumeFromPause) {
+      _decoder->begin(_fileSize);
     }
-    taskDelay(50);
-  }
-  unsigned long waitEnd = _timeProvider.millis();
-  _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
-  // wait for playStartTime
-  if (_playStartTime != 0) {
-    uint64_t currentMs = _timeProvider.getCurrentMs();
-    uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
+    // wait for prebuffer
+    setPlayState(AudioTaskState::PREBUFFER);
+    unsigned long waitStart = _timeProvider.millis();
+    while (true) {
+      int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
+      if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
+          _playState == AudioTaskState::REQUEST_STOP) {
+        break;
+      }
+      taskDelay(50);
+    }
+    unsigned long waitEnd = _timeProvider.millis();
+    _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
-    if (playStartMs > currentMs) {
-      uint64_t waitTimeMs = playStartMs - currentMs;
-      if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
-        setPlayState(AudioTaskState::WAITING);
-        unsigned long startMillis = _timeProvider.millis();
-#if DEBUG_AUDIO == 1
-        _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
-                       currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
-#endif
-        while (((uint64_t)(_timeProvider.millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
-               _playState != AudioTaskState::STOPPED) {
-          taskDelay(10);
+    // wait for playStartTime
+    if (_playStartTime != 0) {
+      uint64_t currentMs = _timeProvider.getCurrentMs();
+      uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
+
+      if (playStartMs > currentMs) {
+        uint64_t waitTimeMs = playStartMs - currentMs;
+        if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
+          setPlayState(AudioTaskState::WAITING);
+          unsigned long startMillis = _timeProvider.millis();
+  #if DEBUG_AUDIO == 1
+          _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
+                        currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
+  #endif
+          while (((uint64_t)(_timeProvider.millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
+                _playState != AudioTaskState::STOPPED) {
+            taskDelay(10);
+          }
         }
       }
     }
-  }
 
-  setPlayState(AudioTaskState::RUNNING);
+    setPlayState(AudioTaskState::RUNNING);
 
-  if (_decoder != nullptr) {
     playAudio(*_decoder);
   }
 
@@ -494,9 +498,6 @@ void StandardAudioModule::runAudioTaskIteration() {
 }
 
 void StandardAudioModule::playAudio(AudioDecoder& decoder) {
-  if (!_resumeFromPause) {
-    decoder.begin(_fileSize);
-  }
   int bytesToPlay = -1;
   int bytesPlayed = 0;
   int zeroRead = 0;
