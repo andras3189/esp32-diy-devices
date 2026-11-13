@@ -6,6 +6,7 @@
 struct AudioInfo {
   uint32_t sampleRate = 0;
   uint8_t channels = 0;
+  uint32_t byteRate = 0; // encoded (input) bytes per second, 0 if unknown yet
 };
 
 struct DecodeResult {

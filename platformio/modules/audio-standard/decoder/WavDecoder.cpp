@@ -86,4 +86,6 @@ void WavDecoder::parseHeader() {
       _blockAlign = 4;
     }
   }
+
+  _format.byteRate = _header.byteRate != 0 ? _header.byteRate : _header.sampleRate * _blockAlign;
 }
