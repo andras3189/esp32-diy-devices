@@ -24,13 +24,13 @@ static inline uint64_t getCurrentMs() {
   return static_cast<uint64_t>(tv.tv_sec) * 1000ULL + (tv.tv_usec / 1000);
 }
 
-StandardAudioModule::StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, Logger& logger)
-    : _logger(logger), _config(config), _output(output) {
+StandardAudioModule::StandardAudioModule(
+    const StandardAudioConfig& config, AudioOutput& output, PreferencesStorage& preferences, Logger& logger)
+    : _logger(logger), _config(config), _output(output), _preferences(preferences) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
   _pcmOutBuf = (uint8_t*)calloc(1, PCM_OUT_BUF_SIZE);
-
 
   for (int i = 0; i < SINK_COUNT; i++) {
     _volume[i] = 3;
@@ -47,7 +47,7 @@ void StandardAudioModule::setup() {
 
   initTasks();
 
-  _preferences.begin("standardaudio", false);
+  _preferences.begin("standardaudio", true);
 
   for (uint8_t i = 0; i < SINK_COUNT; i++) {
     char key[10];
@@ -69,6 +69,8 @@ void StandardAudioModule::setup() {
   if (_filePrebufferSize > RING_BUF_SIZE) {
     _filePrebufferSize = RING_BUF_SIZE;
   }
+
+  _preferences.end();
 }
 
 void StandardAudioModule::loop() {
@@ -258,7 +260,9 @@ void StandardAudioModule::setVolume(uint8_t volume, int sinkIndex) {
   }
   char volKey[10];
   snprintf(volKey, sizeof(volKey), "volume%d", sinkIndex);
+  _preferences.begin("standardaudio", false);
   _preferences.putUInt(volKey, _targetVolume[sinkIndex]);
+  _preferences.end();
   _logger.printf("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
 }
 
@@ -410,7 +414,7 @@ void StandardAudioModule::drainRingBuffer() {
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
   unsigned long endMs = millis();
   _logger.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
-                RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
+                 RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
 
@@ -454,7 +458,7 @@ void StandardAudioModule::runAudioTaskIteration() {
         unsigned long startMillis = millis();
 #if DEBUG_AUDIO == 1
         _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
-                      currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
+                       currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
 #endif
         while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
                _playState != AudioTaskState::STOPPED) {

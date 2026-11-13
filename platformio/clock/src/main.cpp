@@ -78,6 +78,7 @@
 
 #include "gpio/EspAdcReader.h"
 #include "log/EspSerialLogger.h"
+#include "preferences/EspPreferencesStorage.h"
 #include "time/EspTimeProvider.h"
 
 #if NEOPIXEL == 1
@@ -179,6 +180,7 @@ const unsigned long volumeChangeDurationMs = 500;
 EspAdcReader adcReader;
 EspTimeProvider timeProvider;
 EspSerialLogger logger;
+EspPreferencesStorage preferencesStorage;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
@@ -244,7 +246,7 @@ I2SAudioOutput audioOutput(
         .sdPin = AUDIO_SD_PIN},
     logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
-Esp32StandardAudioModule audioModule(audioConfig, audioOutput, logger);
+Esp32StandardAudioModule audioModule(audioConfig, audioOutput, preferencesStorage, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);

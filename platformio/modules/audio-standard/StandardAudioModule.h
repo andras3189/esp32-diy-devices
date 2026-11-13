@@ -2,8 +2,6 @@
 
 #include <memory>
 
-#include <Preferences.h>
-
 #include "AudioModule.h"
 #include "StandardAudioConfig.h"
 #include "dataStream/DataStream.h"
@@ -14,11 +12,12 @@
 #include "decoder/AudioDecoder.h"
 #include "log/Logger.h"
 #include "output/AudioOutput.h"
+#include "preferences/PreferencesStorage.h"
 #include "ringBuffer/RingBuffer.h"
 
 class StandardAudioModule : public AudioModule {
 public:
-  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, Logger& logger);
+  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, PreferencesStorage& preferences, Logger& logger);
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
@@ -76,9 +75,9 @@ private:
   static constexpr int SINK_COUNT = 10;
 
   StandardAudioConfig _config;
-  Preferences _preferences;
 
   AudioOutput& _output;
+  PreferencesStorage& _preferences;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile BufferState _bufferWriteState = BufferState::STOPPED;
