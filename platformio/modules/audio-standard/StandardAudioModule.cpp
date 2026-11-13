@@ -1,5 +1,9 @@
 #include "StandardAudioModule.h"
 
+#include <cstdlib>
+#include <cstring>
+#include <strings.h>
+
 static const uint16_t volumeLUT[101] = {
     0, 6, 26, 58, 104, 163, 235, 321, 419, 530,
     655, 792, 943, 1107, 1284, 1474, 1677, 1893, 2123, 2365,
@@ -18,15 +22,13 @@ static inline int16_t scaleSample(int16_t s, uint8_t volume) {
   return (int16_t)(((int32_t)s * volumeLUT[volume]) >> 16);
 }
 
-static inline uint64_t getCurrentMs() {
-  struct timeval tv;
-  gettimeofday(&tv, nullptr);
-  return static_cast<uint64_t>(tv.tv_sec) * 1000ULL + (tv.tv_usec / 1000);
-}
-
 StandardAudioModule::StandardAudioModule(
-    const StandardAudioConfig& config, AudioOutput& output, PreferencesStorage& preferences, Logger& logger)
-    : _logger(logger), _config(config), _output(output), _preferences(preferences) {
+    const StandardAudioConfig& config,
+    AudioOutput& output,
+    PreferencesStorage& preferences,
+    TimeProvider& timeProvider,
+    Logger& logger)
+    : _logger(logger), _config(config), _output(output), _preferences(preferences), _timeProvider(timeProvider) {
   _buf = (uint8_t*)calloc(1, BUF_SIZE);
   _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
   _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
@@ -74,7 +76,7 @@ void StandardAudioModule::setup() {
 }
 
 void StandardAudioModule::loop() {
-  unsigned long now = millis();
+  unsigned long now = _timeProvider.millis();
 
   for (uint8_t i = 0; i < SINK_COUNT; i++) {
     if (_targetVolume[i] != _lastTargetVolume[i]) {
@@ -338,8 +340,8 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
     return;
   }
   int zeroRead = 0;
-  _lastDataAvailable = millis();
-  unsigned long lastTaskDelay = millis();
+  _lastDataAvailable = _timeProvider.millis();
+  unsigned long lastTaskDelay = _timeProvider.millis();
 
   _fileSize = dataStream.openStream(_bytesDownloaded);
   if (_fileSize == 0) {
@@ -356,16 +358,16 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       _bytesDownloaded += br;
 
       if (br > 0) {
-        _lastDataAvailable = millis();
-      } else if (millis() - _lastDataAvailable >= MAX_STREAM_ZERO_READ_MS) {
+        _lastDataAvailable = _timeProvider.millis();
+      } else if (_timeProvider.millis() - _lastDataAvailable >= MAX_STREAM_ZERO_READ_MS) {
         _bufferWriteState = BufferState::ERROR;
         break;
       }
     }
 
-    if (millis() - lastTaskDelay > 200) {
+    if (_timeProvider.millis() - lastTaskDelay > 200) {
       taskDelay(5);
-      lastTaskDelay = millis();
+      lastTaskDelay = _timeProvider.millis();
     }
   }
 
@@ -405,14 +407,14 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBy
 
 void StandardAudioModule::drainRingBuffer() {
 #if DEBUG_AUDIO == 1
-  unsigned long startMs = millis();
+  unsigned long startMs = _timeProvider.millis();
   size_t freeSizeAtStart = getRingBuffer().getFreeSize();
 #endif
   getRingBuffer().drain();
 #if DEBUG_AUDIO == 1
   size_t freeSizeAtEnd = getRingBuffer().getFreeSize();
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
-  unsigned long endMs = millis();
+  unsigned long endMs = _timeProvider.millis();
   _logger.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
                  RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
@@ -434,7 +436,7 @@ void StandardAudioModule::runAudioTaskIteration() {
 
   // wait for prebuffer
   setPlayState(AudioTaskState::PREBUFFER);
-  unsigned long waitStart = millis();
+  unsigned long waitStart = _timeProvider.millis();
   while (true) {
     int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
     if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
@@ -443,24 +445,24 @@ void StandardAudioModule::runAudioTaskIteration() {
     }
     taskDelay(50);
   }
-  unsigned long waitEnd = millis();
+  unsigned long waitEnd = _timeProvider.millis();
   _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
   // wait for playStartTime
   if (_playStartTime != 0) {
-    uint64_t currentMs = getCurrentMs();
+    uint64_t currentMs = _timeProvider.getCurrentMs();
     uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
 
     if (playStartMs > currentMs) {
       uint64_t waitTimeMs = playStartMs - currentMs;
       if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
         setPlayState(AudioTaskState::WAITING);
-        unsigned long startMillis = millis();
+        unsigned long startMillis = _timeProvider.millis();
 #if DEBUG_AUDIO == 1
         _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
                        currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
 #endif
-        while (((uint64_t)(millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
+        while (((uint64_t)(_timeProvider.millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
                _playState != AudioTaskState::STOPPED) {
           taskDelay(10);
         }

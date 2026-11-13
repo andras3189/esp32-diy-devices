@@ -14,10 +14,16 @@
 #include "output/AudioOutput.h"
 #include "preferences/PreferencesStorage.h"
 #include "ringBuffer/RingBuffer.h"
+#include "time/TimeProvider.h"
 
 class StandardAudioModule : public AudioModule {
 public:
-  StandardAudioModule(const StandardAudioConfig& config, AudioOutput& output, PreferencesStorage& preferences, Logger& logger);
+  StandardAudioModule(
+      const StandardAudioConfig& config,
+      AudioOutput& output,
+      PreferencesStorage& preferences,
+      TimeProvider& timeProvider,
+      Logger& logger);
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
@@ -78,6 +84,7 @@ private:
 
   AudioOutput& _output;
   PreferencesStorage& _preferences;
+  TimeProvider& _timeProvider;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile BufferState _bufferWriteState = BufferState::STOPPED;

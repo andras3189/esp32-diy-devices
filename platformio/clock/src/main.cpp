@@ -246,7 +246,7 @@ I2SAudioOutput audioOutput(
         .sdPin = AUDIO_SD_PIN},
     logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
-Esp32StandardAudioModule audioModule(audioConfig, audioOutput, preferencesStorage, logger);
+Esp32StandardAudioModule audioModule(audioConfig, audioOutput, preferencesStorage, timeProvider, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);
