@@ -1,10 +1,8 @@
 #pragma once
 
+#include <stddef.h>
+#include <stdint.h>
 #include <memory>
-
-#include <Arduino.h>
-#include <freertos/FreeRTOS.h>
-#include <freertos/task.h>
 
 #include "FileStorageEventListener.h"
 #include "dataStream/DataStream.h"
@@ -41,6 +39,11 @@ public:
 
 protected:
   virtual std::unique_ptr<DataStream> createDataStream(const char* url) = 0;
+  virtual void initTasks() = 0;
+  virtual void notifyTasks() = 0;
+  virtual void taskDelay(uint32_t ms) = 0;
+
+  void runTaskIteration();
 
 private:
   enum class PendingAction {
@@ -55,7 +58,6 @@ private:
   TimeProvider& _timeProvider;
   Logger& _logger;
   FileStorageEventListener* _eventListener = nullptr;
-  TaskHandle_t _taskHandle = nullptr;
 
   PendingAction _pendingAction = PendingAction::NONE;
   char _pendingUrl[URL_MAX_LEN];
@@ -73,7 +75,6 @@ private:
   void setResult(bool success);
   void setUploadRemainingBytes(int uploadRemainingBytes);
 
-  void runTask();
   void runUpload();
   void runDelete();
   void runList();

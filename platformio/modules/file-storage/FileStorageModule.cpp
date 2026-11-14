@@ -1,5 +1,9 @@
 #include "FileStorageModule.h"
 
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
 FileStorageModule::FileStorageModule(FileSystem& fileSystem, TimeProvider& timeProvider, Logger& logger)
     : _fileSystem(fileSystem), _timeProvider(timeProvider), _logger(logger) {
   _pendingUrl[0] = '\0';
@@ -13,10 +17,6 @@ FileStorageModule::FileStorageModule(FileSystem& fileSystem, TimeProvider& timeP
 }
 
 FileStorageModule::~FileStorageModule() {
-  if (_taskHandle != nullptr) {
-    vTaskDelete(_taskHandle);
-    _taskHandle = nullptr;
-  }
   free(_downloadBuf);
 }
 
@@ -25,14 +25,7 @@ void FileStorageModule::setup() {
     _logger.println("FileStorageModule: LittleFS mount failed");
   }
 
-  xTaskCreatePinnedToCore(
-      [](void* arg) { static_cast<FileStorageModule*>(arg)->runTask(); },
-      "fsTask",
-      8192,
-      this,
-      5,
-      &_taskHandle,
-      0);
+  initTasks();
 }
 
 bool FileStorageModule::requestUpload(const char* url, const char* targetFilename) {
@@ -60,9 +53,7 @@ bool FileStorageModule::requestUpload(const char* url, const char* targetFilenam
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::UPLOAD;
-  if (_taskHandle != nullptr) {
-    xTaskNotifyGive(_taskHandle);
-  }
+  notifyTasks();
   return true;
 }
 
@@ -89,9 +80,7 @@ bool FileStorageModule::requestDelete(const char* filename) {
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::DELETE;
-  if (_taskHandle != nullptr) {
-    xTaskNotifyGive(_taskHandle);
-  }
+  notifyTasks();
   return true;
 }
 
@@ -109,9 +98,7 @@ bool FileStorageModule::requestList() {
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::LIST;
-  if (_taskHandle != nullptr) {
-    xTaskNotifyGive(_taskHandle);
-  }
+  notifyTasks();
   return true;
 }
 
@@ -140,31 +127,28 @@ void FileStorageModule::setUploadRemainingBytes(int uploadRemainingBytes) {
   }
 }
 
-void FileStorageModule::runTask() {
-  while (true) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    setState(FileStorageTaskState::RUNNING);
+void FileStorageModule::runTaskIteration() {
+  setState(FileStorageTaskState::RUNNING);
 
-    vTaskDelay(pdMS_TO_TICKS(50));
+  taskDelay(50);
 
-    switch (_pendingAction) {
-    case PendingAction::UPLOAD:
-      runUpload();
-      break;
-    case PendingAction::DELETE:
-      runDelete();
-      break;
-    case PendingAction::LIST:
-      runList();
-      break;
-    default:
-      setResult(false);
-      break;
-    }
-
-    _pendingAction = PendingAction::NONE;
-    setState(FileStorageTaskState::IDLE);
+  switch (_pendingAction) {
+  case PendingAction::UPLOAD:
+    runUpload();
+    break;
+  case PendingAction::DELETE:
+    runDelete();
+    break;
+  case PendingAction::LIST:
+    runList();
+    break;
+  default:
+    setResult(false);
+    break;
   }
+
+  _pendingAction = PendingAction::NONE;
+  setState(FileStorageTaskState::IDLE);
 }
 
 void FileStorageModule::runUpload() {
@@ -175,7 +159,7 @@ void FileStorageModule::runUpload() {
     _fileSystem.remove(_pendingFilename);
   }
 
-  vTaskDelay(pdMS_TO_TICKS(50));
+  taskDelay(50);
 
   std::unique_ptr<DataStream> dataStream = createDataStream(_pendingUrl);
   if (dataStream == nullptr) {
@@ -228,7 +212,7 @@ void FileStorageModule::runUpload() {
       }
     }
     if (_timeProvider.millis() - lastTaskDelay > 200) {
-      vTaskDelay(pdMS_TO_TICKS(5));
+      taskDelay(5);
       lastTaskDelay = _timeProvider.millis();
     }
   }
