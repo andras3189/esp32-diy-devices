@@ -1,7 +1,7 @@
 #include "MqttFileStorageEventListener.h"
 
-MqttFileStorageEventListener::MqttFileStorageEventListener(MqttModule& mqtt, FileStorageStatusCollector& statusCollector)
-    : _mqttModule(mqtt), _statusCollector(statusCollector) {}
+MqttFileStorageEventListener::MqttFileStorageEventListener(MqttPublisher& mqttPublisher, FileStorageStatusCollector& statusCollector)
+    : _mqttPublisher(mqttPublisher), _statusCollector(statusCollector) {}
 
 void MqttFileStorageEventListener::onFileStorageStateChanged() {
   _pendingStatusUpdate = true;
@@ -24,5 +24,5 @@ void MqttFileStorageEventListener::sendStatusUpdate() {
 
   char buf[1024];
   serializeJson(doc, buf);
-  _mqttModule.sendMqttMessageSilent("status/fs", buf);
+  _mqttPublisher.sendMqttMessageSilent("status/fs", buf);
 }
