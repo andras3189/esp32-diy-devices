@@ -485,14 +485,14 @@ void SettingsModule::handleRoot() {
 #if AUDIO_SETTINGS_ENABLED == 1
   _preferences.begin("standardaudio", true);
 #ifdef BOARD_HAS_PSRAM
-  uint32_t defaultHostPrebufferSize = 128 * 1024;
-  uint32_t defaultFilePrebufferSize = 32 * 1024;
+  uint32_t defaultHostPrebufferMs = 2000;
+  uint32_t defaultFilePrebufferMs = 500;
 #else
-  uint32_t defaultHostPrebufferSize = 2048;
-  uint32_t defaultFilePrebufferSize = 1024;
+  uint32_t defaultHostPrebufferMs = 500;
+  uint32_t defaultFilePrebufferMs = 250;
 #endif
-  uint32_t audioHostPrebufferSize = _preferences.getUInt("hostPrebuffer", defaultHostPrebufferSize);
-  uint32_t audioFilePrebufferSize = _preferences.getUInt("filePrebuffer", defaultFilePrebufferSize);
+  uint32_t audioHostPrebufferMs = _preferences.getUInt("hostPrebufferMs", defaultHostPrebufferMs);
+  uint32_t audioFilePrebufferMs = _preferences.getUInt("filePrebufferMs", defaultFilePrebufferMs);
   _preferences.end();
 #endif
 
@@ -731,7 +731,7 @@ void SettingsModule::handleRoot() {
   _server.sendContent(R"rawhtml(</label>
       <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
 
-  snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferSize);
+  snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferMs);
   _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(">
 
@@ -740,7 +740,7 @@ void SettingsModule::handleRoot() {
   _server.sendContent(R"rawhtml(</label>
       <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
 
-  snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferSize);
+  snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferMs);
   _server.sendContent(numBuf);
   _server.sendContent(R"rawhtml(">)rawhtml");
 #endif
@@ -828,19 +828,19 @@ void SettingsModule::handleSave() {
   if (_server.hasArg("audio_file_prebuffer_size") && _server.arg("audio_file_prebuffer_size").length() > 0) {
     long val = atol(_server.arg("audio_file_prebuffer_size").c_str());
     if (val >= 0) {
-      _preferences.putUInt("filePrebuffer", (uint32_t)val);
+      _preferences.putUInt("filePrebufferMs", (uint32_t)val);
     }
   } else if (_server.hasArg("audio_file_prebuffer_size")) {
-    _preferences.remove("filePrebuffer");
+    _preferences.remove("filePrebufferMs");
   }
 
   if (_server.hasArg("audio_host_prebuffer_size") && _server.arg("audio_host_prebuffer_size").length() > 0) {
     long val = atol(_server.arg("audio_host_prebuffer_size").c_str());
     if (val >= 0) {
-      _preferences.putUInt("hostPrebuffer", (uint32_t)val);
+      _preferences.putUInt("hostPrebufferMs", (uint32_t)val);
     }
   } else if (_server.hasArg("audio_host_prebuffer_size")) {
-    _preferences.remove("hostPrebuffer");
+    _preferences.remove("hostPrebufferMs");
   }
 
   _preferences.end();

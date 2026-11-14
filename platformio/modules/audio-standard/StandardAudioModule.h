@@ -51,11 +51,11 @@ public:
   size_t getPrebufferSize() const override {
     return _prebufferSize;
   }
-  size_t getHostPrebufferSize() const override {
-    return _hostPrebufferSize;
+  uint32_t getHostPrebufferMs() const override {
+    return _hostPrebufferMs;
   }
-  size_t getFilePrebufferSize() const override {
-    return _filePrebufferSize;
+  uint32_t getFilePrebufferMs() const override {
+    return _filePrebufferMs;
   }
   uint8_t getSinkCount() const override {
     return SINK_COUNT;
@@ -108,19 +108,19 @@ private:
   const size_t IN_BUF_SIZE = 8192; // min. 512 B (recommended >= 2048 B for stream reads)
   const size_t BUF_SIZE = 8192; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
   const size_t RING_BUF_SIZE = 4 * 1024 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 128 * 1024; // min. BUF_SIZE (8192 B), max. RING_BUF_SIZE
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 32 * 1024; // min. BUF_SIZE (8192 B), max. RING_BUF_SIZE
+  static constexpr uint32_t DEFAULT_HOST_PREBUFFER_MS = 2000;
+  static constexpr uint32_t DEFAULT_FILE_PREBUFFER_MS = 500;
 #else
   const size_t IN_BUF_SIZE = 4096; // min. 512 B (recommended >= 2048 B for stream reads)
   const size_t BUF_SIZE = 4096; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
   const size_t RING_BUF_SIZE = 16 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
-  static constexpr size_t DEFAULT_HOST_PREBUFFER_SIZE = 8192; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
-  static constexpr size_t DEFAULT_FILE_PREBUFFER_SIZE = 4096; // min. BUF_SIZE (4096 B), max. RING_BUF_SIZE
+  static constexpr uint32_t DEFAULT_HOST_PREBUFFER_MS = 500;
+  static constexpr uint32_t DEFAULT_FILE_PREBUFFER_MS = 250;
 #endif
   static constexpr size_t PCM_OUT_BUF_SIZE = 4608; // min. 4608 B for mp3 (1152 samples * 2 ch * 2 B)
-  size_t _hostPrebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
-  size_t _filePrebufferSize = DEFAULT_FILE_PREBUFFER_SIZE;
-  size_t _prebufferSize = DEFAULT_HOST_PREBUFFER_SIZE;
+  uint32_t _hostPrebufferMs = DEFAULT_HOST_PREBUFFER_MS;
+  uint32_t _filePrebufferMs = DEFAULT_FILE_PREBUFFER_MS;
+  size_t _prebufferSize = BUF_SIZE;
   const size_t MAX_STREAM_ZERO_READ_MS = 10000;
   const size_t MAX_PLAY_ZERO_READ = 2048;
   const uint8_t MAX_VOLUME = 100;
@@ -161,6 +161,7 @@ private:
 
   void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0, bool resume = false);
   void playNext();
+  size_t calculatePrebufferSize() const;
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
   void processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed);

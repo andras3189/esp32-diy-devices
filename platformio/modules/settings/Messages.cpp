@@ -37,8 +37,8 @@ static const char* const STR_NTP_TIMEZONE[]           = { "Timezone (POSIX TZ fo
 static const char* const STR_NTP_SYNC_INTERVAL[]      = { "NTP Sync Interval (minutes)", "NTP Szinkronizálási Időköz (perc)" };
  
 static const char* const STR_AUDIO_HEADER[]           = { "Audio Settings", "Audio Beállítások" };
-static const char* const STR_AUDIO_HOST_PREBUFFER_SIZE[] = { "URL stream prebuffer (bytes)", "Hálózati indító puffer (bájt)" };
-static const char* const STR_AUDIO_FILE_PREBUFFER_SIZE[] = { "File prebuffer (bytes)", "Fájl indító puffer (bájt)" };
+static const char* const STR_AUDIO_HOST_PREBUFFER_SIZE[] = { "URL stream prebuffer (ms)", "Hálózati indító puffer (ms)" };
+static const char* const STR_AUDIO_FILE_PREBUFFER_SIZE[] = { "File prebuffer (ms)", "Fájl indító puffer (ms)" };
 
 static const char* const STR_LANGUAGE_LABEL[]        = { "Language", "Nyelv / Language" };
 static const char* const STR_SAVE_RESTART_BTN[]       = { "Save & Restart", "Mentés és Újraindítás" };

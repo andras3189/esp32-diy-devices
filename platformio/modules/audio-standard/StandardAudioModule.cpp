@@ -62,15 +62,8 @@ void StandardAudioModule::setup() {
     _volumeChangeStartMs[i] = 0;
   }
 
-  _hostPrebufferSize = _preferences.getUInt("hostPrebuffer", DEFAULT_HOST_PREBUFFER_SIZE);
-  if (_hostPrebufferSize > RING_BUF_SIZE) {
-    _hostPrebufferSize = RING_BUF_SIZE;
-  }
-
-  _filePrebufferSize = _preferences.getUInt("filePrebuffer", DEFAULT_FILE_PREBUFFER_SIZE);
-  if (_filePrebufferSize > RING_BUF_SIZE) {
-    _filePrebufferSize = RING_BUF_SIZE;
-  }
+  _hostPrebufferMs = _preferences.getUInt("hostPrebufferMs", DEFAULT_HOST_PREBUFFER_MS);
+  _filePrebufferMs = _preferences.getUInt("filePrebufferMs", DEFAULT_FILE_PREBUFFER_MS);
 
   _preferences.end();
 }
@@ -188,11 +181,7 @@ void StandardAudioModule::playNext() {
   _nextDecoder = nullptr;
   _nextResumeFromPause = false;
 
-  if (_downloadSource == DownloadSource::FILE) {
-    _prebufferSize = _filePrebufferSize;
-  } else {
-    _prebufferSize = _hostPrebufferSize;
-  }
+  _prebufferSize = calculatePrebufferSize();
 
   setDownloadState(DownloadTaskState::REQUEST_START);
   setPlayState(AudioTaskState::REQUEST_START);
@@ -312,6 +301,19 @@ void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
     _logger.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
 #endif
   }
+}
+
+size_t StandardAudioModule::calculatePrebufferSize() const {
+  uint32_t prebufferMs = (_downloadSource == DownloadSource::FILE) ? _filePrebufferMs : _hostPrebufferMs;
+  size_t estimatedByteRate = (_decoder != nullptr) ? _decoder->getEstimatedByteRate() : (32 * 1024);
+  size_t targetPrebufferSize = (size_t)(((uint64_t)prebufferMs * estimatedByteRate) / 1000ULL);
+  if (prebufferMs > 0 && targetPrebufferSize < BUF_SIZE) {
+    targetPrebufferSize = BUF_SIZE;
+  }
+  if (targetPrebufferSize > RING_BUF_SIZE) {
+    targetPrebufferSize = RING_BUF_SIZE;
+  }
+  return targetPrebufferSize;
 }
 
 // DOWNLOAD METHODS
