@@ -255,8 +255,8 @@ MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector, time
 
 // file storage module
 FileStorageModule fileStorageModule;
-FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule);
-FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule);
+FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
+FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule);
 MqttFileStorageEventListener fileStorageEventListener(mqttModule, fileStorageStatusCollector);
 

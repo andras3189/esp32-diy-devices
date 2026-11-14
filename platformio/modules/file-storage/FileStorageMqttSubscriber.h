@@ -3,12 +3,13 @@
 #include <ArduinoJson.h>
 
 #include "FileStorageModule.h"
+#include "log/Logger.h"
 #include "mqtt/MqttPublisher.h"
 #include "mqtt/MqttSubscriber.h"
 
 class FileStorageMqttSubscriber : public MqttSubscriber {
 public:
-  explicit FileStorageMqttSubscriber(MqttPublisher& mqttPublisher, FileStorageModule& fileStorageModule);
+  explicit FileStorageMqttSubscriber(MqttPublisher& mqttPublisher, FileStorageModule& fileStorageModule, Logger& logger);
 
   void setup(const char* baseTopic) override;
   void getTopics(const char*** topics, size_t* count) override;
@@ -17,6 +18,7 @@ public:
 private:
   MqttPublisher& _mqttPublisher;
   FileStorageModule& _fileStorageModule;
+  Logger& _logger;
   const char* _baseTopic = nullptr;
 
   static constexpr size_t MAX_TOPICS = 2;
