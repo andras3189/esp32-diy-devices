@@ -1,7 +1,7 @@
 #include "FileStorageMqttSubscriber.h"
 
-FileStorageMqttSubscriber::FileStorageMqttSubscriber(MqttModule& mqttModule, FileStorageModule& fileStorageModule)
-    : _mqttModule(mqttModule), _fileStorageModule(fileStorageModule) {
+FileStorageMqttSubscriber::FileStorageMqttSubscriber(MqttPublisher& mqttPublisher, FileStorageModule& fileStorageModule)
+    : _mqttPublisher(mqttPublisher), _fileStorageModule(fileStorageModule) {
   _commandTopic[0] = '\0';
 }
 
