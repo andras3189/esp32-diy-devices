@@ -2,7 +2,7 @@
 
 #include "dataStream/HttpDataStream.h"
 
-FileStorageModule::FileStorageModule() {
+FileStorageModule::FileStorageModule(Logger& logger) : _logger(logger) {
   _pendingUrl[0] = '\0';
   _pendingFilename[0] = '\0';
   _lastAction[0] = '\0';
@@ -23,7 +23,7 @@ FileStorageModule::~FileStorageModule() {
 
 void FileStorageModule::setup() {
   if (!LittleFS.begin(true)) {
-    Serial.println("FileStorageModule: LittleFS mount failed");
+    _logger.println("FileStorageModule: LittleFS mount failed");
   }
 
   xTaskCreatePinnedToCore(
@@ -38,11 +38,11 @@ void FileStorageModule::setup() {
 
 bool FileStorageModule::requestUpload(const char* url, const char* targetFilename) {
   if (_state != FileStorageTaskState::IDLE) {
-    Serial.println("FileStorageModule: requestUpload rejected, state is busy");
+    _logger.println("FileStorageModule: requestUpload rejected, state is busy");
     return false;
   }
   if (!url || !targetFilename || strlen(url) == 0 || strlen(targetFilename) == 0) {
-    Serial.println("FileStorageModule: requestUpload rejected, invalid url or filename");
+    _logger.println("FileStorageModule: requestUpload rejected, invalid url or filename");
     return false;
   }
 
@@ -69,11 +69,11 @@ bool FileStorageModule::requestUpload(const char* url, const char* targetFilenam
 
 bool FileStorageModule::requestDelete(const char* filename) {
   if (_state != FileStorageTaskState::IDLE) {
-    Serial.println("FileStorageModule: requestDelete rejected, state is busy");
+    _logger.println("FileStorageModule: requestDelete rejected, state is busy");
     return false;
   }
   if (!filename || strlen(filename) == 0) {
-    Serial.println("FileStorageModule: requestDelete rejected, invalid filename");
+    _logger.println("FileStorageModule: requestDelete rejected, invalid filename");
     return false;
   }
 
@@ -98,7 +98,7 @@ bool FileStorageModule::requestDelete(const char* filename) {
 
 bool FileStorageModule::requestList() {
   if (_state != FileStorageTaskState::IDLE) {
-    Serial.println("FileStorageModule: requestList rejected, state is busy");
+    _logger.println("FileStorageModule: requestList rejected, state is busy");
     return false;
   }
 
@@ -168,10 +168,10 @@ void FileStorageModule::runTask() {
 }
 
 void FileStorageModule::runUpload() {
-  Serial.printf("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
+  _logger.printf("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
 
   if (LittleFS.exists(_pendingFilename)) {
-    Serial.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
+    _logger.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
     LittleFS.remove(_pendingFilename);
   }
 
@@ -186,7 +186,7 @@ void FileStorageModule::runUpload() {
   }
   size_t freeSpace = LittleFS.totalBytes() - LittleFS.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
-    Serial.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
+    _logger.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
     httpDataStream.closeStream();
     setResult(false);
     return;
@@ -194,7 +194,7 @@ void FileStorageModule::runUpload() {
 
   File file = LittleFS.open(_pendingFilename, FILE_WRITE);
   if (!file) {
-    Serial.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
+    _logger.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
     httpDataStream.closeStream();
     setResult(false);
     return;
@@ -216,7 +216,7 @@ void FileStorageModule::runUpload() {
         lastDataAvailable = millis();
         size_t written = file.write(_downloadBuf, bytesRead);
         if (written != static_cast<size_t>(bytesRead)) {
-          Serial.println("FileStorageModule: LittleFS write error");
+          _logger.println("FileStorageModule: LittleFS write error");
           downloadSuccess = false;
           break;
         }
@@ -234,35 +234,35 @@ void FileStorageModule::runUpload() {
   httpDataStream.closeStream();
 
   if (totalRead != contentLength) {
-    Serial.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
+    _logger.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
     LittleFS.remove(_pendingFilename);
     downloadSuccess = false;
   }
 
   if (downloadSuccess) {
-    Serial.printf("FileStorageModule: Successfully uploaded %s (%d bytes)\n", _pendingFilename, totalRead);
+    _logger.printf("FileStorageModule: Successfully uploaded %s (%d bytes)\n", _pendingFilename, totalRead);
   }
 
   setResult(downloadSuccess);
 }
 
 void FileStorageModule::runDelete() {
-  Serial.printf("FileStorageModule: Deleting file %s\n", _pendingFilename);
+  _logger.printf("FileStorageModule: Deleting file %s\n", _pendingFilename);
   if (LittleFS.exists(_pendingFilename)) {
     bool ok = LittleFS.remove(_pendingFilename);
     if (ok) {
-      Serial.printf("FileStorageModule: File %s deleted\n", _pendingFilename);
+      _logger.printf("FileStorageModule: File %s deleted\n", _pendingFilename);
     } else {
-      Serial.printf("FileStorageModule: Failed to delete file %s\n", _pendingFilename);
+      _logger.printf("FileStorageModule: Failed to delete file %s\n", _pendingFilename);
     }
     setResult(ok);
   } else {
-    Serial.printf("FileStorageModule: File %s does not exist, nothing to delete\n", _pendingFilename);
+    _logger.printf("FileStorageModule: File %s does not exist, nothing to delete\n", _pendingFilename);
     setResult(true);
   }
 }
 
 void FileStorageModule::runList() {
-  Serial.println("FileStorageModule: Listing files");
+  _logger.println("FileStorageModule: Listing files");
   setResult(true);
 }

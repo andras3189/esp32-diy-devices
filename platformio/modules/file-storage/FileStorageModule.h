@@ -8,6 +8,7 @@
 #include <freertos/task.h>
 
 #include "FileStorageEventListener.h"
+#include "log/Logger.h"
 #include "types/FileStorageTaskState.h"
 
 class FileStorageModule {
@@ -18,7 +19,7 @@ public:
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
   static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 
-  FileStorageModule();
+  explicit FileStorageModule(Logger& logger);
   ~FileStorageModule();
 
   void setup();
@@ -45,6 +46,7 @@ private:
   };
 
   volatile FileStorageTaskState _state = FileStorageTaskState::IDLE;
+  Logger& _logger;
   FileStorageEventListener* _eventListener = nullptr;
   TaskHandle_t _taskHandle = nullptr;
 
