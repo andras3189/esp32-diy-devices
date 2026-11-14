@@ -134,7 +134,7 @@
 #include "decoder/Mp3Decoder.h"
 #include "decoder/WavDecoder.h"
 
-#include "FileStorageModule.h"
+#include "Esp32FileStorageModule.h"
 #include "FileStorageMqttSubscriber.h"
 #include "FileStorageStatusCollector.h"
 #include "MqttFileStorageEventListener.h"
@@ -256,7 +256,7 @@ AudioTelemetryCollector audioTelemetryCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector, timeProvider);
 
 // file storage module
-FileStorageModule fileStorageModule(logger);
+Esp32FileStorageModule fileStorageModule(logger);
 FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule, fileSystem);

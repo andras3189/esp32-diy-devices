@@ -1,13 +1,14 @@
 #pragma once
 
+#include <memory>
+
 #include <Arduino.h>
-#include <HTTPClient.h>
 #include <LittleFS.h>
-#include <WiFiClient.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 #include "FileStorageEventListener.h"
+#include "dataStream/DataStream.h"
 #include "log/Logger.h"
 #include "types/FileStorageTaskState.h"
 
@@ -20,7 +21,7 @@ public:
   static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 
   explicit FileStorageModule(Logger& logger);
-  ~FileStorageModule();
+  virtual ~FileStorageModule();
 
   void setup();
 
@@ -36,6 +37,9 @@ public:
   void setEventListener(FileStorageEventListener* listener) {
     _eventListener = listener;
   }
+
+protected:
+  virtual std::unique_ptr<DataStream> createDataStream(const char* url) = 0;
 
 private:
   enum class PendingAction {

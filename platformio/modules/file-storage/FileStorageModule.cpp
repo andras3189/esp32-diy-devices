@@ -1,7 +1,5 @@
 #include "FileStorageModule.h"
 
-#include "dataStream/HttpDataStream.h"
-
 FileStorageModule::FileStorageModule(Logger& logger) : _logger(logger) {
   _pendingUrl[0] = '\0';
   _pendingFilename[0] = '\0';
@@ -177,9 +175,13 @@ void FileStorageModule::runUpload() {
 
   vTaskDelay(pdMS_TO_TICKS(50));
 
-  HttpDataStream httpDataStream(_pendingUrl);
+  std::unique_ptr<DataStream> dataStream = createDataStream(_pendingUrl);
+  if (dataStream == nullptr) {
+    setResult(false);
+    return;
+  }
 
-  int contentLength = httpDataStream.openStream(0);
+  int contentLength = dataStream->openStream(0);
   if (contentLength == 0) {
     setResult(false);
     return;
@@ -187,7 +189,7 @@ void FileStorageModule::runUpload() {
   size_t freeSpace = LittleFS.totalBytes() - LittleFS.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
     _logger.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
-    httpDataStream.closeStream();
+    dataStream->closeStream();
     setResult(false);
     return;
   }
@@ -195,7 +197,7 @@ void FileStorageModule::runUpload() {
   File file = LittleFS.open(_pendingFilename, FILE_WRITE);
   if (!file) {
     _logger.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
-    httpDataStream.closeStream();
+    dataStream->closeStream();
     setResult(false);
     return;
   }
@@ -207,11 +209,11 @@ void FileStorageModule::runUpload() {
   unsigned long lastDataAvailable = millis();
   unsigned long lastTaskDelay = millis();
 
-  while (httpDataStream.isConnected() && totalRead < contentLength && millis() - lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
-    size_t availableBytes = httpDataStream.getAvailable();
+  while (dataStream->isConnected() && totalRead < contentLength && millis() - lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
+    size_t availableBytes = dataStream->getAvailable();
     if (availableBytes > 0) {
       size_t bytesToRead = (availableBytes > DOWNLOAD_BUF_SIZE) ? DOWNLOAD_BUF_SIZE : availableBytes;
-      int bytesRead = httpDataStream.read(_downloadBuf, bytesToRead);
+      int bytesRead = dataStream->read(_downloadBuf, bytesToRead);
       if (bytesRead > 0) {
         lastDataAvailable = millis();
         size_t written = file.write(_downloadBuf, bytesRead);
@@ -231,7 +233,7 @@ void FileStorageModule::runUpload() {
   }
 
   file.close();
-  httpDataStream.closeStream();
+  dataStream->closeStream();
 
   if (totalRead != contentLength) {
     _logger.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
