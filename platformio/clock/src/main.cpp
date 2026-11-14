@@ -76,6 +76,7 @@
 
 #include <esp_system.h>
 
+#include "fileSystem/EspFileSystem.h"
 #include "gpio/EspAdcReader.h"
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
@@ -181,6 +182,7 @@ EspAdcReader adcReader;
 EspTimeProvider timeProvider;
 EspSerialLogger logger;
 EspPreferencesStorage preferencesStorage;
+EspFileSystem fileSystem;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
@@ -257,7 +259,7 @@ MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector, time
 FileStorageModule fileStorageModule(logger);
 FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
-FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule);
+FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule, fileSystem);
 MqttFileStorageEventListener fileStorageEventListener(mqttModule, fileStorageStatusCollector);
 
 #if NEOPIXEL == 1

@@ -1,6 +1,7 @@
 #include "FileStorageStatusCollector.h"
 
-FileStorageStatusCollector::FileStorageStatusCollector(FileStorageModule& module) : _module(module) {}
+FileStorageStatusCollector::FileStorageStatusCollector(FileStorageModule& module, FileSystem& fileSystem)
+    : _module(module), _fileSystem(fileSystem) {}
 
 void FileStorageStatusCollector::getStatus(JsonDocument& doc) {
   doc["state"] = FileStorageTaskStateUtil::getStateName(_module.getState());
@@ -11,16 +12,15 @@ void FileStorageStatusCollector::getStatus(JsonDocument& doc) {
   if (_module.getState() == FileStorageTaskState::IDLE) {
     JsonArray files = doc["files"].to<JsonArray>();
 
-    File root = LittleFS.open("/");
-    if (root && root.isDirectory()) {
-      File file = root.openNextFile();
-      while (file) {
+    if (_fileSystem.openDir("/")) {
+      const char* name = nullptr;
+      size_t size = 0;
+      while (_fileSystem.nextFile(&name, &size)) {
         JsonObject fileObj = files.add<JsonObject>();
-        fileObj["name"] = file.name();
-        fileObj["size"] = file.size();
-        file = root.openNextFile();
+        fileObj["name"] = name;
+        fileObj["size"] = size;
       }
-      root.close();
+      _fileSystem.closeDir();
     }
   }
 }
