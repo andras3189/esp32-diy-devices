@@ -3,12 +3,12 @@
 #include <memory>
 
 #include <Arduino.h>
-#include <LittleFS.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
 #include "FileStorageEventListener.h"
 #include "dataStream/DataStream.h"
+#include "fileSystem/FileSystem.h"
 #include "log/Logger.h"
 #include "types/FileStorageTaskState.h"
 
@@ -20,7 +20,7 @@ public:
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
   static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 
-  explicit FileStorageModule(Logger& logger);
+  explicit FileStorageModule(FileSystem& fileSystem, Logger& logger);
   virtual ~FileStorageModule();
 
   void setup();
@@ -50,6 +50,7 @@ private:
   };
 
   volatile FileStorageTaskState _state = FileStorageTaskState::IDLE;
+  FileSystem& _fileSystem;
   Logger& _logger;
   FileStorageEventListener* _eventListener = nullptr;
   TaskHandle_t _taskHandle = nullptr;

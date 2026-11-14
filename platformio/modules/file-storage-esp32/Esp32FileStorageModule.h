@@ -6,7 +6,7 @@
 
 class Esp32FileStorageModule : public FileStorageModule {
 public:
-  explicit Esp32FileStorageModule(Logger& logger) : FileStorageModule(logger) {}
+  explicit Esp32FileStorageModule(FileSystem& fileSystem, Logger& logger) : FileStorageModule(fileSystem, logger) {}
 
 protected:
   std::unique_ptr<DataStream> createDataStream(const char* url) override;

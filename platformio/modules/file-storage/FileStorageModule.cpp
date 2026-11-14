@@ -1,6 +1,6 @@
 #include "FileStorageModule.h"
 
-FileStorageModule::FileStorageModule(Logger& logger) : _logger(logger) {
+FileStorageModule::FileStorageModule(FileSystem& fileSystem, Logger& logger) : _fileSystem(fileSystem), _logger(logger) {
   _pendingUrl[0] = '\0';
   _pendingFilename[0] = '\0';
   _lastAction[0] = '\0';
@@ -20,7 +20,7 @@ FileStorageModule::~FileStorageModule() {
 }
 
 void FileStorageModule::setup() {
-  if (!LittleFS.begin(true)) {
+  if (!_fileSystem.begin(true)) {
     _logger.println("FileStorageModule: LittleFS mount failed");
   }
 
@@ -168,9 +168,9 @@ void FileStorageModule::runTask() {
 void FileStorageModule::runUpload() {
   _logger.printf("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
 
-  if (LittleFS.exists(_pendingFilename)) {
+  if (_fileSystem.exists(_pendingFilename)) {
     _logger.printf("FileStorageModule: Removing existing file %s\n", _pendingFilename);
-    LittleFS.remove(_pendingFilename);
+    _fileSystem.remove(_pendingFilename);
   }
 
   vTaskDelay(pdMS_TO_TICKS(50));
@@ -186,7 +186,7 @@ void FileStorageModule::runUpload() {
     setResult(false);
     return;
   }
-  size_t freeSpace = LittleFS.totalBytes() - LittleFS.usedBytes();
+  size_t freeSpace = _fileSystem.totalBytes() - _fileSystem.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
     _logger.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
     dataStream->closeStream();
@@ -194,8 +194,7 @@ void FileStorageModule::runUpload() {
     return;
   }
 
-  File file = LittleFS.open(_pendingFilename, FILE_WRITE);
-  if (!file) {
+  if (!_fileSystem.openWrite(_pendingFilename)) {
     _logger.printf("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
     dataStream->closeStream();
     setResult(false);
@@ -216,7 +215,7 @@ void FileStorageModule::runUpload() {
       int bytesRead = dataStream->read(_downloadBuf, bytesToRead);
       if (bytesRead > 0) {
         lastDataAvailable = millis();
-        size_t written = file.write(_downloadBuf, bytesRead);
+        size_t written = _fileSystem.write(_downloadBuf, bytesRead);
         if (written != static_cast<size_t>(bytesRead)) {
           _logger.println("FileStorageModule: LittleFS write error");
           downloadSuccess = false;
@@ -232,12 +231,12 @@ void FileStorageModule::runUpload() {
     }
   }
 
-  file.close();
+  _fileSystem.closeWrite();
   dataStream->closeStream();
 
   if (totalRead != contentLength) {
     _logger.printf("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
-    LittleFS.remove(_pendingFilename);
+    _fileSystem.remove(_pendingFilename);
     downloadSuccess = false;
   }
 
@@ -250,8 +249,8 @@ void FileStorageModule::runUpload() {
 
 void FileStorageModule::runDelete() {
   _logger.printf("FileStorageModule: Deleting file %s\n", _pendingFilename);
-  if (LittleFS.exists(_pendingFilename)) {
-    bool ok = LittleFS.remove(_pendingFilename);
+  if (_fileSystem.exists(_pendingFilename)) {
+    bool ok = _fileSystem.remove(_pendingFilename);
     if (ok) {
       _logger.printf("FileStorageModule: File %s deleted\n", _pendingFilename);
     } else {
