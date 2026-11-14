@@ -10,6 +10,7 @@
 #include "dataStream/DataStream.h"
 #include "fileSystem/FileSystem.h"
 #include "log/Logger.h"
+#include "time/TimeProvider.h"
 #include "types/FileStorageTaskState.h"
 
 class FileStorageModule {
@@ -20,7 +21,7 @@ public:
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
   static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 
-  explicit FileStorageModule(FileSystem& fileSystem, Logger& logger);
+  explicit FileStorageModule(FileSystem& fileSystem, TimeProvider& timeProvider, Logger& logger);
   virtual ~FileStorageModule();
 
   void setup();
@@ -51,6 +52,7 @@ private:
 
   volatile FileStorageTaskState _state = FileStorageTaskState::IDLE;
   FileSystem& _fileSystem;
+  TimeProvider& _timeProvider;
   Logger& _logger;
   FileStorageEventListener* _eventListener = nullptr;
   TaskHandle_t _taskHandle = nullptr;
@@ -65,7 +67,7 @@ private:
   char _lastResult[16]; // "SUCCESS", "ERROR", ""
   int _uploadRemainingBytes;
 
-  unsigned int _lastUploadRemainingBytesSentMillis;
+  unsigned long _lastUploadRemainingBytesSentMillis;
 
   void setState(FileStorageTaskState newState);
   void setResult(bool success);

@@ -1,6 +1,7 @@
 #include "FileStorageModule.h"
 
-FileStorageModule::FileStorageModule(FileSystem& fileSystem, Logger& logger) : _fileSystem(fileSystem), _logger(logger) {
+FileStorageModule::FileStorageModule(FileSystem& fileSystem, TimeProvider& timeProvider, Logger& logger)
+    : _fileSystem(fileSystem), _timeProvider(timeProvider), _logger(logger) {
   _pendingUrl[0] = '\0';
   _pendingFilename[0] = '\0';
   _lastAction[0] = '\0';
@@ -130,11 +131,12 @@ void FileStorageModule::setResult(bool success) {
 
 void FileStorageModule::setUploadRemainingBytes(int uploadRemainingBytes) {
   _uploadRemainingBytes = uploadRemainingBytes;
-  if (millis() - _lastUploadRemainingBytesSentMillis > UPLOAD_PROGRESS_SEND_FREQUENCY_MS) {
+  unsigned long now = _timeProvider.millis();
+  if (now - _lastUploadRemainingBytesSentMillis > UPLOAD_PROGRESS_SEND_FREQUENCY_MS) {
     if (_eventListener != nullptr) {
       _eventListener->onUploadRemainingChanged();
     }
-    _lastUploadRemainingBytesSentMillis = millis();
+    _lastUploadRemainingBytesSentMillis = now;
   }
 }
 
@@ -205,16 +207,16 @@ void FileStorageModule::runUpload() {
 
   int totalRead = 0;
   bool downloadSuccess = true;
-  unsigned long lastDataAvailable = millis();
-  unsigned long lastTaskDelay = millis();
+  unsigned long lastDataAvailable = _timeProvider.millis();
+  unsigned long lastTaskDelay = _timeProvider.millis();
 
-  while (dataStream->isConnected() && totalRead < contentLength && millis() - lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
+  while (dataStream->isConnected() && totalRead < contentLength && _timeProvider.millis() - lastDataAvailable < MAX_STREAM_ZERO_READ_MS) {
     size_t availableBytes = dataStream->getAvailable();
     if (availableBytes > 0) {
       size_t bytesToRead = (availableBytes > DOWNLOAD_BUF_SIZE) ? DOWNLOAD_BUF_SIZE : availableBytes;
       int bytesRead = dataStream->read(_downloadBuf, bytesToRead);
       if (bytesRead > 0) {
-        lastDataAvailable = millis();
+        lastDataAvailable = _timeProvider.millis();
         size_t written = _fileSystem.write(_downloadBuf, bytesRead);
         if (written != static_cast<size_t>(bytesRead)) {
           _logger.println("FileStorageModule: LittleFS write error");
@@ -225,9 +227,9 @@ void FileStorageModule::runUpload() {
         setUploadRemainingBytes(contentLength - totalRead);
       }
     }
-    if (millis() - lastTaskDelay > 200) {
+    if (_timeProvider.millis() - lastTaskDelay > 200) {
       vTaskDelay(pdMS_TO_TICKS(5));
-      lastTaskDelay = millis();
+      lastTaskDelay = _timeProvider.millis();
     }
   }
 

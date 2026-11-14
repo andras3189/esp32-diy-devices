@@ -256,7 +256,7 @@ AudioTelemetryCollector audioTelemetryCollector(audioModule);
 MqttAudioEventListener audioEventListener(mqttModule, audioStatusCollector, timeProvider);
 
 // file storage module
-Esp32FileStorageModule fileStorageModule(fileSystem, logger);
+Esp32FileStorageModule fileStorageModule(fileSystem, timeProvider, logger);
 FileStorageMqttSubscriber commonFileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageMqttSubscriber fileStorageMqttSubscriber(mqttModule, fileStorageModule, logger);
 FileStorageStatusCollector fileStorageStatusCollector(fileStorageModule, fileSystem);
