@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstring>
 #include <vector>
 
 #include "ringBuffer/RingBuffer.h"
@@ -24,13 +25,19 @@ public:
   }
 
   bool write(const uint8_t* inBuf, size_t bytesToWrite, int ms) override {
+    (void)ms;
     if (inBuf == nullptr || bytesToWrite > getFreeSize()) {
       return false;
     }
-    for (size_t i = 0; i < bytesToWrite; i++) {
-      _buffer[_tail] = inBuf[i];
-      _tail = (_tail + 1) % _capacity;
+    if (bytesToWrite == 0) {
+      return true;
     }
+    size_t firstChunk = std::min(bytesToWrite, _capacity - _tail);
+    std::memcpy(_buffer.data() + _tail, inBuf, firstChunk);
+    if (bytesToWrite > firstChunk) {
+      std::memcpy(_buffer.data(), inBuf + firstChunk, bytesToWrite - firstChunk);
+    }
+    _tail = (_tail + bytesToWrite) % _capacity;
     _used += bytesToWrite;
     return true;
   }
@@ -40,10 +47,12 @@ public:
       return 0;
     }
     size_t toRead = std::min(maxBytesToRead, _used);
-    for (size_t i = 0; i < toRead; i++) {
-      outBuf[i] = _buffer[_head];
-      _head = (_head + 1) % _capacity;
+    size_t firstChunk = std::min(toRead, _capacity - _head);
+    std::memcpy(outBuf, _buffer.data() + _head, firstChunk);
+    if (toRead > firstChunk) {
+      std::memcpy(outBuf + firstChunk, _buffer.data(), toRead - firstChunk);
     }
+    _head = (_head + toRead) % _capacity;
     _used -= toRead;
     return toRead;
   }

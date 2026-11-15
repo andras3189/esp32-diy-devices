@@ -10,6 +10,7 @@
 class TestableStandardAudioModule : public StandardAudioModule {
 public:
   using StreamFactory = std::function<std::unique_ptr<DataStream>(DownloadSource, const char*)>;
+  using LoopHook = std::function<void(size_t)>;
 
   TestableStandardAudioModule(
       const StandardAudioConfig& config,
@@ -21,6 +22,10 @@ public:
 
   void setStreamFactory(StreamFactory factory) {
     _streamFactory = std::move(factory);
+  }
+
+  void setOnDownloadLoop(LoopHook hook) {
+    _onDownloadLoop = std::move(hook);
   }
 
   void runDownloadIteration() {
@@ -59,7 +64,14 @@ protected:
     (void)ms;
   }
 
+  void onDownloadLoop(size_t iteration) override {
+    if (_onDownloadLoop) {
+      _onDownloadLoop(iteration);
+    }
+  }
+
 private:
   FakeRingBuffer _ringBuffer;
   StreamFactory _streamFactory;
+  LoopHook _onDownloadLoop;
 };

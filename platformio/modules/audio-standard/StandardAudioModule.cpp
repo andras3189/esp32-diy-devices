@@ -351,6 +351,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   }
 
   setDownloadState(DownloadTaskState::RUNNING);
+  size_t iteration = 0;
   while (dataStream.isConnected() && _bufferReadState == BufferState::PROCESSING && (_fileSize == -1 || _bytesDownloaded < _fileSize)) {
 
     size_t ringBufferFreeSize = getRingBuffer().getFreeSize();
@@ -371,6 +372,9 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       taskDelay(5);
       lastTaskDelay = _timeProvider.millis();
     }
+
+    onDownloadLoop(iteration);
+    iteration++;
   }
 
   dataStream.closeStream();

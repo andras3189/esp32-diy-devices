@@ -75,6 +75,10 @@ protected:
   void runDownloadTaskIteration();
   void runAudioTaskIteration();
 
+  virtual void onDownloadLoop(size_t iteration) {
+    (void)iteration;
+  }
+
   Logger& _logger;
 
 private:
