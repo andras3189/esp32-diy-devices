@@ -316,6 +316,69 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFile_PausedBeforeCompleteThenRes
   EXPECT_EQ(actualData, expectedData);
 }
 
+TEST_P(StandardAudioModuleDownloadTest, DownloadFile_AlreadyFullyDownloadedThenResumed_DoesNotReopenStreamOrDownloadAgain) {
+  // 1st run downloads the entire file into the ring buffer (_bytesDownloaded == _fileSize).
+  // Suppose the audio task consumed part of the ring buffer before pause, then resume triggers a 2nd download run.
+  // Because _resumeFromPause is true and _bytesDownloaded >= _fileSize, downloadFromStream must return immediately
+  // without opening the stream or writing anything more into the ring buffer.
+  size_t dataSize = config.inBufSize + 500;
+  std::vector<uint8_t> expectedData(dataSize);
+  for (size_t i = 0; i < expectedData.size(); i++) {
+    expectedData[i] = static_cast<uint8_t>((i * 29) & 0xFF);
+  }
+
+  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setStreamFactory([&](DownloadSource source, const char* path) {
+    EXPECT_EQ(source, DownloadSource::FILE);
+    EXPECT_STREQ(path, "/test.mp3");
+    return std::make_unique<FakeDataStream>(expectedData);
+  });
+
+  // First run: download the entire file completely
+  module.setup();
+  module.playFile("/test.mp3", 0);
+  module.loop();
+  module.runDownloadIteration();
+
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(expectedData.size()));
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
+
+  // Simulate audio task having consumed 1000 bytes from the ring buffer before pause
+  static constexpr size_t CONSUMED_BEFORE_PAUSE = 1000;
+  std::vector<uint8_t> consumedPart(CONSUMED_BEFORE_PAUSE);
+  ASSERT_EQ(module.ringBuffer().read(consumedPart.data(), consumedPart.size()), CONSUMED_BEFORE_PAUSE);
+  size_t remainingInBuffer = expectedData.size() - CONSUMED_BEFORE_PAUSE;
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(remainingInBuffer));
+
+  // Second run: simulate resume when _bytesDownloaded >= _fileSize
+  size_t secondRunLoopCount = 0;
+  module.setOnDownloadLoop([&](size_t iteration) {
+    (void)iteration;
+    secondRunLoopCount++;
+  });
+
+  module.setResumeFromPause(true);
+  module.setBufferReadState(BufferState::PROCESSING);
+  module.setBufferWriteState(BufferState::PROCESSING);
+  module.setDownloadState(DownloadTaskState::REQUEST_START);
+
+  module.runDownloadIteration();
+
+  // The while loop never ran, the ring buffer was not modified, and states returned to STOPPED
+  EXPECT_EQ(secondRunLoopCount, 0u);
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(remainingInBuffer));
+
+  std::vector<uint8_t> remainingPart(remainingInBuffer);
+  EXPECT_EQ(module.ringBuffer().read(remainingPart.data(), remainingPart.size()), remainingInBuffer);
+  EXPECT_EQ(
+      remainingPart,
+      std::vector<uint8_t>(expectedData.begin() + CONSUMED_BEFORE_PAUSE, expectedData.end()));
+}
+
 INSTANTIATE_TEST_SUITE_P(
     PsramAndNoPsram,
     StandardAudioModuleDownloadTest,
