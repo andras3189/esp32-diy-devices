@@ -211,6 +211,43 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_NoDataUntilMaxZeroReadTimeo
   EXPECT_EQ(actualData, std::vector<uint8_t>(streamData.begin(), streamData.begin() + RECEIVED_BYTES));
 }
 
+TEST_P(StandardAudioModuleDownloadTest, DownloadFile_BufferReadStateNotProcessing_StopsDownloadEarly) {
+  // Stream has 3 chunks worth of data, but after the 1st chunk (iteration 0) _bufferReadState leaves PROCESSING.
+  // The download loop must exit immediately without downloading the remaining chunks.
+  size_t dataSize = config.inBufSize * 3;
+  std::vector<uint8_t> streamData(dataSize);
+  for (size_t i = 0; i < streamData.size(); i++) {
+    streamData[i] = static_cast<uint8_t>((i * 7) & 0xFF);
+  }
+
+  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setStreamFactory([&](DownloadSource source, const char* path) {
+    EXPECT_EQ(source, DownloadSource::FILE);
+    EXPECT_STREQ(path, "/test.mp3");
+    return std::make_unique<FakeDataStream>(streamData);
+  });
+
+  size_t loopCount = 0;
+  module.setOnDownloadLoop([&](size_t iteration) {
+    loopCount++;
+    if (iteration == 0) {
+      module.setBufferReadState(BufferState::STOPPED);
+    }
+  });
+
+  module.setup();
+  module.playFile("/test.mp3", 0);
+  module.loop();
+  module.runDownloadIteration();
+
+  // Only iteration 0 ran, so only 1 chunk (config.inBufSize) was downloaded out of 3
+  EXPECT_EQ(loopCount, 1u);
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(config.inBufSize));
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     PsramAndNoPsram,
     StandardAudioModuleDownloadTest,

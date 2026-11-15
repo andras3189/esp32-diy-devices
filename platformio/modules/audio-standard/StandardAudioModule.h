@@ -82,8 +82,14 @@ protected:
   BufferState getBufferWriteState() const {
     return _bufferWriteState;
   }
+  void setBufferWriteState(BufferState state) {
+    _bufferWriteState = state;
+  }
   BufferState getBufferReadState() const {
     return _bufferReadState;
+  }
+  void setBufferReadState(BufferState state) {
+    _bufferReadState = state;
   }
 
   Logger& _logger;
