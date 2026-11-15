@@ -248,6 +248,74 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFile_BufferReadStateNotProcessin
   EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
 }
 
+TEST_P(StandardAudioModuleDownloadTest, DownloadFile_PausedBeforeCompleteThenResumed_ContinuesFromLastDownloadedByte) {
+  // 3 chunks total (2x inBufSize + 500 B), fits in ringBufSize.
+  // 1st run downloads only the 1st chunk (inBufSize B), then stops because _bufferReadState becomes STOPPED (pause).
+  // 2nd run resumes with _resumeFromPause = true and downloads the remaining bytes starting from offset inBufSize.
+  size_t dataSize = config.inBufSize * 2 + 500;
+  std::vector<uint8_t> expectedData(dataSize);
+  for (size_t i = 0; i < expectedData.size(); i++) {
+    expectedData[i] = static_cast<uint8_t>((i * 23) & 0xFF);
+  }
+
+  FakeDataStream* activeStreamPtr = nullptr;
+  int firstRunStartOffset = -1;
+  int secondRunStartOffset = -1;
+
+  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setStreamFactory([&](DownloadSource source, const char* path) {
+    EXPECT_EQ(source, DownloadSource::FILE);
+    EXPECT_STREQ(path, "/test.mp3");
+    auto stream = std::make_unique<FakeDataStream>(expectedData);
+    activeStreamPtr = stream.get();
+    return stream;
+  });
+
+  // First run: stop after the first chunk (simulating pause setting _bufferReadState = STOPPED)
+  module.setOnDownloadLoop([&](size_t iteration) {
+    if (iteration == 0) {
+      firstRunStartOffset = activeStreamPtr->getLastStartOffset();
+      module.setBufferReadState(BufferState::STOPPED);
+    }
+  });
+
+  module.setup();
+  module.playFile("/test.mp3", 0);
+  module.loop();
+  module.runDownloadIteration();
+
+  EXPECT_EQ(firstRunStartOffset, 0);
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(config.inBufSize));
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
+
+  // Second run: simulate resume state without calling pause()/resume()/playNext()
+  module.setOnDownloadLoop([&](size_t iteration) {
+    if (iteration == 0) {
+      secondRunStartOffset = activeStreamPtr->getLastStartOffset();
+    }
+  });
+  module.setResumeFromPause(true);
+  module.setBufferReadState(BufferState::PROCESSING);
+  module.setBufferWriteState(BufferState::PROCESSING);
+  module.setDownloadState(DownloadTaskState::REQUEST_START);
+
+  module.runDownloadIteration();
+
+  // Verify the stream was reopened from _bytesDownloaded (config.inBufSize) and all bytes are now in the ring buffer
+  EXPECT_EQ(secondRunStartOffset, static_cast<int>(config.inBufSize));
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(expectedData.size()));
+
+  std::vector<uint8_t> actualData(expectedData.size());
+  size_t bytesRead = module.ringBuffer().read(actualData.data(), actualData.size());
+
+  EXPECT_EQ(bytesRead, expectedData.size());
+  EXPECT_EQ(actualData, expectedData);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     PsramAndNoPsram,
     StandardAudioModuleDownloadTest,

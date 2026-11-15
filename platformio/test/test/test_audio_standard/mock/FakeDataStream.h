@@ -15,6 +15,7 @@ public:
       : _data(std::move(data)), _initialAvailable(initialAvailable), _hasCustomInitialAvailable(true) {}
 
   int openStream(int startOffset) override {
+    _lastStartOffset = startOffset;
     if (startOffset < 0 || static_cast<size_t>(startOffset) > _data.size()) {
       return 0;
     }
@@ -23,6 +24,10 @@ public:
     _availableBytes = _hasCustomInitialAvailable ? std::min(_initialAvailable, remainingTotal) : remainingTotal;
     _connected = true;
     return static_cast<int>(_data.size());
+  }
+
+  int getLastStartOffset() const {
+    return _lastStartOffset;
   }
 
   void addAvailableBytes(size_t bytes) {
@@ -68,6 +73,7 @@ public:
 private:
   std::vector<uint8_t> _data;
   size_t _pos = 0;
+  int _lastStartOffset = -1;
   size_t _initialAvailable = 0;
   size_t _availableBytes = 0;
   bool _hasCustomInitialAvailable = false;

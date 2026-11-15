@@ -36,6 +36,9 @@ public:
   using StandardAudioModule::getBufferWriteState;
   using StandardAudioModule::setBufferReadState;
   using StandardAudioModule::setBufferWriteState;
+  using StandardAudioModule::setDownloadState;
+  using StandardAudioModule::setPlayState;
+  using StandardAudioModule::setResumeFromPause;
 
   void runAudioIteration() {
     runAudioTaskIteration();

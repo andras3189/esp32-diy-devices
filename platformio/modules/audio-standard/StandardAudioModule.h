@@ -91,6 +91,11 @@ protected:
   void setBufferReadState(BufferState state) {
     _bufferReadState = state;
   }
+  void setResumeFromPause(bool resumeFromPause) {
+    _resumeFromPause = resumeFromPause;
+  }
+  void setPlayState(AudioTaskState playState);
+  void setDownloadState(DownloadTaskState downloadState);
 
   Logger& _logger;
 
@@ -156,8 +161,6 @@ private:
   uint8_t _channels = 2;
 
   AudioDecoder* findDecoder(const char* path) const;
-  void setPlayState(AudioTaskState playState);
-  void setDownloadState(DownloadTaskState downloadState);
 
   void downloadFromStream(DataStream& dataStream);
   size_t readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload);
