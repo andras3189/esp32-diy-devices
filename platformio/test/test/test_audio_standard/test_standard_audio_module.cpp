@@ -5,43 +5,14 @@
 #include <memory>
 #include <vector>
 
-#include "FakeTimeProvider.h"
-#include "MockLogger.h"
+#include "StandardAudioModuleTestFixture.h"
 #include "TestableStandardAudioModule.h"
 #include "mock/FakeDataStream.h"
-#include "mock/MockAudioDecoder.h"
-#include "mock/MockAudioOutput.h"
-#include "mock/MockPreferencesStorage.h"
 
-using ::testing::_;
-using ::testing::NiceMock;
-using ::testing::Return;
-using ::testing::ReturnArg;
+// Download task tests (runDownloadTaskIteration / downloadFromStream)
+class StandardAudioModuleDownloadTest : public StandardAudioModuleTestBase {};
 
-struct AudioConfigTestParam {
-  const char* name;
-  StandardAudioConfig config;
-};
-
-class StandardAudioModuleTest : public ::testing::TestWithParam<AudioConfigTestParam> {
-protected:
-  void SetUp() override {
-    config = GetParam().config;
-    ON_CALL(mockPreferences, begin(_, _)).WillByDefault(Return(true));
-    ON_CALL(mockPreferences, getUInt(_, _)).WillByDefault(ReturnArg<1>());
-    ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(Return(".mp3"));
-    ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(Return(32000));
-  }
-
-  StandardAudioConfig config{};
-  NiceMock<MockAudioOutput> mockOutput;
-  NiceMock<MockPreferencesStorage> mockPreferences;
-  FakeTimeProvider fakeTime;
-  NiceMock<MockLogger> mockLogger;
-  NiceMock<MockAudioDecoder> mockDecoder;
-};
-
-TEST_P(StandardAudioModuleTest, DownloadFileSmallerThanRingBuffer_StoresAllBytesInRingBuffer) {
+TEST_P(StandardAudioModuleDownloadTest, DownloadFileSmallerThanRingBuffer_StoresAllBytesInRingBuffer) {
   // Smaller than ringBufSize, larger than 2x inBufSize so it reads in 3 chunks
   size_t dataSize = config.inBufSize * 2 + 500;
   std::vector<uint8_t> expectedData(dataSize);
@@ -73,7 +44,7 @@ TEST_P(StandardAudioModuleTest, DownloadFileSmallerThanRingBuffer_StoresAllBytes
   EXPECT_EQ(module.getBufferUsed(), 0);
 }
 
-TEST_P(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHook_DownloadsAllBytes) {
+TEST_P(StandardAudioModuleDownloadTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHook_DownloadsAllBytes) {
   // Larger than ringBufSize in both NoPsram (16 KB) and WithPsram (4 MB) modes
   size_t dataSize = config.ringBufSize + config.inBufSize * 3;
   std::vector<uint8_t> expectedData(dataSize);
@@ -117,7 +88,7 @@ TEST_P(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHoo
   EXPECT_EQ(actualData, expectedData);
 }
 
-TEST_P(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAndOddChunks_DownloadsAllBytes) {
+TEST_P(StandardAudioModuleDownloadTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAndOddChunks_DownloadsAllBytes) {
   // Total 10251 bytes (odd total size):
   // - Initially 5120 B (5 KB) available -> read in 1 chunk (WithPsram: 8 KB) or 2 chunks (NoPsram: 4 KB + 1 KB)
   // - Then 0 B available for 3 iterations (3 x 3000 ms = 9000 ms < MAX_STREAM_ZERO_READ_MS 10000 ms)
@@ -178,31 +149,6 @@ TEST_P(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAn
 
 INSTANTIATE_TEST_SUITE_P(
     PsramAndNoPsram,
-    StandardAudioModuleTest,
-    ::testing::Values(
-        AudioConfigTestParam{
-            "NoPsram",
-            StandardAudioConfig{
-                .volumeChangeDurationMs = 100,
-                .inBufSize = 4096,
-                .bufSize = 4096,
-                .ringBufSize = 16 * 1024,
-                .defaultHostPrebufferMs = 500,
-                .defaultFilePrebufferMs = 250}},
-        AudioConfigTestParam{
-            "WithPsram",
-            StandardAudioConfig{
-                .volumeChangeDurationMs = 100,
-                .inBufSize = 8192,
-                .bufSize = 8192,
-                .ringBufSize = 4 * 1024 * 1024,
-                .defaultHostPrebufferMs = 2000,
-                .defaultFilePrebufferMs = 500}}),
-    [](const ::testing::TestParamInfo<AudioConfigTestParam>& info) {
-      return info.param.name;
-    });
-
-int main(int argc, char **argv) {
-  ::testing::InitGoogleMock(&argc, argv);
-  return RUN_ALL_TESTS();
-}
+    StandardAudioModuleDownloadTest,
+    ::testing::Values(kNoPsramParam, kWithPsramParam),
+    audioConfigParamName);

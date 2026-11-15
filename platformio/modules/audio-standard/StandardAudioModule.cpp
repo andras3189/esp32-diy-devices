@@ -348,7 +348,6 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
   if (_resumeFromPause && _fileSize > 0 && _bytesDownloaded >= _fileSize) {
     return;
   }
-  int zeroRead = 0;
   _lastDataAvailable = _timeProvider.millis();
   unsigned long lastTaskDelay = _timeProvider.millis();
 
