@@ -150,7 +150,6 @@ private:
   AudioDecoder* _nextDecoder = nullptr;
   volatile bool _nextResumeFromPause = false;
   bool _resumeFromPause = false;
-  const size_t MAX_FADE = 16384; // also change the byte shift (>>) in processSamples when changing
   unsigned long _lastDataAvailable = 0;
 
   static constexpr size_t MAX_DECODERS = 4;

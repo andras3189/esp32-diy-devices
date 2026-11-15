@@ -528,7 +528,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       break;
     }
     if (_playState == AudioTaskState::REQUEST_STOP) {
-      bytesToPlay = (bytesPlayed < (int)MAX_FADE) ? bytesPlayed : MAX_FADE;
+      bytesToPlay = (bytesPlayed < (int)_config.maxFade) ? bytesPlayed : _config.maxFade;
       setPlayState(AudioTaskState::STOPPING);
     }
 
@@ -640,29 +640,32 @@ void StandardAudioModule::processSamples(uint8_t* inBuf, size_t br, int bytesLef
 
   bool fadeIn = false;
   bool fadeOut = false;
-  uint32_t fadeCount = MAX_FADE;
+  uint32_t fadeCount = _config.maxFade;
 
-  if (bytesLeftToPlay != -1 && bytesLeftToPlay <= (int)MAX_FADE) {
+  if (bytesLeftToPlay != -1 && bytesLeftToPlay <= (int)_config.maxFade) {
     fadeCount = bytesLeftToPlay;
     fadeOut = true;
     // _logger.printf("Fade out from %i bytes\n", fadeCount);
-  } else if (bytesPlayed <= (int)MAX_FADE) {
+  } else if (bytesPlayed <= (int)_config.maxFade) {
     fadeCount = bytesPlayed;
     fadeIn = true;
     // _logger.printf("Fade in from %i bytes\n", fadeCount);
   }
 
-  // shiftAmount == log(2, MAX_FADE)
-  uint8_t shiftAmount = 14;
+  // shiftAmount == log(2, _config.maxFade)
+  uint8_t shiftAmount = 0;
+  for (size_t v = _config.maxFade; v > 1; v >>= 1) {
+    shiftAmount++;
+  }
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
       s[i] = ((int32_t)scaleSample(s[i], _volume[_playingOnSink]) * fadeCount) >> shiftAmount;
       if (i % _channels == 0) {
         if (fadeIn) {
-          if (fadeCount + 2 * _channels <= MAX_FADE) {
+          if (fadeCount + 2 * _channels <= _config.maxFade) {
             fadeCount = fadeCount + 2 * _channels;
           } else {
-            fadeCount = MAX_FADE;
+            fadeCount = _config.maxFade;
           }
         } else if (fadeOut) {
           if (fadeCount >= 2 * _channels) {

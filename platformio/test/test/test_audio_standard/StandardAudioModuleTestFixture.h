@@ -43,7 +43,8 @@ inline const AudioConfigTestParam kNoPsramParam{
         .bufSize = 4096,
         .ringBufSize = 16 * 1024,
         .defaultHostPrebufferMs = 500,
-        .defaultFilePrebufferMs = 250}};
+        .defaultFilePrebufferMs = 250,
+        .maxFade = 16384}};
 
 inline const AudioConfigTestParam kWithPsramParam{
     "WithPsram",
@@ -53,7 +54,8 @@ inline const AudioConfigTestParam kWithPsramParam{
         .bufSize = 8192,
         .ringBufSize = 4 * 1024 * 1024,
         .defaultHostPrebufferMs = 2000,
-        .defaultFilePrebufferMs = 500}};
+        .defaultFilePrebufferMs = 500,
+        .maxFade = 16384}};
 
 inline std::string audioConfigParamName(const ::testing::TestParamInfo<AudioConfigTestParam>& info) {
   return info.param.name;

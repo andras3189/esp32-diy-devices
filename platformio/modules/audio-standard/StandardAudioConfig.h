@@ -18,4 +18,5 @@ struct StandardAudioConfig {
   uint32_t defaultHostPrebufferMs = 500;
   uint32_t defaultFilePrebufferMs = 250;
 #endif
+  size_t maxFade = 16384; // must be a power of 2
 };
