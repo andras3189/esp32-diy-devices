@@ -21,7 +21,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFileSmallerThanRingBuffer_Stores
     expectedData[i] = static_cast<uint8_t>(i & 0xFF);
   }
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&expectedData](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::FILE);
@@ -54,7 +54,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFileLargerThanRingBuffer_DrainsI
     expectedData[i] = static_cast<uint8_t>((i * 31) & 0xFF);
   }
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&expectedData](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::FILE);
@@ -104,7 +104,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_StallsBelowTimeoutThenRecei
 
   FakeDataStream* streamPtr = nullptr;
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::HOST);
@@ -163,7 +163,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_NoDataUntilMaxZeroReadTimeo
     streamData[i] = static_cast<uint8_t>((i * 13) & 0xFF);
   }
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&streamData](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::HOST);
@@ -220,7 +220,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFile_BufferReadStateNotProcessin
     streamData[i] = static_cast<uint8_t>((i * 7) & 0xFF);
   }
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::FILE);
@@ -262,7 +262,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFile_PausedBeforeCompleteThenRes
   int firstRunStartOffset = -1;
   int secondRunStartOffset = -1;
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::FILE);
@@ -327,7 +327,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFile_AlreadyFullyDownloadedThenR
     expectedData[i] = static_cast<uint8_t>((i * 29) & 0xFF);
   }
 
-  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
   module.setStreamFactory([&](DownloadSource source, const char* path) {
     EXPECT_EQ(source, DownloadSource::FILE);

@@ -14,6 +14,7 @@
 #include "output/AudioOutput.h"
 #include "preferences/PreferencesStorage.h"
 #include "ringBuffer/RingBuffer.h"
+#include "sampleProcessor/AudioSampleProcessor.h"
 #include "time/TimeProvider.h"
 
 class StandardAudioModule : public AudioModule {
@@ -21,6 +22,7 @@ public:
   StandardAudioModule(
       const StandardAudioConfig& config,
       AudioOutput& output,
+      AudioSampleProcessor& sampleProcessor,
       PreferencesStorage& preferences,
       TimeProvider& timeProvider,
       Logger& logger);
@@ -114,6 +116,7 @@ private:
   StandardAudioConfig _config;
 
   AudioOutput& _output;
+  AudioSampleProcessor& _sampleProcessor;
   PreferencesStorage& _preferences;
   TimeProvider& _timeProvider;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
@@ -179,7 +182,6 @@ private:
   size_t calculatePrebufferSize() const;
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
-  void processSamples(uint8_t* inBuf, size_t br, int bytesLeftToPlay, int bytesPlayed);
 
 #if DEBUG_AUDIO == 1
   size_t _totalBufferReadCounter = 0;

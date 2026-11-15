@@ -8,6 +8,7 @@
 #include "StandardAudioConfig.h"
 #include "mock/MockAudioDecoder.h"
 #include "mock/MockAudioOutput.h"
+#include "mock/MockAudioSampleProcessor.h"
 #include "mock/MockPreferencesStorage.h"
 
 struct AudioConfigTestParam {
@@ -29,6 +30,7 @@ protected:
 
   StandardAudioConfig config{};
   ::testing::NiceMock<MockAudioOutput> mockOutput;
+  ::testing::NiceMock<MockAudioSampleProcessor> mockSampleProcessor;
   ::testing::NiceMock<MockPreferencesStorage> mockPreferences;
   FakeTimeProvider fakeTime;
   ::testing::NiceMock<MockLogger> mockLogger;

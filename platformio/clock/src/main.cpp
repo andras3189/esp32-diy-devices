@@ -133,6 +133,7 @@
 #include "StandardAudioConfig.h"
 #include "decoder/Mp3Decoder.h"
 #include "decoder/WavDecoder.h"
+#include "sampleProcessor/StandardAudioSampleProcessor.h"
 
 #include "Esp32FileStorageModule.h"
 #include "FileStorageMqttSubscriber.h"
@@ -248,7 +249,9 @@ I2SAudioOutput audioOutput(
         .sdPin = AUDIO_SD_PIN},
     logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
-Esp32StandardAudioModule audioModule(audioConfig, audioOutput, preferencesStorage, timeProvider, logger);
+StandardAudioSampleProcessor audioSampleProcessor(audioConfig.maxFade);
+Esp32StandardAudioModule audioModule(
+    audioConfig, audioOutput, audioSampleProcessor, preferencesStorage, timeProvider, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);

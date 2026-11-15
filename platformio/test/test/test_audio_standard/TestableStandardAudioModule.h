@@ -15,10 +15,11 @@ public:
   TestableStandardAudioModule(
       const StandardAudioConfig& config,
       AudioOutput& output,
+      AudioSampleProcessor& sampleProcessor,
       PreferencesStorage& preferences,
       TimeProvider& timeProvider,
       Logger& logger)
-      : StandardAudioModule(config, output, preferences, timeProvider, logger) {}
+      : StandardAudioModule(config, output, sampleProcessor, preferences, timeProvider, logger) {}
 
   void setStreamFactory(StreamFactory factory) {
     _streamFactory = std::move(factory);
