@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <vector>
 
 #include "StandardAudioModuleTestFixture.h"
@@ -145,6 +146,64 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_StallsBelowTimeoutThenRecei
 
   EXPECT_EQ(bytesRead, expectedData.size());
   EXPECT_EQ(actualData, expectedData);
+}
+
+TEST_P(StandardAudioModuleDownloadTest, DownloadHost_NoDataUntilMaxZeroReadTimeout_StopsWithPartialData) {
+  // The stream announces 10000 B but only the first 5120 B ever arrive, then the connection stays open without data.
+  // MAX_STREAM_ZERO_READ_MS is 10000 ms; the ring buffer is never full (5120 B < ringBufSize).
+  static constexpr unsigned long STALL_STEP_MS = 3000;
+  static constexpr unsigned long MAX_STREAM_ZERO_READ_MS = 10000;
+  static constexpr size_t RECEIVED_BYTES = 5120;
+
+  std::vector<uint8_t> streamData(10000);
+  for (size_t i = 0; i < streamData.size(); i++) {
+    streamData[i] = static_cast<uint8_t>((i * 13) & 0xFF);
+  }
+
+  TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setStreamFactory([&streamData](DownloadSource source, const char* path) {
+    EXPECT_EQ(source, DownloadSource::HOST);
+    EXPECT_STREQ(path, "http://example.com/stream.mp3");
+    return std::make_unique<FakeDataStream>(streamData, RECEIVED_BYTES);
+  });
+
+  unsigned long stallStartMs = 0;
+  size_t stalledIterations = 0;
+
+  module.setOnDownloadLoop([&](size_t iteration) {
+    (void)iteration;
+    if (module.getBufferUsed() < static_cast<int>(RECEIVED_BYTES)) {
+      // still receiving the initial data
+      return;
+    }
+    if (stalledIterations == 0) {
+      stallStartMs = fakeTime.millis();
+    }
+    stalledIterations++;
+    // Safety net: fail instead of looping forever if the timeout handling is broken
+    if (stalledIterations > 100) {
+      throw std::runtime_error("download loop did not exit after the zero read timeout");
+    }
+    fakeTime.advanceTime(STALL_STEP_MS);
+  });
+
+  module.setup();
+  module.playHost("http://example.com/stream.mp3", 0);
+  module.loop();
+  module.runDownloadIteration();
+
+  EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+
+  // The loop exited only after the timeout elapsed, not earlier
+  EXPECT_GE(fakeTime.millis() - stallStartMs, MAX_STREAM_ZERO_READ_MS);
+  EXPECT_GT(stalledIterations, 1u);
+
+  // Only the data received before the stall is in the ring buffer
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(RECEIVED_BYTES));
+  std::vector<uint8_t> actualData(RECEIVED_BYTES);
+  EXPECT_EQ(module.ringBuffer().read(actualData.data(), actualData.size()), RECEIVED_BYTES);
+  EXPECT_EQ(actualData, std::vector<uint8_t>(streamData.begin(), streamData.begin() + RECEIVED_BYTES));
 }
 
 INSTANTIATE_TEST_SUITE_P(
