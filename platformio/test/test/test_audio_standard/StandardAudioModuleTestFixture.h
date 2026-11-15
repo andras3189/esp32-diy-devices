@@ -22,6 +22,7 @@ class StandardAudioModuleTestBase : public ::testing::TestWithParam<AudioConfigT
 protected:
   void SetUp() override {
     config = GetParam().config;
+    ON_CALL(mockOutput, write(::testing::_, ::testing::_)).WillByDefault(::testing::Return(true));
     ON_CALL(mockPreferences, begin(::testing::_, ::testing::_)).WillByDefault(::testing::Return(true));
     ON_CALL(mockPreferences, getUInt(::testing::_, ::testing::_)).WillByDefault(::testing::ReturnArg<1>());
     ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".mp3"));
