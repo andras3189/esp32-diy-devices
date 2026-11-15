@@ -35,6 +35,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFileSmallerThanRingBuffer_Stores
   module.runDownloadIteration();
 
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
   EXPECT_EQ(module.getBufferUsed(), static_cast<int>(expectedData.size()));
 
   std::vector<uint8_t> actualData(expectedData.size());
@@ -79,6 +80,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadFileLargerThanRingBuffer_DrainsI
   module.runDownloadIteration();
 
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
 
   while (module.getBufferUsed() > 0) {
     size_t br = module.ringBuffer().read(readChunk.data(), readChunk.size());
@@ -139,6 +141,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_StallsBelowTimeoutThenRecei
   module.runDownloadIteration();
 
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::STOPPED);
   EXPECT_EQ(module.getBufferUsed(), static_cast<int>(expectedData.size()));
 
   std::vector<uint8_t> actualData(expectedData.size());
@@ -194,6 +197,8 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_NoDataUntilMaxZeroReadTimeo
   module.runDownloadIteration();
 
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
+  // The timeout is reported as an error, which must not be overwritten by the final STOPPED
+  EXPECT_EQ(module.getBufferWriteState(), BufferState::ERROR);
 
   // The loop exited only after the timeout elapsed, not earlier
   EXPECT_GE(fakeTime.millis() - stallStartMs, MAX_STREAM_ZERO_READ_MS);

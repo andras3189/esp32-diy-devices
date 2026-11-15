@@ -341,7 +341,9 @@ void StandardAudioModule::runDownloadTaskIteration() {
   }
 
   setDownloadState(DownloadTaskState::STOPPED);
-  _bufferWriteState = BufferState::STOPPED;
+  if (_bufferWriteState != BufferState::ERROR) {
+    _bufferWriteState = BufferState::STOPPED;
+  }
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
@@ -506,7 +508,9 @@ void StandardAudioModule::runAudioTaskIteration() {
   _output.disable();
 
   setPlayState(AudioTaskState::STOPPED);
-  _bufferReadState = BufferState::STOPPED;
+  if (_bufferReadState != BufferState::ERROR) {
+    _bufferReadState = BufferState::STOPPED;
+  }
 }
 
 void StandardAudioModule::playAudio(AudioDecoder& decoder) {

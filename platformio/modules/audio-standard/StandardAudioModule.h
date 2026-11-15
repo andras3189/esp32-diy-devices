@@ -79,6 +79,13 @@ protected:
     (void)iteration;
   }
 
+  BufferState getBufferWriteState() const {
+    return _bufferWriteState;
+  }
+  BufferState getBufferReadState() const {
+    return _bufferReadState;
+  }
+
   Logger& _logger;
 
 private:

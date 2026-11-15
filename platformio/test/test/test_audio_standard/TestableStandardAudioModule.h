@@ -32,6 +32,9 @@ public:
     runDownloadTaskIteration();
   }
 
+  using StandardAudioModule::getBufferReadState;
+  using StandardAudioModule::getBufferWriteState;
+
   void runAudioIteration() {
     runAudioTaskIteration();
   }
