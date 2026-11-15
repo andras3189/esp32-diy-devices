@@ -28,6 +28,18 @@ public:
     _onDownloadLoop = std::move(hook);
   }
 
+  void setOnPrebufferWaitLoop(LoopHook hook) {
+    _onPrebufferWaitLoop = std::move(hook);
+  }
+
+  void setOnPlayStartTimeWaitLoop(LoopHook hook) {
+    _onPlayStartTimeWaitLoop = std::move(hook);
+  }
+
+  void setOnPlayAudioLoop(LoopHook hook) {
+    _onPlayAudioLoop = std::move(hook);
+  }
+
   void runDownloadIteration() {
     runDownloadTaskIteration();
   }
@@ -78,8 +90,29 @@ protected:
     }
   }
 
+  void onPrebufferWaitLoop(size_t iteration) override {
+    if (_onPrebufferWaitLoop) {
+      _onPrebufferWaitLoop(iteration);
+    }
+  }
+
+  void onPlayStartTimeWaitLoop(size_t iteration) override {
+    if (_onPlayStartTimeWaitLoop) {
+      _onPlayStartTimeWaitLoop(iteration);
+    }
+  }
+
+  void onPlayAudioLoop(size_t iteration) override {
+    if (_onPlayAudioLoop) {
+      _onPlayAudioLoop(iteration);
+    }
+  }
+
 private:
   FakeRingBuffer _ringBuffer;
   StreamFactory _streamFactory;
   LoopHook _onDownloadLoop;
+  LoopHook _onPrebufferWaitLoop;
+  LoopHook _onPlayStartTimeWaitLoop;
+  LoopHook _onPlayAudioLoop;
 };

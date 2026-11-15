@@ -78,6 +78,15 @@ protected:
   virtual void onDownloadLoop(size_t iteration) {
     (void)iteration;
   }
+  virtual void onPrebufferWaitLoop(size_t iteration) {
+    (void)iteration;
+  }
+  virtual void onPlayStartTimeWaitLoop(size_t iteration) {
+    (void)iteration;
+  }
+  virtual void onPlayAudioLoop(size_t iteration) {
+    (void)iteration;
+  }
 
   BufferState getBufferWriteState() const {
     return _bufferWriteState;
