@@ -43,7 +43,7 @@ public:
     return DownloadTaskStateUtil::getTaskStateName(_downloadState);
   }
   int getBufferUsed() const override {
-    return RING_BUF_SIZE - getRingBuffer().getFreeSize();
+    return _config.ringBufSize - getRingBuffer().getFreeSize();
   }
   uint32_t getBufferReadErrorCount() const override {
     return _bufReadErrorCount;
@@ -108,23 +108,10 @@ private:
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
   uint32_t _bufReadErrorCount = 0;
-#ifdef BOARD_HAS_PSRAM
-  const size_t IN_BUF_SIZE = 8192; // min. 512 B (recommended >= 2048 B for stream reads)
-  const size_t BUF_SIZE = 8192; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
-  const size_t RING_BUF_SIZE = 4 * 1024 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
-  static constexpr uint32_t DEFAULT_HOST_PREBUFFER_MS = 2000;
-  static constexpr uint32_t DEFAULT_FILE_PREBUFFER_MS = 500;
-#else
-  const size_t IN_BUF_SIZE = 4096; // min. 512 B (recommended >= 2048 B for stream reads)
-  const size_t BUF_SIZE = 4096; // min. 4096 B (minimp3 needs >= 2x max frame size (~2880 B) for sync)
-  const size_t RING_BUF_SIZE = 16 * 1024; // min. 8192 B (must be >= BUF_SIZE and >= PREBUFFER sizes)
-  static constexpr uint32_t DEFAULT_HOST_PREBUFFER_MS = 500;
-  static constexpr uint32_t DEFAULT_FILE_PREBUFFER_MS = 250;
-#endif
   static constexpr size_t PCM_OUT_BUF_SIZE = 4608; // min. 4608 B for mp3 (1152 samples * 2 ch * 2 B)
-  uint32_t _hostPrebufferMs = DEFAULT_HOST_PREBUFFER_MS;
-  uint32_t _filePrebufferMs = DEFAULT_FILE_PREBUFFER_MS;
-  size_t _prebufferSize = BUF_SIZE;
+  uint32_t _hostPrebufferMs;
+  uint32_t _filePrebufferMs;
+  size_t _prebufferSize;
   const size_t MAX_STREAM_ZERO_READ_MS = 10000;
   const size_t MAX_PLAY_ZERO_READ = 2048;
   const uint8_t MAX_VOLUME = 100;

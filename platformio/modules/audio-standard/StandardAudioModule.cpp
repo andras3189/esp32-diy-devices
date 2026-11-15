@@ -28,10 +28,17 @@ StandardAudioModule::StandardAudioModule(
     PreferencesStorage& preferences,
     TimeProvider& timeProvider,
     Logger& logger)
-    : _logger(logger), _config(config), _output(output), _preferences(preferences), _timeProvider(timeProvider) {
-  _buf = (uint8_t*)calloc(1, BUF_SIZE);
-  _inBuf = (uint8_t*)calloc(1, IN_BUF_SIZE);
-  _zeroBuf = (uint8_t*)calloc(1, BUF_SIZE);
+    : _logger(logger),
+      _config(config),
+      _output(output),
+      _preferences(preferences),
+      _timeProvider(timeProvider),
+      _hostPrebufferMs(config.defaultHostPrebufferMs),
+      _filePrebufferMs(config.defaultFilePrebufferMs),
+      _prebufferSize(config.bufSize) {
+  _buf = (uint8_t*)calloc(1, _config.bufSize);
+  _inBuf = (uint8_t*)calloc(1, _config.inBufSize);
+  _zeroBuf = (uint8_t*)calloc(1, _config.bufSize);
   _pcmOutBuf = (uint8_t*)calloc(1, PCM_OUT_BUF_SIZE);
 
   for (int i = 0; i < SINK_COUNT; i++) {
@@ -44,7 +51,7 @@ StandardAudioModule::StandardAudioModule(
 }
 
 void StandardAudioModule::setup() {
-  getRingBuffer().create(RING_BUF_SIZE);
+  getRingBuffer().create(_config.ringBufSize);
   _output.initConfig(_sampleRate, _channels);
 
   initTasks();
@@ -62,8 +69,8 @@ void StandardAudioModule::setup() {
     _volumeChangeStartMs[i] = 0;
   }
 
-  _hostPrebufferMs = _preferences.getUInt("hostPrebufferMs", DEFAULT_HOST_PREBUFFER_MS);
-  _filePrebufferMs = _preferences.getUInt("filePrebufferMs", DEFAULT_FILE_PREBUFFER_MS);
+  _hostPrebufferMs = _preferences.getUInt("hostPrebufferMs", _config.defaultHostPrebufferMs);
+  _filePrebufferMs = _preferences.getUInt("filePrebufferMs", _config.defaultFilePrebufferMs);
 
   _preferences.end();
 }
@@ -307,11 +314,11 @@ size_t StandardAudioModule::calculatePrebufferSize() const {
   uint32_t prebufferMs = (_downloadSource == DownloadSource::FILE) ? _filePrebufferMs : _hostPrebufferMs;
   size_t estimatedByteRate = (_decoder != nullptr) ? _decoder->getEstimatedByteRate() : (32 * 1024);
   size_t targetPrebufferSize = (size_t)(((uint64_t)prebufferMs * estimatedByteRate) / 1000ULL);
-  if (prebufferMs > 0 && targetPrebufferSize < BUF_SIZE) {
-    targetPrebufferSize = BUF_SIZE;
+  if (prebufferMs > 0 && targetPrebufferSize < _config.bufSize) {
+    targetPrebufferSize = _config.bufSize;
   }
-  if (targetPrebufferSize > RING_BUF_SIZE) {
-    targetPrebufferSize = RING_BUF_SIZE;
+  if (targetPrebufferSize > _config.ringBufSize) {
+    targetPrebufferSize = _config.ringBufSize;
   }
   return targetPrebufferSize;
 }
@@ -383,8 +390,8 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload) {
   int streamAvailable = dataStream.getAvailable();
   int available = streamAvailable;
-  if (available > IN_BUF_SIZE) {
-    available = IN_BUF_SIZE;
+  if (available > _config.inBufSize) {
+    available = _config.inBufSize;
   }
   if (available > maxBytesToDownload) {
     available = maxBytesToDownload;
@@ -422,7 +429,7 @@ void StandardAudioModule::drainRingBuffer() {
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
   unsigned long endMs = _timeProvider.millis();
   _logger.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
-                 RING_BUF_SIZE - freeSizeAtStart, endMs - startMs, RING_BUF_SIZE - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
+                 _config.ringBufSize - freeSizeAtStart, endMs - startMs, _config.ringBufSize - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
 
@@ -432,7 +439,7 @@ void StandardAudioModule::runAudioTaskIteration() {
   setPlayState(AudioTaskState::STARTING);
   _output.enable();
   for (int i = 0; i < 4; i++) {
-    _output.write(_zeroBuf, BUF_SIZE);
+    _output.write(_zeroBuf, _config.bufSize);
   }
 
 #if DEBUG_AUDIO == 1
@@ -449,7 +456,7 @@ void StandardAudioModule::runAudioTaskIteration() {
     setPlayState(AudioTaskState::PREBUFFER);
     unsigned long waitStart = _timeProvider.millis();
     while (true) {
-      int bufferAvailable = RING_BUF_SIZE - getRingBuffer().getFreeSize() + _bufUsed;
+      int bufferAvailable = _config.ringBufSize - getRingBuffer().getFreeSize() + _bufUsed;
       if (bufferAvailable >= _prebufferSize || _bufferWriteState != BufferState::PROCESSING ||
           _playState == AudioTaskState::REQUEST_STOP) {
         break;
@@ -494,7 +501,7 @@ void StandardAudioModule::runAudioTaskIteration() {
   // - _output.disable()
   // silence should be the result if enough zeros were sent to i2s
   for (int i = 0; i < 8; i++) {
-    _output.write(_zeroBuf, BUF_SIZE);
+    _output.write(_zeroBuf, _config.bufSize);
   }
 
   _output.disable();
@@ -510,7 +517,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
 
   while (true) {
     bool writing = _bufferWriteState == BufferState::PROCESSING;
-    int ringBufferUsed = RING_BUF_SIZE - getRingBuffer().getFreeSize();
+    int ringBufferUsed = _config.ringBufSize - getRingBuffer().getFreeSize();
     if (!writing && ringBufferUsed == 0 && _bufUsed == 0) {
       break;
     }
@@ -525,8 +532,8 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
     uint8_t* bufFreeBlockStartPointer = _buf + _bufUsed;
 
     size_t maxBytesToRead = ringBufferUsed;
-    if (maxBytesToRead > BUF_SIZE - _bufUsed) {
-      maxBytesToRead = BUF_SIZE - _bufUsed;
+    if (maxBytesToRead > _config.bufSize - _bufUsed) {
+      maxBytesToRead = _config.bufSize - _bufUsed;
     }
 
     size_t br = readRingBuffer(maxBytesToRead, bufFreeBlockStartPointer);
@@ -552,7 +559,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
     }
 
     // buffer full but nothing was consumed -> would be the same on next iteration
-    if (decodeResult.consumed == 0 && _bufUsed == BUF_SIZE) {
+    if (decodeResult.consumed == 0 && _bufUsed == _config.bufSize) {
       _bufferReadState = BufferState::ERROR;
       break;
     }
@@ -577,9 +584,9 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
         bytesToPlay = (bytesToPlay > (int)decodeResult.pcmBytes) ? (bytesToPlay - decodeResult.pcmBytes) : 0;
       }
       bytesPlayed += decodeResult.pcmBytes;
-    } else if (decodeResult.consumed > 0 || RING_BUF_SIZE - getRingBuffer().getFreeSize() > 0) {
+    } else if (decodeResult.consumed > 0 || _config.ringBufSize - getRingBuffer().getFreeSize() > 0) {
       // don't send zeros to i2s if decoder skipped non-audio data or data is already waiting in ringbuffer
-      // in this case this is also true: _bufUsed < BUF_SIZE
+      // in this case this is also true: _bufUsed < _config.bufSize
       // continue playing as soon as possible
       // (use latest ring buffer used size)
       _targetBuf = _zeroBuf;
@@ -589,7 +596,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       // more data is coming but not in ring buffer yet
       // (use latest ring buffer used size)
       _targetBuf = _zeroBuf;
-      targetSize = BUF_SIZE;
+      targetSize = _config.bufSize;
       zeroRead++;
       bytesPlayed = 0;
       taskDelay(5);

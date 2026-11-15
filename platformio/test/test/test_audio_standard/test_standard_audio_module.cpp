@@ -18,16 +18,22 @@ using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::ReturnArg;
 
-class StandardAudioModuleTest : public ::testing::Test {
+struct AudioConfigTestParam {
+  const char* name;
+  StandardAudioConfig config;
+};
+
+class StandardAudioModuleTest : public ::testing::TestWithParam<AudioConfigTestParam> {
 protected:
   void SetUp() override {
+    config = GetParam().config;
     ON_CALL(mockPreferences, begin(_, _)).WillByDefault(Return(true));
     ON_CALL(mockPreferences, getUInt(_, _)).WillByDefault(ReturnArg<1>());
     ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(Return(".mp3"));
     ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(Return(32000));
   }
 
-  StandardAudioConfig config{.volumeChangeDurationMs = 100};
+  StandardAudioConfig config{};
   NiceMock<MockAudioOutput> mockOutput;
   NiceMock<MockPreferencesStorage> mockPreferences;
   FakeTimeProvider fakeTime;
@@ -35,9 +41,10 @@ protected:
   NiceMock<MockAudioDecoder> mockDecoder;
 };
 
-TEST_F(StandardAudioModuleTest, DownloadFileSmallerThanRingBuffer_StoresAllBytesInRingBuffer) {
-  // 20000 bytes: smaller than RING_BUF_SIZE (4 MB), larger than IN_BUF_SIZE (8 KB) so it reads in multiple chunks
-  std::vector<uint8_t> expectedData(20000);
+TEST_P(StandardAudioModuleTest, DownloadFileSmallerThanRingBuffer_StoresAllBytesInRingBuffer) {
+  // Smaller than ringBufSize, larger than 2x inBufSize so it reads in 3 chunks
+  size_t dataSize = config.inBufSize * 2 + 500;
+  std::vector<uint8_t> expectedData(dataSize);
   for (size_t i = 0; i < expectedData.size(); i++) {
     expectedData[i] = static_cast<uint8_t>(i & 0xFF);
   }
@@ -66,9 +73,10 @@ TEST_F(StandardAudioModuleTest, DownloadFileSmallerThanRingBuffer_StoresAllBytes
   EXPECT_EQ(module.getBufferUsed(), 0);
 }
 
-TEST_F(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHook_DownloadsAllBytes) {
-  // 5 MB: larger than RING_BUF_SIZE (4 MB with BOARD_HAS_PSRAM)
-  std::vector<uint8_t> expectedData(5 * 1024 * 1024);
+TEST_P(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHook_DownloadsAllBytes) {
+  // Larger than ringBufSize in both NoPsram (16 KB) and WithPsram (4 MB) modes
+  size_t dataSize = config.ringBufSize + config.inBufSize * 3;
+  std::vector<uint8_t> expectedData(dataSize);
   for (size_t i = 0; i < expectedData.size(); i++) {
     expectedData[i] = static_cast<uint8_t>((i * 31) & 0xFF);
   }
@@ -83,14 +91,14 @@ TEST_F(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHoo
 
   std::vector<uint8_t> actualData;
   actualData.reserve(expectedData.size());
-  uint8_t readChunk[4096];
+  std::vector<uint8_t> readChunk(config.inBufSize / 2);
 
   module.setOnDownloadLoop([&module, &actualData, &readChunk](size_t iteration) {
     if (iteration == 0) {
       EXPECT_STREQ(module.getDownloadState(), "RUNNING");
     }
-    size_t br = module.ringBuffer().read(readChunk, sizeof(readChunk));
-    actualData.insert(actualData.end(), readChunk, readChunk + br);
+    size_t br = module.ringBuffer().read(readChunk.data(), readChunk.size());
+    actualData.insert(actualData.end(), readChunk.data(), readChunk.data() + br);
   });
 
   module.setup();
@@ -101,26 +109,26 @@ TEST_F(StandardAudioModuleTest, DownloadFileLargerThanRingBuffer_DrainsInLoopHoo
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
 
   while (module.getBufferUsed() > 0) {
-    size_t br = module.ringBuffer().read(readChunk, sizeof(readChunk));
-    actualData.insert(actualData.end(), readChunk, readChunk + br);
+    size_t br = module.ringBuffer().read(readChunk.data(), readChunk.size());
+    actualData.insert(actualData.end(), readChunk.data(), readChunk.data() + br);
   }
 
   EXPECT_EQ(actualData.size(), expectedData.size());
   EXPECT_EQ(actualData, expectedData);
 }
 
-TEST_F(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAndOddChunks_DownloadsAllBytes) {
+TEST_P(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAndOddChunks_DownloadsAllBytes) {
   // Total 10251 bytes (odd total size):
-  // - Initially 5120 B (5 KB) available -> read in iteration 0 in one chunk (since IN_BUF_SIZE is 8192 B)
-  // - Then 0 B available for 3 iterations (iterations 1, 2, 3 check timeout at 3000, 6000, 9000 ms < 10000 ms)
-  // - Then an odd chunk of 137 B arrives (read in iteration 4)
-  // - Then final 4994 B (~5 KB) arrives -> read in iteration 5 in one chunk
+  // - Initially 5120 B (5 KB) available -> read in 1 chunk (WithPsram: 8 KB) or 2 chunks (NoPsram: 4 KB + 1 KB)
+  // - Then 0 B available for 3 iterations (3 x 3000 ms = 9000 ms < MAX_STREAM_ZERO_READ_MS 10000 ms)
+  // - Then an odd chunk of 137 B arrives
+  // - Then final 4994 B (~5 KB) arrives
   std::vector<uint8_t> expectedData(10251);
   for (size_t i = 0; i < expectedData.size(); i++) {
     expectedData[i] = static_cast<uint8_t>((i * 17) & 0xFF);
   }
 
-  FakeDataStream* dataStreamPtr = nullptr;
+  FakeDataStream* streamPtr = nullptr;
 
   TestableStandardAudioModule module(config, mockOutput, mockPreferences, fakeTime, mockLogger);
   module.addDecoder(mockDecoder);
@@ -128,22 +136,28 @@ TEST_F(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAn
     EXPECT_EQ(source, DownloadSource::HOST);
     EXPECT_STREQ(path, "http://example.com/stream.mp3");
     auto stream = std::make_unique<FakeDataStream>(expectedData, 5120);
-    dataStreamPtr = stream.get();
+    streamPtr = stream.get();
     return stream;
   });
 
+  size_t stallCount = 0;
+  bool oddChunkAdded = false;
+  bool finalChunkAdded = false;
+
   module.setOnDownloadLoop([&](size_t iteration) {
-    // At the end of iteration 0, the initial 5 KB (5120 B <= IN_BUF_SIZE 8192 B) has been consumed.
-    // Advance time at the end of iterations 0, 1, 2 so iterations 1, 2, 3 experience 0 B reads up to 9000 ms.
-    if (iteration <= 2) {
-      EXPECT_EQ(dataStreamPtr->getAvailable(), 0u);
+    (void)iteration;
+    if (streamPtr->getAvailable() > 0) {
+      return;
+    }
+    if (stallCount < 3) {
       fakeTime.advanceTime(3000);
-    } else if (iteration == 3) {
-      // Odd-sized chunk arrives just before 10000 ms timeout for iteration 4
-      dataStreamPtr->addAvailableBytes(137);
-    } else if (iteration == 4) {
-      // Remaining 4994 B (~5 KB) arrives for iteration 5
-      dataStreamPtr->addAvailableBytes(4994);
+      stallCount++;
+    } else if (!oddChunkAdded) {
+      streamPtr->addAvailableBytes(137);
+      oddChunkAdded = true;
+    } else if (!finalChunkAdded) {
+      streamPtr->addAvailableBytes(4994);
+      finalChunkAdded = true;
     }
   });
 
@@ -161,6 +175,32 @@ TEST_F(StandardAudioModuleTest, DownloadHost_StallsBelowTimeoutThenReceives5KbAn
   EXPECT_EQ(bytesRead, expectedData.size());
   EXPECT_EQ(actualData, expectedData);
 }
+
+INSTANTIATE_TEST_SUITE_P(
+    PsramAndNoPsram,
+    StandardAudioModuleTest,
+    ::testing::Values(
+        AudioConfigTestParam{
+            "NoPsram",
+            StandardAudioConfig{
+                .volumeChangeDurationMs = 100,
+                .inBufSize = 4096,
+                .bufSize = 4096,
+                .ringBufSize = 16 * 1024,
+                .defaultHostPrebufferMs = 500,
+                .defaultFilePrebufferMs = 250}},
+        AudioConfigTestParam{
+            "WithPsram",
+            StandardAudioConfig{
+                .volumeChangeDurationMs = 100,
+                .inBufSize = 8192,
+                .bufSize = 8192,
+                .ringBufSize = 4 * 1024 * 1024,
+                .defaultHostPrebufferMs = 2000,
+                .defaultFilePrebufferMs = 500}}),
+    [](const ::testing::TestParamInfo<AudioConfigTestParam>& info) {
+      return info.param.name;
+    });
 
 int main(int argc, char **argv) {
   ::testing::InitGoogleMock(&argc, argv);
