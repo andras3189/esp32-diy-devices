@@ -229,16 +229,13 @@ void StandardAudioModule::setVolume(uint8_t volume, int sinkIndex) {
     sinkIndex = SINK_COUNT - 1;
   }
 
+  if (volume > MAX_VOLUME) {
+    volume = MAX_VOLUME;
+  }
   if (volume == _targetVolume[sinkIndex]) {
     return;
   }
-  if (volume > MAX_VOLUME) {
-    _targetVolume[sinkIndex] = MAX_VOLUME;
-  } else if (volume < 0) {
-    _targetVolume[sinkIndex] = 0;
-  } else {
-    _targetVolume[sinkIndex] = volume;
-  }
+  _targetVolume[sinkIndex] = volume;
   if (_eventListener) {
     _eventListener->onVolumeChanged(_targetVolume[sinkIndex], sinkIndex);
   }
@@ -255,7 +252,9 @@ void StandardAudioModule::increaseVolume(int sinkIndex) {
     sinkIndex = SINK_COUNT - 1;
   }
 
-  setVolume(_targetVolume[sinkIndex] + 1, sinkIndex);
+  if (_targetVolume[sinkIndex] < MAX_VOLUME) {
+    setVolume(_targetVolume[sinkIndex] + 1, sinkIndex);
+  }
 }
 
 void StandardAudioModule::decreaseVolume(int sinkIndex) {
@@ -263,7 +262,9 @@ void StandardAudioModule::decreaseVolume(int sinkIndex) {
     sinkIndex = SINK_COUNT - 1;
   }
 
-  setVolume(_targetVolume[sinkIndex] - 1, sinkIndex);
+  if (_targetVolume[sinkIndex] > 0) {
+    setVolume(_targetVolume[sinkIndex] - 1, sinkIndex);
+  }
 }
 
 void StandardAudioModule::setPlayState(AudioTaskState playState) {
