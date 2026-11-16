@@ -249,7 +249,7 @@ I2SAudioOutput audioOutput(
         .sdPin = AUDIO_SD_PIN},
     logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
-StandardAudioSampleProcessor audioSampleProcessor(audioConfig.maxFade);
+StandardAudioSampleProcessor audioSampleProcessor;
 Esp32StandardAudioModule audioModule(
     audioConfig, audioOutput, audioSampleProcessor, preferencesStorage, timeProvider, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);

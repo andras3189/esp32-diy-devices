@@ -6,6 +6,7 @@
 
 class MockAudioSampleProcessor : public AudioSampleProcessor {
 public:
+  MOCK_METHOD(void, setMaxFade, (size_t maxFade), (override));
   MOCK_METHOD(
       void,
       processSamples,

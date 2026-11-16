@@ -18,8 +18,13 @@ static inline int16_t scaleSample(int16_t s, uint8_t volume) {
   return (int16_t)(((int32_t)s * volumeLUT[volume]) >> 16);
 }
 
-StandardAudioSampleProcessor::StandardAudioSampleProcessor(size_t maxFade)
-    : _maxFade(maxFade), _shiftAmount(0) {
+StandardAudioSampleProcessor::StandardAudioSampleProcessor(size_t maxFade) {
+  setMaxFade(maxFade);
+}
+
+void StandardAudioSampleProcessor::setMaxFade(size_t maxFade) {
+  _maxFade = maxFade;
+  _shiftAmount = 0;
   for (size_t v = _maxFade; v > 1; v >>= 1) {
     _shiftAmount++;
   }

@@ -85,6 +85,7 @@ TEST_P(StandardAudioModulePlayTest, PlayCompletedDownloadInRingBuffer_SkipsWavHe
 
   EXPECT_CALL(mockOutput, enable()).Times(1);
   EXPECT_CALL(mockOutput, updateConfig(kWavSampleRate, kWavChannels)).Times(1);
+  EXPECT_CALL(mockSampleProcessor, setMaxFade(16384)).Times(2);
   EXPECT_CALL(mockOutput, disable()).Times(1);
 
   size_t writeCallIndex = 0;

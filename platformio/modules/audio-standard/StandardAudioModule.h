@@ -170,6 +170,7 @@ private:
 
   uint32_t _sampleRate = 48000;
   uint8_t _channels = 2;
+  size_t _maxFade = 16384;
 
   AudioDecoder* findDecoder(const char* path) const;
 
@@ -180,6 +181,7 @@ private:
   void play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime = 0, bool resume = false);
   void playNext();
   size_t calculatePrebufferSize() const;
+  size_t calculateMaxFade(uint32_t sampleRate, uint8_t channels) const;
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
 

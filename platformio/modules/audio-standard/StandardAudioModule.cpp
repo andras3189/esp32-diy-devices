@@ -36,6 +36,8 @@ StandardAudioModule::StandardAudioModule(
 
 void StandardAudioModule::setup() {
   getRingBuffer().create(_config.ringBufSize);
+  _maxFade = calculateMaxFade(_sampleRate, _channels);
+  _sampleProcessor.setMaxFade(_maxFade);
   _output.initConfig(_sampleRate, _channels);
 
   initTasks();
@@ -307,6 +309,20 @@ size_t StandardAudioModule::calculatePrebufferSize() const {
   return targetPrebufferSize;
 }
 
+size_t StandardAudioModule::calculateMaxFade(uint32_t sampleRate, uint8_t channels) const {
+  size_t baseFade;
+  if (sampleRate < 16000) {
+    baseFade = 2048;
+  } else if (sampleRate < 32000) {
+    baseFade = 4096;
+  } else if (sampleRate <= 64000) {
+    baseFade = 8192;
+  } else {
+    baseFade = 16384;
+  }
+  return (channels >= 2) ? (baseFade << 1) : baseFade;
+}
+
 // DOWNLOAD METHODS
 
 void StandardAudioModule::runDownloadTaskIteration() {
@@ -519,7 +535,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       break;
     }
     if (_playState == AudioTaskState::REQUEST_STOP) {
-      bytesToPlay = (bytesPlayed < (int)_config.maxFade) ? bytesPlayed : _config.maxFade;
+      bytesToPlay = (bytesPlayed < (int)_maxFade) ? bytesPlayed : _maxFade;
       setPlayState(AudioTaskState::STOPPING);
     }
 
@@ -565,6 +581,8 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
         if (_channels != decodeResult.format.channels || _sampleRate != decodeResult.format.sampleRate) {
           _sampleRate = decodeResult.format.sampleRate;
           _channels = decodeResult.format.channels;
+          _maxFade = calculateMaxFade(_sampleRate, _channels);
+          _sampleProcessor.setMaxFade(_maxFade);
           _output.updateConfig(_sampleRate, _channels);
           taskDelay(10);
         }

@@ -6,6 +6,7 @@
 class AudioSampleProcessor {
 public:
   virtual ~AudioSampleProcessor() = default;
+  virtual void setMaxFade(size_t maxFade) = 0;
   virtual void processSamples(
       uint8_t* inBuf,
       size_t br,
