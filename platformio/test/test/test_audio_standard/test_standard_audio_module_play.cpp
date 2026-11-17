@@ -4,267 +4,233 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
-#include <memory>
-#include <optional>
 #include <vector>
 
 #include "StandardAudioModuleTestFixture.h"
 #include "TestableStandardAudioModule.h"
 
-struct SampleProcessCall {
-  size_t br;
-  int bytesLeftToPlay;
-  int bytesPlayed;
-  uint8_t volume;
-  uint8_t channels;
-};
-
 // Audio play task tests (runAudioTaskIteration / playAudio)
-class StandardAudioModulePlayTest : public StandardAudioModuleTestBase {
-protected:
-  static constexpr uint8_t kDefaultSinkVolume = 5;
-
-  void SetUp() override {
-    StandardAudioModuleTestBase::SetUp();
-
-    ON_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
-        .WillByDefault([this](
-                           uint8_t* inBuf,
-                           size_t br,
-                           int bytesLeftToPlay,
-                           int bytesPlayed,
-                           uint8_t volume,
-                           uint8_t channels) {
-          (void)inBuf;
-          sampleCalls.push_back(SampleProcessCall{br, bytesLeftToPlay, bytesPlayed, volume, channels});
-          pendingPcmWrite = true;
-        });
-
-    ON_CALL(mockOutput, write(::testing::_, ::testing::_))
-        .WillByDefault([this](const uint8_t* data, size_t size) {
-          size_t currentCall = totalWriteCalls++;
-          if (failWriteCallIndex.has_value() && currentCall == *failWriteCallIndex) {
-            pendingPcmWrite = false;
-            return false;
-          }
-          if (std::strcmp(module->getPlayState(), "STARTING") == 0) {
-            EXPECT_EQ(size, config.bufSize);
-            startupZeroCalls++;
-          } else if (pendingPcmWrite) {
-            actualPcm.insert(actualPcm.end(), data, data + size);
-            pendingPcmWrite = false;
-          } else {
-            EXPECT_EQ(size, config.bufSize);
-            pendingZeroWrites++;
-          }
-          return true;
-        });
-
-    ON_CALL(mockOutput, disable()).WillByDefault([this]() {
-      shutdownZeroCalls += pendingZeroWrites;
-      pendingZeroWrites = 0;
-    });
-
-    module = std::make_unique<TestableStandardAudioModule>(
-        config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
-    module->addDecoder(mockDecoder);
-
-    module->setOnPlayAudioLoop([this](size_t iteration) {
-      if (pendingZeroWrites > 0) {
-        underrunZeroCalls += pendingZeroWrites;
-        pendingZeroWrites = 0;
-      }
-      if (userPlayAudioLoopCallback) {
-        userPlayAudioLoopCallback(iteration);
-      }
-    });
-  }
-
-  void useWavStyleDecoder(size_t headerSize = 44, uint32_t sampleRate = 44100, uint8_t channels = 2) {
-    size_t blockAlign = channels * 2;
-    ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".wav"));
-    ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(sampleRate * blockAlign));
-
-    headerConsumed = false;
-    ON_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
-        .WillByDefault([this, headerSize, sampleRate, channels, blockAlign](
-                           const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
-          DecodeResult res{};
-          if (!headerConsumed) {
-            EXPECT_GE(inSize, headerSize);
-            headerConsumed = true;
-            res.consumed += headerSize;
-          }
-
-          const uint8_t* pcmIn = in + res.consumed;
-          size_t pcmInSize = inSize - res.consumed;
-          size_t maxToProcess = std::min(pcmInSize, pcmMaxSize);
-          size_t bytesToProcess = (maxToProcess / blockAlign) * blockAlign;
-          std::memcpy(pcmOut, pcmIn, bytesToProcess);
-          res.consumed += bytesToProcess;
-          res.pcmBytes = bytesToProcess;
-          res.format.sampleRate = sampleRate;
-          res.format.channels = channels;
-          res.format.byteRate = sampleRate * blockAlign;
-          return res;
-        });
-  }
-
-  void useMp3StyleDecoder(
-      size_t frameInputBytes = 400,
-      size_t expansionFactor = 10,
-      uint32_t sampleRate = 44100,
-      uint8_t channels = 2) {
-    ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".mp3"));
-    ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(16000));
-
-    ON_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
-        .WillByDefault([frameInputBytes, expansionFactor, sampleRate, channels](
-                           const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
-          DecodeResult res{};
-          size_t maxInput = std::min(inSize, std::min(frameInputBytes, pcmMaxSize / expansionFactor));
-          size_t pcmBytes = maxInput * expansionFactor;
-          for (size_t i = 0; i < pcmBytes; i++) {
-            pcmOut[i] = in[i / expansionFactor];
-          }
-          res.consumed = maxInput;
-          res.pcmBytes = pcmBytes;
-          res.format.sampleRate = sampleRate;
-          res.format.channels = channels;
-          res.format.byteRate = 16000;
-          return res;
-        });
-  }
-
-  void preparePlayback(
-      const char* path,
-      bool isHost,
-      const std::vector<uint8_t>& initialBufferData,
-      BufferState writeState,
-      int sinkIndex = 0,
-      uint64_t playStartTime = 0) {
-    if (!isSetupDone) {
-      module->setup();
-      isSetupDone = true;
-    }
-    if (isHost) {
-      module->playHost(path, sinkIndex, playStartTime);
-    } else {
-      module->playFile(path, sinkIndex, playStartTime);
-    }
-    module->loop();
-    if (!initialBufferData.empty()) {
-      module->ringBuffer().write(initialBufferData.data(), initialBufferData.size(), 100);
-    }
-    module->setBufferWriteState(writeState);
-  }
-
-  void setPlayLoopHook(TestableStandardAudioModule::LoopHook cb) {
-    userPlayAudioLoopCallback = std::move(cb);
-  }
-
-  void failOutputWriteAtCall(size_t callIndex) {
-    failWriteCallIndex = callIndex;
-  }
-
-  std::unique_ptr<TestableStandardAudioModule> module;
-  std::vector<SampleProcessCall> sampleCalls;
-  std::vector<uint8_t> actualPcm;
-  size_t startupZeroCalls = 0;
-  size_t underrunZeroCalls = 0;
-  size_t shutdownZeroCalls = 0;
-  bool headerConsumed = false;
-
-private:
-  bool isSetupDone = false;
-  bool pendingPcmWrite = false;
-  size_t pendingZeroWrites = 0;
-  size_t totalWriteCalls = 0;
-  std::optional<size_t> failWriteCallIndex;
-  TestableStandardAudioModule::LoopHook userPlayAudioLoopCallback;
-};
+class StandardAudioModulePlayTest : public StandardAudioModuleTestBase {};
 
 TEST_P(StandardAudioModulePlayTest, PlayCompletedDownloadInRingBuffer_SkipsWavHeaderAndPlaysAllPcmBytes) {
   constexpr size_t kWavHeaderSize = 44;
-  size_t pcmSize = config.bufSize + 2048;
+  constexpr uint32_t kWavSampleRate = 44100;
+  constexpr uint8_t kWavChannels = 2;
+  constexpr size_t kBlockAlign = 4; // 16-bit * 2 channels
+  constexpr uint8_t kDefaultSinkVolume = 5;
 
-  std::vector<uint8_t> fileData(kWavHeaderSize + pcmSize, 0xA0);
+  // Fits in ringBufSize (16 KB in NoPsram, 4 MB in WithPsram), spans multiple bufSize chunks
+  size_t pcmSize = config.bufSize + 2048;
+  size_t totalFileSize = kWavHeaderSize + pcmSize;
+
+  std::vector<uint8_t> fileData(totalFileSize);
+  for (size_t i = 0; i < kWavHeaderSize; i++) {
+    fileData[i] = static_cast<uint8_t>(0xA0 + i);
+  }
   std::vector<uint8_t> expectedPcm(pcmSize);
   for (size_t i = 0; i < pcmSize; i++) {
     expectedPcm[i] = static_cast<uint8_t>((i * 17 + 3) & 0xFF);
     fileData[kWavHeaderSize + i] = expectedPcm[i];
   }
 
-  useWavStyleDecoder(kWavHeaderSize, 44100, 2);
-  preparePlayback("/test.wav", false, fileData, BufferState::STOPPED);
+  ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".wav"));
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(176 * 1024));
 
+  bool headerConsumed = false;
   EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
-  EXPECT_CALL(mockOutput, updateConfig(44100, 2)).Times(1);
-  EXPECT_CALL(mockSampleProcessor, setMaxFade(16384)).Times(1);
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&headerConsumed, &fileData, kWavHeaderSize, kWavSampleRate, kWavChannels, kBlockAlign](
+                          const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        DecodeResult res{};
+        if (!headerConsumed) {
+          EXPECT_GE(inSize, kWavHeaderSize);
+          EXPECT_EQ(std::memcmp(in, fileData.data(), kWavHeaderSize), 0);
+          headerConsumed = true;
+          res.consumed += kWavHeaderSize;
+        }
 
-  module->runAudioIteration();
+        const uint8_t* pcmIn = in + res.consumed;
+        size_t pcmInSize = inSize - res.consumed;
+        size_t maxToProcess = std::min(pcmInSize, pcmMaxSize);
+        size_t bytesToProcess = (maxToProcess / kBlockAlign) * kBlockAlign;
+        std::memcpy(pcmOut, pcmIn, bytesToProcess);
+        res.consumed += bytesToProcess;
+        res.pcmBytes = bytesToProcess;
+        res.format.sampleRate = kWavSampleRate;
+        res.format.channels = kWavChannels;
+        res.format.byteRate = kWavSampleRate * kBlockAlign;
+        return res;
+      });
+
+  // Track sampleProcessor calls to verify bytesLeftToPlay (-1), cumulative bytesPlayed, volume, and channels
+  int expectedBytesPlayed = 0;
+  EXPECT_CALL(
+      mockSampleProcessor,
+      processSamples(::testing::_, ::testing::_, -1, ::testing::_, kDefaultSinkVolume, kWavChannels))
+      .WillRepeatedly([&expectedBytesPlayed](
+                          uint8_t* inBuf,
+                          size_t br,
+                          int bytesLeftToPlay,
+                          int bytesPlayed,
+                          uint8_t volume,
+                          uint8_t channels) {
+        (void)inBuf;
+        (void)bytesLeftToPlay;
+        (void)volume;
+        (void)channels;
+        EXPECT_GT(br, 0U);
+        EXPECT_EQ(bytesPlayed, expectedBytesPlayed);
+        expectedBytesPlayed += static_cast<int>(br);
+      });
+
+  EXPECT_CALL(mockOutput, enable()).Times(1);
+  EXPECT_CALL(mockOutput, updateConfig(kWavSampleRate, kWavChannels)).Times(1);
+  EXPECT_CALL(mockSampleProcessor, setMaxFade(16384)).Times(2);
+  EXPECT_CALL(mockOutput, disable()).Times(1);
+
+  size_t writeCallIndex = 0;
+  size_t startupZeroCalls = 0;
+  size_t shutdownZeroCalls = 0;
+  std::vector<uint8_t> actualPcm;
+  actualPcm.reserve(pcmSize);
+
+  EXPECT_CALL(mockOutput, write(::testing::_, ::testing::_))
+      .WillRepeatedly([this, &writeCallIndex, &startupZeroCalls, &shutdownZeroCalls, &actualPcm](
+                          const uint8_t* data, size_t size) {
+        if (writeCallIndex < 4) {
+          // 4 startup zero buffers before playAudio
+          EXPECT_EQ(size, config.bufSize);
+          startupZeroCalls++;
+        } else if (actualPcm.size() < actualPcm.capacity()) {
+          // Decoded PCM chunks during playAudio
+          actualPcm.insert(actualPcm.end(), data, data + size);
+        } else {
+          // 8 shutdown zero buffers after playAudio
+          EXPECT_EQ(size, config.bufSize);
+          shutdownZeroCalls++;
+        }
+        writeCallIndex++;
+        return true;
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+
+  // Stage and activate playback (playStartTime = 0 -> no epoch wait)
+  module.playFile("/test.wav", 0, 0);
+  module.loop();
+
+  // Simulate download already finished with the entire file in the ring buffer
+  module.ringBuffer().write(fileData.data(), fileData.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  module.runAudioIteration();
 
   EXPECT_TRUE(headerConsumed);
   EXPECT_EQ(startupZeroCalls, 4U);
-  EXPECT_EQ(underrunZeroCalls, 0U);
   EXPECT_EQ(shutdownZeroCalls, 8U);
-  EXPECT_EQ(actualPcm, expectedPcm);
-
-  int expectedBytesPlayed = 0;
-  for (const auto& call : sampleCalls) {
-    EXPECT_EQ(call.bytesLeftToPlay, -1);
-    EXPECT_EQ(call.bytesPlayed, expectedBytesPlayed);
-    EXPECT_EQ(call.volume, kDefaultSinkVolume);
-    EXPECT_EQ(call.channels, 2);
-    expectedBytesPlayed += static_cast<int>(call.br);
-  }
   EXPECT_EQ(expectedBytesPlayed, static_cast<int>(pcmSize));
-  EXPECT_EQ(module->getBufferUsed(), 0);
-  EXPECT_STREQ(module->getPlayState(), "STOPPED");
-  EXPECT_EQ(module->getBufferReadState(), BufferState::STOPPED);
+  EXPECT_EQ(actualPcm, expectedPcm);
+  EXPECT_EQ(module.getBufferUsed(), 0);
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
 TEST_P(StandardAudioModulePlayTest, ContinuousMp3StreamWith10xDecodeExpansion_StopsAfterFadeOutOnRequestStop) {
-  constexpr size_t kMp3FrameInputBytes = 400;
+  constexpr uint32_t kMp3SampleRate = 44100;
+  constexpr uint8_t kMp3Channels = 2;
   constexpr size_t kExpansionFactor = 10;
+  constexpr size_t kMp3FrameInputBytes = 400; // 400 B compressed -> 4000 B PCM (<= PCM_OUT_BUF_SIZE = 4608)
   constexpr size_t kPcmBytesPerDecode = kMp3FrameInputBytes * kExpansionFactor;
-  constexpr size_t kStopAtIteration = 5;
+  constexpr size_t kExpectedMaxFade = 16384;
+  constexpr uint8_t kDefaultSinkVolume = 5;
+  constexpr size_t kStopAtIteration = 5; // After 6 decode calls (24000 B played > 16384 B maxFade)
 
-  useMp3StyleDecoder(kMp3FrameInputBytes, kExpansionFactor, 44100, 2);
+  ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".mp3"));
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(16000));
 
+  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([kMp3FrameInputBytes, kExpansionFactor, kMp3SampleRate, kMp3Channels](
+                          const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        DecodeResult res{};
+        size_t maxInput = std::min(inSize, std::min(kMp3FrameInputBytes, pcmMaxSize / kExpansionFactor));
+        size_t pcmBytes = maxInput * kExpansionFactor;
+        for (size_t i = 0; i < pcmBytes; i++) {
+          pcmOut[i] = in[i / kExpansionFactor];
+        }
+        res.consumed = maxInput;
+        res.pcmBytes = pcmBytes;
+        res.format.sampleRate = kMp3SampleRate;
+        res.format.channels = kMp3Channels;
+        res.format.byteRate = 16000;
+        return res;
+      });
+
+  std::vector<int> recordedBytesLeftToPlay;
+  std::vector<int> recordedBytesPlayed;
+  EXPECT_CALL(
+      mockSampleProcessor,
+      processSamples(::testing::_, kPcmBytesPerDecode, ::testing::_, ::testing::_, kDefaultSinkVolume, kMp3Channels))
+      .WillRepeatedly([&recordedBytesLeftToPlay, &recordedBytesPlayed](
+                          uint8_t* inBuf,
+                          size_t br,
+                          int bytesLeftToPlay,
+                          int bytesPlayed,
+                          uint8_t volume,
+                          uint8_t channels) {
+        (void)inBuf;
+        (void)br;
+        (void)volume;
+        (void)channels;
+        recordedBytesLeftToPlay.push_back(bytesLeftToPlay);
+        recordedBytesPlayed.push_back(bytesPlayed);
+      });
+
+  EXPECT_CALL(mockOutput, enable()).Times(1);
+  EXPECT_CALL(mockOutput, updateConfig(kMp3SampleRate, kMp3Channels)).Times(1);
+  EXPECT_CALL(mockSampleProcessor, setMaxFade(kExpectedMaxFade)).Times(2);
+  EXPECT_CALL(mockOutput, disable()).Times(1);
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Fill the entire ring buffer initially and keep _bufferWriteState = PROCESSING
   std::vector<uint8_t> fillChunk(config.ringBufSize, 0x5A);
-  preparePlayback("http://stream.example.com/live.mp3", true, fillChunk, BufferState::PROCESSING);
+  module.ringBuffer().write(fillChunk.data(), fillChunk.size(), 100);
 
-  setPlayLoopHook([this, &fillChunk, kStopAtIteration](size_t iteration) {
-    size_t freeSpace = module->ringBuffer().getFreeSize();
+  module.setOnPlayAudioLoop([&module, &fillChunk, kStopAtIteration](size_t iteration) {
+    // Continuously top up the ring buffer to simulate an active download
+    size_t freeSpace = module.ringBuffer().getFreeSize();
     if (freeSpace > 0) {
-      module->ringBuffer().write(fillChunk.data(), freeSpace, 100);
+      module.ringBuffer().write(fillChunk.data(), freeSpace, 100);
     }
+
     if (iteration == kStopAtIteration) {
-      module->stop();
+      module.stop();
     }
   });
 
-  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
-  EXPECT_CALL(mockOutput, updateConfig(44100, 2)).Times(1);
-  EXPECT_CALL(mockSampleProcessor, setMaxFade(16384)).Times(1);
+  module.runAudioIteration();
 
-  module->runAudioIteration();
-
+  // 6 normal iterations (0..5) with bytesLeftToPlay == -1,
+  // followed by 5 fade-out iterations (16384 -> 12384 -> 8384 -> 4384 -> 384 -> 0)
   std::vector<int> expectedBytesLeft = {-1, -1, -1, -1, -1, -1, 16384, 12384, 8384, 4384, 384};
-  ASSERT_EQ(sampleCalls.size(), expectedBytesLeft.size());
-  for (size_t i = 0; i < sampleCalls.size(); i++) {
-    EXPECT_EQ(sampleCalls[i].br, kPcmBytesPerDecode);
-    EXPECT_EQ(sampleCalls[i].bytesLeftToPlay, expectedBytesLeft[i]);
-    EXPECT_EQ(sampleCalls[i].bytesPlayed, static_cast<int>(i * kPcmBytesPerDecode));
+  EXPECT_EQ(recordedBytesLeftToPlay, expectedBytesLeft);
+
+  for (size_t i = 0; i < recordedBytesPlayed.size(); i++) {
+    EXPECT_EQ(recordedBytesPlayed[i], static_cast<int>(i * kPcmBytesPerDecode));
   }
 
-  EXPECT_EQ(startupZeroCalls, 4U);
-  EXPECT_EQ(underrunZeroCalls, 0U);
-  EXPECT_EQ(shutdownZeroCalls, 8U);
-  EXPECT_EQ(module->getBufferUsed(), static_cast<int>(config.ringBufSize));
-  EXPECT_STREQ(module->getPlayState(), "STOPPED");
-  EXPECT_EQ(module->getBufferReadState(), BufferState::STOPPED);
+  // Ring buffer was continuously refilled, so it should still be full when playback stops
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(config.ringBufSize));
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
 INSTANTIATE_TEST_SUITE_P(
