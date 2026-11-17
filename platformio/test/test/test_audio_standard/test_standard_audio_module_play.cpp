@@ -233,6 +233,142 @@ TEST_P(StandardAudioModulePlayTest, ContinuousMp3StreamWith10xDecodeExpansion_St
   EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
+namespace {
+// 1:1 "decoder": copies as many whole stereo 16-bit frames as fit, reports 44.1 kHz stereo
+DecodeResult decodePassthroughStereo(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+  constexpr size_t kBlockAlign = 4;
+  size_t bytes = (std::min(inSize, pcmMaxSize) / kBlockAlign) * kBlockAlign;
+  std::memcpy(pcmOut, in, bytes);
+  DecodeResult res{};
+  res.consumed = bytes;
+  res.pcmBytes = bytes;
+  res.format.sampleRate = 44100;
+  res.format.channels = 2;
+  res.format.byteRate = 44100 * kBlockAlign;
+  return res;
+}
+} // namespace
+
+TEST_P(StandardAudioModulePlayTest, PrebufferWait_WaitsUntilPrebufferSizeReachedBeforeDecoding) {
+  constexpr size_t kChunkSize = 1000; // data arriving per prebuffer wait iteration
+  constexpr uint32_t kByteRate = 16000;
+
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(kByteRate));
+
+  // calculatePrebufferSize(): host prebuffer ms * byte rate, at least bufSize, at most ringBufSize
+  size_t prebufferSize = static_cast<size_t>(config.defaultHostPrebufferMs) * kByteRate / 1000;
+  prebufferSize = std::max(prebufferSize, config.bufSize);
+  prebufferSize = std::min(prebufferSize, config.ringBufSize);
+  size_t expectedWaitIterations = (prebufferSize + kChunkSize - 1) / kChunkSize;
+
+  size_t totalWritten = 0;
+  size_t writtenAtFirstDecode = 0;
+  bool decodeCalled = false;
+  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        if (!decodeCalled) {
+          decodeCalled = true;
+          writtenAtFirstDecode = totalWritten;
+        }
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Download is "running" (write state PROCESSING), ring buffer is empty at the start
+  std::vector<uint8_t> chunk(kChunkSize, 0x11);
+  size_t waitIterations = 0;
+  module.setOnPrebufferWaitLoop([&](size_t iteration) {
+    EXPECT_EQ(iteration, waitIterations);
+    EXPECT_STREQ(module.getPlayState(), "PREBUFFER");
+    EXPECT_FALSE(decodeCalled);
+    module.ringBuffer().write(chunk.data(), chunk.size(), 100);
+    totalWritten += chunk.size();
+    waitIterations++;
+  });
+
+  // Once playback starts, the "download" finishes so playAudio can drain the buffer and end
+  module.setOnPlayAudioLoop([&](size_t) { module.setBufferWriteState(BufferState::STOPPED); });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, expectedWaitIterations);
+  EXPECT_GE(writtenAtFirstDecode, prebufferSize);
+  EXPECT_LT(writtenAtFirstDecode - kChunkSize, prebufferSize); // stopped waiting as soon as the target was reached
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+  EXPECT_EQ(module.getBufferUsed(), 0);
+}
+
+TEST_P(StandardAudioModulePlayTest, PrebufferWait_SkippedWhenDownloadAlreadyFinished) {
+  constexpr size_t kDataSize = 1000; // far below the prebuffer size
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  std::vector<uint8_t> data(kDataSize, 0x22);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED); // download ended before reaching the prebuffer size
+
+  size_t waitIterations = 0;
+  module.setOnPrebufferWaitLoop([&](size_t) { waitIterations++; });
+
+  size_t playedBytes = 0;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&playedBytes](uint8_t*, size_t br, int, int, uint8_t, uint8_t) { playedBytes += br; });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, 0U);
+  EXPECT_EQ(playedBytes, kDataSize);
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+}
+
+TEST_P(StandardAudioModulePlayTest, PrebufferWait_AbortedByRequestStop) {
+  constexpr size_t kStopAtIteration = 2;
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .Times(0);
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Download keeps running but never delivers any data
+  size_t waitIterations = 0;
+  module.setOnPrebufferWaitLoop([&](size_t iteration) {
+    waitIterations++;
+    if (iteration == kStopAtIteration) {
+      module.stop();
+    }
+  });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, kStopAtIteration + 1);
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferUsed(), 0);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     AudioConfigs,
     StandardAudioModulePlayTest,
