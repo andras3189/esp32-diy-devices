@@ -137,6 +137,102 @@ TEST_P(StandardAudioModulePlayTest, PlayCompletedDownloadInRingBuffer_SkipsWavHe
   EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
+TEST_P(StandardAudioModulePlayTest, ContinuousMp3StreamWith10xDecodeExpansion_StopsAfterFadeOutOnRequestStop) {
+  constexpr uint32_t kMp3SampleRate = 44100;
+  constexpr uint8_t kMp3Channels = 2;
+  constexpr size_t kExpansionFactor = 10;
+  constexpr size_t kMp3FrameInputBytes = 400; // 400 B compressed -> 4000 B PCM (<= PCM_OUT_BUF_SIZE = 4608)
+  constexpr size_t kPcmBytesPerDecode = kMp3FrameInputBytes * kExpansionFactor;
+  constexpr size_t kExpectedMaxFade = 16384;
+  constexpr uint8_t kDefaultSinkVolume = 5;
+  constexpr size_t kStopAtIteration = 5; // After 6 decode calls (24000 B played > 16384 B maxFade)
+
+  ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".mp3"));
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(16000));
+
+  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([kMp3FrameInputBytes, kExpansionFactor, kMp3SampleRate, kMp3Channels](
+                          const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        DecodeResult res{};
+        size_t maxInput = std::min(inSize, std::min(kMp3FrameInputBytes, pcmMaxSize / kExpansionFactor));
+        size_t pcmBytes = maxInput * kExpansionFactor;
+        for (size_t i = 0; i < pcmBytes; i++) {
+          pcmOut[i] = in[i / kExpansionFactor];
+        }
+        res.consumed = maxInput;
+        res.pcmBytes = pcmBytes;
+        res.format.sampleRate = kMp3SampleRate;
+        res.format.channels = kMp3Channels;
+        res.format.byteRate = 16000;
+        return res;
+      });
+
+  std::vector<int> recordedBytesLeftToPlay;
+  std::vector<int> recordedBytesPlayed;
+  EXPECT_CALL(
+      mockSampleProcessor,
+      processSamples(::testing::_, kPcmBytesPerDecode, ::testing::_, ::testing::_, kDefaultSinkVolume, kMp3Channels))
+      .WillRepeatedly([&recordedBytesLeftToPlay, &recordedBytesPlayed](
+                          uint8_t* inBuf,
+                          size_t br,
+                          int bytesLeftToPlay,
+                          int bytesPlayed,
+                          uint8_t volume,
+                          uint8_t channels) {
+        (void)inBuf;
+        (void)br;
+        (void)volume;
+        (void)channels;
+        recordedBytesLeftToPlay.push_back(bytesLeftToPlay);
+        recordedBytesPlayed.push_back(bytesPlayed);
+      });
+
+  EXPECT_CALL(mockOutput, enable()).Times(1);
+  EXPECT_CALL(mockOutput, updateConfig(kMp3SampleRate, kMp3Channels)).Times(1);
+  EXPECT_CALL(mockSampleProcessor, setMaxFade(kExpectedMaxFade)).Times(2);
+  EXPECT_CALL(mockOutput, disable()).Times(1);
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Fill the entire ring buffer initially and keep _bufferWriteState = PROCESSING
+  std::vector<uint8_t> fillChunk(config.ringBufSize, 0x5A);
+  module.ringBuffer().write(fillChunk.data(), fillChunk.size(), 100);
+
+  module.setOnPlayAudioLoop([&module, &fillChunk, kStopAtIteration](size_t iteration) {
+    // Continuously top up the ring buffer to simulate an active download
+    size_t freeSpace = module.ringBuffer().getFreeSize();
+    if (freeSpace > 0) {
+      module.ringBuffer().write(fillChunk.data(), freeSpace, 100);
+    }
+
+    if (iteration == kStopAtIteration) {
+      module.stop();
+    }
+  });
+
+  module.runAudioIteration();
+
+  // 6 normal iterations (0..5) with bytesLeftToPlay == -1,
+  // followed by 5 fade-out iterations (16384 -> 12384 -> 8384 -> 4384 -> 384 -> 0)
+  std::vector<int> expectedBytesLeft = {-1, -1, -1, -1, -1, -1, 16384, 12384, 8384, 4384, 384};
+  EXPECT_EQ(recordedBytesLeftToPlay, expectedBytesLeft);
+
+  for (size_t i = 0; i < recordedBytesPlayed.size(); i++) {
+    EXPECT_EQ(recordedBytesPlayed[i], static_cast<int>(i * kPcmBytesPerDecode));
+  }
+
+  // Ring buffer was continuously refilled, so it should still be full when playback stops
+  EXPECT_EQ(module.getBufferUsed(), static_cast<int>(config.ringBufSize));
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     AudioConfigs,
     StandardAudioModulePlayTest,
