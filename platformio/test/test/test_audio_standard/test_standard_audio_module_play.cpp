@@ -369,6 +369,167 @@ TEST_P(StandardAudioModulePlayTest, PrebufferWait_AbortedByRequestStop) {
   EXPECT_EQ(module.getBufferUsed(), 0);
 }
 
+TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_WaitsUntilStartTimeBeforeDecoding) {
+  constexpr unsigned long kNow = 1000;
+  constexpr unsigned long kWaitMs = 500;
+  constexpr unsigned long kAdvancePerIteration = 100; // fake time advance in each wait loop iteration
+  constexpr size_t kDataSize = 1000;
+
+  fakeTime.setTime(kNow);
+
+  bool decodeCalled = false;
+  unsigned long timeAtFirstDecode = 0;
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        if (!decodeCalled) {
+          decodeCalled = true;
+          timeAtFirstDecode = fakeTime.millis();
+        }
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, kNow + kWaitMs);
+  module.loop();
+
+  std::vector<uint8_t> data(kDataSize, 0x33);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED); // skip prebuffer wait
+
+  size_t waitIterations = 0;
+  module.setOnPlayStartTimeWaitLoop([&](size_t iteration) {
+    EXPECT_EQ(iteration, waitIterations);
+    EXPECT_STREQ(module.getPlayState(), "WAITING");
+    EXPECT_FALSE(decodeCalled);
+    fakeTime.advanceTime(kAdvancePerIteration);
+    waitIterations++;
+  });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, kWaitMs / kAdvancePerIteration);
+  EXPECT_EQ(timeAtFirstDecode, kNow + kWaitMs);
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
+TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_SkippedWhenStartTimeAlreadyPassed) {
+  constexpr unsigned long kNow = 1000;
+  constexpr size_t kDataSize = 1000;
+
+  fakeTime.setTime(kNow);
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, kNow - 1); // start time in the past
+  module.loop();
+
+  std::vector<uint8_t> data(kDataSize, 0x33);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  size_t waitIterations = 0;
+  module.setOnPlayStartTimeWaitLoop([&](size_t) { waitIterations++; });
+
+  size_t playedBytes = 0;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&playedBytes](uint8_t*, size_t br, int, int, uint8_t, uint8_t) { playedBytes += br; });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, 0U);
+  EXPECT_EQ(playedBytes, kDataSize);
+  EXPECT_EQ(fakeTime.millis(), kNow);
+}
+
+TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_SkippedWhenStartTimeTooFarInFuture) {
+  constexpr unsigned long kNow = 1000;
+  constexpr size_t kDataSize = 1000;
+  // StandardAudioModule::MAX_PLAY_WAIT_TIME_MS is 15000: exactly the limit and above -> no wait
+  const unsigned long waitTimesMs[] = {15000, 20000, 60000};
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  size_t playedBytes = 0;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&playedBytes](uint8_t*, size_t br, int, int, uint8_t, uint8_t) { playedBytes += br; });
+
+  for (unsigned long waitMs : waitTimesMs) {
+    SCOPED_TRACE(::testing::Message() << "waitMs=" << waitMs);
+    fakeTime.setTime(kNow);
+    playedBytes = 0;
+
+    TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+    module.addDecoder(mockDecoder);
+    module.setup();
+    module.playHost("http://stream.example.com/live.mp3", 0, kNow + waitMs);
+    module.loop();
+
+    std::vector<uint8_t> data(kDataSize, 0x33);
+    module.ringBuffer().write(data.data(), data.size(), 100);
+    module.setBufferWriteState(BufferState::STOPPED);
+
+    size_t waitIterations = 0;
+    module.setOnPlayStartTimeWaitLoop([&](size_t) { waitIterations++; });
+
+    module.runAudioIteration();
+
+    EXPECT_EQ(waitIterations, 0U);
+    EXPECT_EQ(playedBytes, kDataSize);
+  }
+}
+
+TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_AbortedByRequestStop) {
+  constexpr unsigned long kNow = 1000;
+  constexpr unsigned long kWaitMs = 5000;
+  constexpr unsigned long kAdvancePerIteration = 100;
+  constexpr size_t kStopAtIteration = 2;
+  constexpr size_t kDataSize = 1000;
+
+  fakeTime.setTime(kNow);
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, kNow + kWaitMs);
+  module.loop();
+
+  std::vector<uint8_t> data(kDataSize, 0x33);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  size_t waitIterations = 0;
+  module.setOnPlayStartTimeWaitLoop([&](size_t iteration) {
+    fakeTime.advanceTime(kAdvancePerIteration);
+    waitIterations++;
+    if (iteration == kStopAtIteration) {
+      module.stop();
+    }
+  });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, kStopAtIteration + 1);
+  EXPECT_EQ(fakeTime.millis(), kNow + (kStopAtIteration + 1) * kAdvancePerIteration); // did not wait for the full 5 s
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+}
+
 INSTANTIATE_TEST_SUITE_P(
     AudioConfigs,
     StandardAudioModulePlayTest,
