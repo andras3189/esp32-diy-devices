@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 #include "StandardAudioModuleTestFixture.h"
@@ -528,6 +529,107 @@ TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_AbortedByRequestStop) {
   EXPECT_EQ(waitIterations, kStopAtIteration + 1);
   EXPECT_EQ(fakeTime.millis(), kNow + (kStopAtIteration + 1) * kAdvancePerIteration); // did not wait for the full 5 s
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
+}
+
+TEST_P(StandardAudioModulePlayTest, Underrun_TemporaryRingBufferEmpty_PlaysZerosAndRestartsFadeIn) {
+  constexpr size_t kUnderrunIterations = 3;
+
+  // Prebuffer size becomes bufSize (the minimum) with this low byte rate
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(1000));
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  std::vector<int> recordedBytesPlayed;
+  std::vector<int> recordedBytesLeftToPlay;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&](uint8_t*, size_t, int bytesLeftToPlay, int bytesPlayed, uint8_t, uint8_t) {
+        recordedBytesLeftToPlay.push_back(bytesLeftToPlay);
+        recordedBytesPlayed.push_back(bytesPlayed);
+      });
+
+  // Record every output write: 'D' = audio data (non-zero bytes), 'Z' = silence (all zero bytes)
+  std::string writeKinds;
+  EXPECT_CALL(mockOutput, write(::testing::_, ::testing::_)).WillRepeatedly([&writeKinds](const uint8_t* data, size_t size) {
+    bool allZero = std::all_of(data, data + size, [](uint8_t b) { return b == 0; });
+    writeKinds += allZero ? 'Z' : 'D';
+    return true;
+  });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Initial data reaches the prebuffer size; the download is still running (PROCESSING)
+  std::vector<uint8_t> chunk(4096, 0x55);
+  module.ringBuffer().write(chunk.data(), chunk.size(), 100);
+
+  // iteration 0: chunk played; iterations 1..3: ring buffer empty (underrun); then new data arrives; then download ends
+  module.setOnPlayAudioLoop([&](size_t iteration) {
+    if (iteration == kUnderrunIterations) {
+      module.ringBuffer().write(chunk.data(), chunk.size(), 100);
+    } else if (iteration == kUnderrunIterations + 1) {
+      module.setBufferWriteState(BufferState::STOPPED);
+    }
+  });
+
+  module.runAudioIteration();
+
+  // 4 startup zeros, data, 3 underrun zeros, data, 8 shutdown zeros
+  EXPECT_EQ(writeKinds, "ZZZZ" "D" "ZZZ" "D" "ZZZZZZZZ");
+  // fade-in restarts after the underrun: bytesPlayed is reset to 0 for the data following the silence
+  EXPECT_EQ(recordedBytesPlayed, (std::vector<int>{0, 0}));
+  EXPECT_EQ(recordedBytesLeftToPlay, (std::vector<int>{-1, -1}));
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED); // underrun alone is not an error
+}
+
+TEST_P(StandardAudioModulePlayTest, Underrun_NoDataForMaxPlayZeroRead_StopsWithReadError) {
+  constexpr size_t kMaxPlayZeroRead = 2048; // StandardAudioModule::MAX_PLAY_ZERO_READ
+
+  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(1000));
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  std::string writeKinds;
+  EXPECT_CALL(mockOutput, write(::testing::_, ::testing::_)).WillRepeatedly([&writeKinds](const uint8_t* data, size_t size) {
+    bool allZero = std::all_of(data, data + size, [](uint8_t b) { return b == 0; });
+    writeKinds += allZero ? 'Z' : 'D';
+    return true;
+  });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Prebuffer is reached, then the download stalls: PROCESSING forever, but no more data arrives
+  std::vector<uint8_t> chunk(4096, 0x55);
+  module.ringBuffer().write(chunk.data(), chunk.size(), 100);
+
+  size_t underrunIterations = 0;
+  module.setOnPlayAudioLoop([&](size_t iteration) {
+    if (iteration > 0) {
+      underrunIterations++;
+    }
+  });
+
+  module.runAudioIteration();
+
+  // The kMaxPlayZeroRead-th consecutive underrun is not played, it aborts instead
+  EXPECT_EQ(underrunIterations, kMaxPlayZeroRead - 1);
+  EXPECT_EQ(static_cast<size_t>(std::count(writeKinds.begin(), writeKinds.end(), 'D')), 1U);
+  EXPECT_EQ(static_cast<size_t>(std::count(writeKinds.begin(), writeKinds.end(), 'Z')), 4 + (kMaxPlayZeroRead - 1) + 8);
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::ERROR);
 }
 
 INSTANTIATE_TEST_SUITE_P(
