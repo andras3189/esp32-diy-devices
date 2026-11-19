@@ -534,8 +534,8 @@ TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_AbortedByRequestStop) {
 TEST_P(StandardAudioModulePlayTest, Underrun_TemporaryRingBufferEmpty_PlaysZerosAndRestartsFadeIn) {
   constexpr size_t kUnderrunIterations = 3;
 
-  // Prebuffer size becomes bufSize (the minimum) with this low byte rate
-  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(1000));
+  // No prebuffer wait: the test feeds less data than bufSize (the minimum non-zero prebuffer size)
+  ON_CALL(mockPreferences, getUInt(::testing::StrEq("hostPrebufferMs"), ::testing::_)).WillByDefault(::testing::Return(0));
 
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
@@ -591,7 +591,8 @@ TEST_P(StandardAudioModulePlayTest, Underrun_TemporaryRingBufferEmpty_PlaysZeros
 TEST_P(StandardAudioModulePlayTest, Underrun_NoDataForMaxPlayZeroRead_StopsWithReadError) {
   constexpr size_t kMaxPlayZeroRead = 2048; // StandardAudioModule::MAX_PLAY_ZERO_READ
 
-  ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(1000));
+  // No prebuffer wait: the test feeds less data than bufSize (the minimum non-zero prebuffer size)
+  ON_CALL(mockPreferences, getUInt(::testing::StrEq("hostPrebufferMs"), ::testing::_)).WillByDefault(::testing::Return(0));
 
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
