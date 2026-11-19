@@ -224,18 +224,20 @@ uint8_t StandardAudioModule::getVolume(int sinkIndex) const {
   return _targetVolume[sinkIndex];
 }
 
-void StandardAudioModule::setVolume(uint8_t volume, int sinkIndex) {
+void StandardAudioModule::setVolume(int volume, int sinkIndex) {
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
     sinkIndex = SINK_COUNT - 1;
   }
 
-  if (volume > MAX_VOLUME) {
+  if (volume < 0) {
+    volume = 0;
+  } else if (volume > MAX_VOLUME) {
     volume = MAX_VOLUME;
   }
-  if (volume == _targetVolume[sinkIndex]) {
+  if ((uint8_t)volume == _targetVolume[sinkIndex]) {
     return;
   }
-  _targetVolume[sinkIndex] = volume;
+  _targetVolume[sinkIndex] = (uint8_t)volume;
   if (_eventListener) {
     _eventListener->onVolumeChanged(_targetVolume[sinkIndex], sinkIndex);
   }

@@ -34,7 +34,7 @@ public:
   void pause() override;
   void resume() override;
   void stop() override;
-  void setVolume(uint8_t volume, int sinkIndex) override;
+  void setVolume(int volume, int sinkIndex) override;
   void increaseVolume(int sinkIndex) override;
   void decreaseVolume(int sinkIndex) override;
   uint8_t getVolume(int sinkIndex) const override;

@@ -140,7 +140,7 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
     int sinkIndex = getSinkIndex(topic, _setVolumeTopic);
 
     int volume = atoi(volumeStr);
-    _audioModule.setVolume((uint8_t)volume, sinkIndex);
+    _audioModule.setVolume(volume, sinkIndex);
   }
 }
 

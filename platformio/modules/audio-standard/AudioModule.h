@@ -16,7 +16,7 @@ public:
   virtual void pause() {}
   virtual void resume() {}
   virtual void stop() {}
-  virtual void setVolume(uint8_t volume, int sinkIndex) {}
+  virtual void setVolume(int volume, int sinkIndex) {}
   virtual void increaseVolume(int sinkIndex) {}
   virtual void decreaseVolume(int sinkIndex) {}
   virtual uint8_t getVolume(int sinkIndex) const { return 0; }
