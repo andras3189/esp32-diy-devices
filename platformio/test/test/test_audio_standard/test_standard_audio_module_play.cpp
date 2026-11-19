@@ -833,6 +833,164 @@ TEST_P(StandardAudioModulePlayTest, ResumeFromPause_DoesNotRestartDecoderAndPlay
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
 }
 
+namespace {
+// Like decodePassthroughStereo, but consumes at most maxBytes per call (e.g. a codec frame that is smaller than the input)
+DecodeResult decodeStereoChunked(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize, size_t maxBytes) {
+  return decodePassthroughStereo(in, std::min(inSize, maxBytes), pcmOut, pcmMaxSize);
+}
+} // namespace
+
+TEST_P(StandardAudioModulePlayTest, DecoderConsumesPartially_KeepsLeftoverAndPlaysAllBytesInOrder) {
+  constexpr size_t kBytesPerDecode = 700; // never matches the input buffer fill level -> leftover is moved every time
+  size_t dataSize = config.bufSize * 2 + 300;
+
+  std::vector<uint8_t> data(dataSize);
+  for (size_t i = 0; i < dataSize; i++) {
+    data[i] = static_cast<uint8_t>(i * 7 + 1);
+  }
+
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([kBytesPerDecode](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodeStereoChunked(in, inSize, pcmOut, pcmMaxSize, kBytesPerDecode);
+      });
+
+  // Collect everything written to the output (including the zero buffers sent before and after playback)
+  std::vector<std::vector<uint8_t>> writes;
+  EXPECT_CALL(mockOutput, write(::testing::_, ::testing::_)).WillRepeatedly([&writes](const uint8_t* buf, size_t size) {
+    writes.emplace_back(buf, buf + size);
+    return true;
+  });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  module.runAudioIteration();
+
+  constexpr size_t kStartupZeroWrites = 4;
+  constexpr size_t kShutdownZeroWrites = 8;
+  ASSERT_GT(writes.size(), kStartupZeroWrites + kShutdownZeroWrites);
+  std::vector<uint8_t> actualPcm;
+  for (size_t i = kStartupZeroWrites; i < writes.size() - kShutdownZeroWrites; i++) {
+    EXPECT_LE(writes[i].size(), kBytesPerDecode);
+    actualPcm.insert(actualPcm.end(), writes[i].begin(), writes[i].end());
+  }
+  EXPECT_EQ(actualPcm, data);
+  EXPECT_EQ(module.getBufferUsed(), 0);
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
+TEST_P(StandardAudioModulePlayTest, RequestStopEarlyInPlayback_FadeOutIsAsLongAsPlayedBytes) {
+  constexpr size_t kBytesPerDecode = 1000;
+  constexpr size_t kStopAtIteration = 2; // stop after 3 decode calls = 3000 bytes played, less than maxFade (16384)
+
+  ON_CALL(mockPreferences, getUInt(::testing::StrEq("hostPrebufferMs"), ::testing::_)).WillByDefault(::testing::Return(0));
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([kBytesPerDecode](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodeStereoChunked(in, inSize, pcmOut, pcmMaxSize, kBytesPerDecode);
+      });
+
+  std::vector<int> recordedBytesLeftToPlay;
+  std::vector<int> recordedBytesPlayed;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&](uint8_t*, size_t, int bytesLeftToPlay, int bytesPlayed, uint8_t, uint8_t) {
+        recordedBytesLeftToPlay.push_back(bytesLeftToPlay);
+        recordedBytesPlayed.push_back(bytesPlayed);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Plenty of data, download keeps running (PROCESSING)
+  std::vector<uint8_t> data(8000, 0x12);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+
+  module.setOnPlayAudioLoop([&](size_t iteration) {
+    if (iteration == kStopAtIteration) {
+      module.stop();
+    }
+  });
+
+  module.runAudioIteration();
+
+  // 3 normal calls, then a fade-out of exactly the 3000 bytes that were played so far
+  EXPECT_EQ(recordedBytesLeftToPlay, (std::vector<int>{-1, -1, -1, 3000, 2000, 1000}));
+  EXPECT_EQ(recordedBytesPlayed, (std::vector<int>{0, 1000, 2000, 3000, 4000, 5000}));
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
+TEST_P(StandardAudioModulePlayTest, RequestStopWhileDataRunsOut_EndsWithoutErrorBeforeFadeOutCompletes) {
+  constexpr size_t kBytesPerDecode = 1000;
+
+  ON_CALL(mockPreferences, getUInt(::testing::StrEq("hostPrebufferMs"), ::testing::_)).WillByDefault(::testing::Return(0));
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([kBytesPerDecode](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        return decodeStereoChunked(in, inSize, pcmOut, pcmMaxSize, kBytesPerDecode);
+      });
+
+  std::vector<int> recordedBytesLeftToPlay;
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&recordedBytesLeftToPlay](uint8_t*, size_t, int bytesLeftToPlay, int, uint8_t, uint8_t) {
+        recordedBytesLeftToPlay.push_back(bytesLeftToPlay);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, 0);
+  module.loop();
+
+  // Only 2 decode calls worth of data; the download has finished
+  std::vector<uint8_t> data(2 * kBytesPerDecode, 0x12);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  module.setOnPlayAudioLoop([&](size_t iteration) {
+    if (iteration == 0) {
+      module.stop(); // 1000 bytes played, 1000 bytes left: fade-out would need 1000 bytes
+    }
+  });
+
+  module.runAudioIteration();
+
+  // The remaining 1000 bytes are played as the fade-out; afterwards no data is left, which ends playback normally
+  EXPECT_EQ(recordedBytesLeftToPlay, (std::vector<int>{-1, 1000}));
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
+TEST_P(StandardAudioModulePlayTest, NoDecoderAvailable_OnlySendsSilenceAndStops) {
+  EXPECT_CALL(mockOutput, enable()).Times(1);
+  EXPECT_CALL(mockOutput, disable()).Times(1);
+  EXPECT_CALL(mockSampleProcessor, processSamples(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .Times(0);
+
+  std::string writeKinds;
+  EXPECT_CALL(mockOutput, write(::testing::_, ::testing::_)).WillRepeatedly([&writeKinds](const uint8_t* data, size_t size) {
+    bool allZero = std::all_of(data, data + size, [](uint8_t b) { return b == 0; });
+    writeKinds += allZero ? 'Z' : 'D';
+    return true;
+  });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.setup(); // no decoder added
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(writeKinds, "ZZZZ" "ZZZZZZZZ");
+  EXPECT_STREQ(module.getPlayState(), "STOPPED");
+  EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     AudioConfigs,
     StandardAudioModulePlayTest,
