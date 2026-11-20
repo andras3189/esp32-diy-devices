@@ -45,8 +45,14 @@ public:
     runDownloadTaskIteration();
   }
 
+  using StandardAudioModule::getActualVolume;
   using StandardAudioModule::getBufferReadState;
   using StandardAudioModule::getBufferWriteState;
+  using StandardAudioModule::getCurrentDecoder;
+  using StandardAudioModule::getCurrentPath;
+  using StandardAudioModule::getNextPath;
+  using StandardAudioModule::getNextPlayingOnSink;
+  using StandardAudioModule::getPlayingOnSink;
   using StandardAudioModule::setBufferReadState;
   using StandardAudioModule::setBufferWriteState;
   using StandardAudioModule::setDownloadState;

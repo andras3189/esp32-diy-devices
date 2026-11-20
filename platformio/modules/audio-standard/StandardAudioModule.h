@@ -107,6 +107,27 @@ protected:
   }
   void setPlayState(AudioTaskState playState);
   void setDownloadState(DownloadTaskState downloadState);
+  uint8_t getActualVolume(int sinkIndex) const {
+    if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
+      sinkIndex = SINK_COUNT - 1;
+    }
+    return _volume[sinkIndex];
+  }
+  const char* getCurrentPath() const {
+    return _pathBuf;
+  }
+  const char* getNextPath() const {
+    return _nextPathBuf;
+  }
+  int getPlayingOnSink() const {
+    return _playingOnSink;
+  }
+  int getNextPlayingOnSink() const {
+    return _nextPlayingOnSink;
+  }
+  AudioDecoder* getCurrentDecoder() const {
+    return _decoder;
+  }
 
   Logger& _logger;
 
