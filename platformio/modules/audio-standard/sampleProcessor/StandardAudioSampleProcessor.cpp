@@ -54,7 +54,7 @@ void StandardAudioSampleProcessor::processSamples(
   for (size_t i = 0; i < br / 2; i++) {
     if (fadeIn || fadeOut) {
       s[i] = ((int32_t)scaleSample(s[i], volume) * fadeCount) >> _shiftAmount;
-      if (i % channels == 0) {
+      if ((i + 1) % channels == 0) {
         if (fadeIn) {
           if (fadeCount + 2 * channels <= _maxFade) {
             fadeCount = fadeCount + 2 * channels;
