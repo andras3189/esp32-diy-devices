@@ -370,3 +370,117 @@ TEST(WavDecoderTest, BeginAfterErrorOrPreviousStream_ResetsStateAndDecodesNewStr
   EXPECT_EQ(goodRes.format.channels, 1U);
   EXPECT_EQ(std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + 8), expectedPcm);
 }
+
+TEST(WavDecoderTest, EightBitUnsignedPcm_ConvertedToSixteenBitSignedPcm) {
+  // 8-bit stereo WAV: 1 byte per sample (2 bytes per stereo frame -> blockAlign = 2, outBlockAlign = 4).
+  // 8-bit unsigned samples: 128 -> 0 (silence), 0 -> -32768 (min), 255 -> +32512 (max), 192 -> +16384.
+  const std::vector<uint8_t> rawSamples8 = {128, 0, 255, 192}; // 2 stereo frames (4 bytes input -> 8 bytes output)
+  const std::vector<int16_t> expectedSamples16 = {0, -32768, 32512, 16384};
+
+  std::vector<uint8_t> fileBytes = makeWavHeader(22050, 2, 8, static_cast<uint32_t>(rawSamples8.size()));
+  fileBytes.insert(fileBytes.end(), rawSamples8.begin(), rawSamples8.end());
+
+  WavDecoder decoder;
+  decoder.begin(fileBytes.size());
+
+  std::vector<int16_t> pcmOut16(16, 0);
+  DecodeResult res = decoder.decode(
+      fileBytes.data(), fileBytes.size(), reinterpret_cast<uint8_t*>(pcmOut16.data()), pcmOut16.size() * sizeof(int16_t));
+
+  EXPECT_FALSE(res.error);
+  EXPECT_EQ(res.consumed, 44U + 4U);
+  EXPECT_EQ(res.pcmBytes, 8U); // 4 samples * 2 bytes
+  EXPECT_EQ(res.format.bitsPerSample, 8U);
+  EXPECT_EQ(std::vector<int16_t>(pcmOut16.begin(), pcmOut16.begin() + 4), expectedSamples16);
+}
+
+TEST(WavDecoderTest, TwentyFourBitAndThirtyTwoBitPcm_ConvertedToSixteenBitByTakingMostSignificantTwoBytes) {
+  // 1) 24-bit stereo: 3 bytes per sample (little-endian: [LSB, MID, MSB]) -> upper 2 bytes [MID, MSB] form the int16_t
+  {
+    // Sample 0: 0x123456 (LSB=0x56, MID=0x34, MSB=0x12) -> int16_t 0x1234
+    // Sample 1: 0xFE8099 (LSB=0x99, MID=0x80, MSB=0xFE) -> int16_t 0xFE80 (-384)
+    const std::vector<uint8_t> rawSamples24 = {0x56, 0x34, 0x12, 0x99, 0x80, 0xFE};
+    const std::vector<int16_t> expected16 = {0x1234, static_cast<int16_t>(0xFE80)};
+
+    std::vector<uint8_t> fileBytes = makeWavHeader(48000, 2, 24, static_cast<uint32_t>(rawSamples24.size()));
+    fileBytes.insert(fileBytes.end(), rawSamples24.begin(), rawSamples24.end());
+
+    WavDecoder decoder;
+    decoder.begin(fileBytes.size());
+    std::vector<int16_t> pcmOut16(16, 0);
+    DecodeResult res = decoder.decode(
+        fileBytes.data(),
+        fileBytes.size(),
+        reinterpret_cast<uint8_t*>(pcmOut16.data()),
+        pcmOut16.size() * sizeof(int16_t));
+
+    EXPECT_FALSE(res.error);
+    EXPECT_EQ(res.consumed, 44U + 6U);
+    EXPECT_EQ(res.pcmBytes, 4U); // 1 stereo frame = 4 output bytes
+    EXPECT_EQ(res.format.bitsPerSample, 24U);
+    EXPECT_EQ(std::vector<int16_t>(pcmOut16.begin(), pcmOut16.begin() + 2), expected16);
+  }
+
+  // 2) 32-bit mono: 4 bytes per sample (little-endian: [B0, B1, B2, B3]) -> upper 2 bytes [B2, B3] form the int16_t
+  {
+    // Sample 0: 0x7FFF1122 -> int16_t 0x7FFF (32767)
+    // Sample 1: 0x8000AABB -> int16_t 0x8000 (-32768)
+    const std::vector<uint8_t> rawSamples32 = {0x22, 0x11, 0xFF, 0x7F, 0xBB, 0xAA, 0x00, 0x80};
+    const std::vector<int16_t> expected16 = {32767, -32768};
+
+    std::vector<uint8_t> fileBytes = makeWavHeader(48000, 1, 32, static_cast<uint32_t>(rawSamples32.size()));
+    fileBytes.insert(fileBytes.end(), rawSamples32.begin(), rawSamples32.end());
+
+    WavDecoder decoder;
+    decoder.begin(fileBytes.size());
+    std::vector<int16_t> pcmOut16(16, 0);
+    DecodeResult res = decoder.decode(
+        fileBytes.data(),
+        fileBytes.size(),
+        reinterpret_cast<uint8_t*>(pcmOut16.data()),
+        pcmOut16.size() * sizeof(int16_t));
+
+    EXPECT_FALSE(res.error);
+    EXPECT_EQ(res.consumed, 44U + 8U);
+    EXPECT_EQ(res.pcmBytes, 4U); // 2 mono samples = 4 output bytes
+    EXPECT_EQ(res.format.bitsPerSample, 32U);
+    EXPECT_EQ(std::vector<int16_t>(pcmOut16.begin(), pcmOut16.begin() + 2), expected16);
+  }
+}
+
+TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
+  std::vector<uint8_t> pcmOut(64, 0);
+
+  // Unsupported bitsPerSample (e.g. 12-bit)
+  {
+    std::vector<uint8_t> badBits = makeWavHeader(44100, 2, 12, 16);
+    WavDecoder decoder;
+    decoder.begin(badBits.size());
+    DecodeResult res = decoder.decode(badBits.data(), badBits.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+  }
+
+  // Unsupported channel count (e.g. 6 channels)
+  {
+    std::vector<uint8_t> badChannels = makeWavHeader(44100, 6, 16, 16);
+    WavDecoder decoder;
+    decoder.begin(badChannels.size());
+    DecodeResult res = decoder.decode(badChannels.data(), badChannels.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+  }
+
+  // Non-PCM audioFormat (e.g. 3 = IEEE float)
+  {
+    std::vector<uint8_t> badFormat = makeWavHeader(44100, 2, 16, 16);
+    uint16_t floatFormat = 3;
+    std::memcpy(&badFormat[20], &floatFormat, 2);
+
+    WavDecoder decoder;
+    decoder.begin(badFormat.size());
+    DecodeResult res = decoder.decode(badFormat.data(), badFormat.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+  }
+}

@@ -29,11 +29,12 @@ private:
   bool _headerParsed = false;
   AudioInfo _format = {};
   uint16_t _blockAlign = 0;
+  uint16_t _outBlockAlign = 0;
   size_t _totalBytes = 0;
 
   WavDecoderState _state = WavDecoderState::START;
 
-  void parseHeader(const uint8_t* in);
+  bool parseHeader(const uint8_t* in);
   void decodeDataChunk(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize, DecodeResult& result);
   void setError(DecodeResult& result);
 };
