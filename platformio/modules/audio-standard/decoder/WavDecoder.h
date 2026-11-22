@@ -27,6 +27,7 @@ private:
   size_t _skipBytes = 0;
   uint32_t _chunkSize = 0;
   bool _headerParsed = false;
+  bool _isFloat = false;
   AudioInfo _format = {};
   uint16_t _blockAlign = 0;
   uint16_t _outBlockAlign = 0;

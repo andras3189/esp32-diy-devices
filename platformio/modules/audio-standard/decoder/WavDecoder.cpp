@@ -4,6 +4,7 @@
 
 void WavDecoder::begin(size_t totalBytes) {
   _headerParsed = false;
+  _isFloat = false;
   _format = AudioInfo{};
   _blockAlign = 0;
   _outBlockAlign = 0;
@@ -135,11 +136,14 @@ bool WavDecoder::parseHeader(const uint8_t* in) {
   memcpy(&blockAlign, in + 12, 2);
   memcpy(&bitsPerSample, in + 14, 2);
 
-  if (audioFormat != 1 || (numChannels != 1 && numChannels != 2) || sampleRate == 0 ||
-      (bitsPerSample != 8 && bitsPerSample != 16 && bitsPerSample != 24 && bitsPerSample != 32)) {
+  bool validPcm = (audioFormat == 1) &&
+                  (bitsPerSample == 8 || bitsPerSample == 16 || bitsPerSample == 24 || bitsPerSample == 32);
+  bool validFloat = (audioFormat == 3) && (bitsPerSample == 32);
+  if ((!validPcm && !validFloat) || (numChannels != 1 && numChannels != 2) || sampleRate == 0) {
     return false;
   }
 
+  _isFloat = validFloat;
   _format.sampleRate = sampleRate;
   _format.channels = static_cast<uint8_t>(numChannels);
 
@@ -188,8 +192,24 @@ void WavDecoder::decodeDataChunk(
       }
     }
     if (_format.bitsPerSample == 32) {
-      for (size_t i = 0; i < totalSamples; i++) {
-        memcpy(&outSamples[i], pcmIn + i * 4 + 2, 2);
+      if (_isFloat) {
+        for (size_t i = 0; i < totalSamples; i++) {
+          float sampleFloat;
+          memcpy(&sampleFloat, pcmIn + i * 4, 4);
+          if (sampleFloat >= 1.0f) {
+            outSamples[i] = 32767;
+          } else if (sampleFloat <= -1.0f) {
+            outSamples[i] = -32768;
+          } else if (sampleFloat > -1.0f && sampleFloat < 1.0f) {
+            outSamples[i] = static_cast<int16_t>(sampleFloat * 32767.0f);
+          } else {
+            outSamples[i] = 0;
+          }
+        }
+      } else {
+        for (size_t i = 0; i < totalSamples; i++) {
+          memcpy(&outSamples[i], pcmIn + i * 4 + 2, 2);
+        }
       }
     }
 

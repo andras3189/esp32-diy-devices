@@ -448,6 +448,36 @@ TEST(WavDecoderTest, TwentyFourBitAndThirtyTwoBitPcm_ConvertedToSixteenBitByTaki
   }
 }
 
+TEST(WavDecoderTest, ThirtyTwoBitFloatPcm_ConvertedAndClampedToSixteenBitSignedPcm) {
+  // IEEE float WAV (audioFormat = 3, bitsPerSample = 32):
+  // 0.0f -> 0, 1.0f -> 32767, -1.0f -> -32768, 0.5f -> 16383, 1.5f (clip) -> 32767, -1.5f (clip) -> -32768
+  const float inputFloats[6] = {0.0f, 1.0f, -1.0f, 0.5f, 1.5f, -1.5f};
+  const std::vector<int16_t> expected16 = {0, 32767, -32768, 16383, 32767, -32768};
+
+  std::vector<uint8_t> fileBytes = makeWavHeader(48000, 2, 32, sizeof(inputFloats));
+  uint16_t floatAudioFormat = 3; // IEEE float
+  std::memcpy(&fileBytes[20], &floatAudioFormat, 2);
+
+  size_t dataOffset = fileBytes.size();
+  fileBytes.resize(dataOffset + sizeof(inputFloats));
+  std::memcpy(&fileBytes[dataOffset], inputFloats, sizeof(inputFloats));
+
+  WavDecoder decoder;
+  decoder.begin(fileBytes.size());
+  std::vector<int16_t> pcmOut16(16, 0);
+  DecodeResult res = decoder.decode(
+      fileBytes.data(),
+      fileBytes.size(),
+      reinterpret_cast<uint8_t*>(pcmOut16.data()),
+      pcmOut16.size() * sizeof(int16_t));
+
+  EXPECT_FALSE(res.error);
+  EXPECT_EQ(res.consumed, 44U + sizeof(inputFloats));
+  EXPECT_EQ(res.pcmBytes, 6U * sizeof(int16_t));
+  EXPECT_EQ(res.format.bitsPerSample, 32U);
+  EXPECT_EQ(std::vector<int16_t>(pcmOut16.begin(), pcmOut16.begin() + 6), expected16);
+}
+
 TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
   std::vector<uint8_t> pcmOut(64, 0);
 
@@ -471,11 +501,24 @@ TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
     EXPECT_FALSE(decoder.isValid());
   }
 
-  // Non-PCM audioFormat (e.g. 3 = IEEE float)
+  // IEEE float with non-32-bit sample width (e.g. audioFormat = 3, bitsPerSample = 16)
+  {
+    std::vector<uint8_t> badFloatBits = makeWavHeader(44100, 2, 16, 16);
+    uint16_t floatFormat = 3;
+    std::memcpy(&badFloatBits[20], &floatFormat, 2);
+
+    WavDecoder decoder;
+    decoder.begin(badFloatBits.size());
+    DecodeResult res = decoder.decode(badFloatBits.data(), badFloatBits.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+  }
+
+  // Non-PCM / non-float audioFormat (e.g. 6 = A-law)
   {
     std::vector<uint8_t> badFormat = makeWavHeader(44100, 2, 16, 16);
-    uint16_t floatFormat = 3;
-    std::memcpy(&badFormat[20], &floatFormat, 2);
+    uint16_t alawFormat = 6;
+    std::memcpy(&badFormat[20], &alawFormat, 2);
 
     WavDecoder decoder;
     decoder.begin(badFormat.size());
