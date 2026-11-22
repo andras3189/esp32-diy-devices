@@ -22,7 +22,6 @@ public:
   const AudioInfo& getFormat() const { return _format; }
 
 private:
-  void parseHeader();
 
   size_t _processBytes = 0;
   size_t _skipBytes = 0;
@@ -34,5 +33,6 @@ private:
 
   WavDecoderState _state = WavDecoderState::START;
 
+  void parseHeader(const uint8_t* in);
   void setError(DecodeResult& result);
 };

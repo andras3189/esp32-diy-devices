@@ -93,34 +93,7 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
           break;
         }
 
-        uint16_t audioFormat;   // 1 = PCM
-        uint16_t numChannels;   // 1 = Mono, 2 = Stereo
-        uint32_t sampleRate;    // e.g., 44100
-        uint32_t byteRate;      // sampleRate * numChannels * bitsPerSample/8
-        uint16_t blockAlign;    // numChannels * bitsPerSample / 8
-        uint16_t bitsPerSample; // 16
-
-        memcpy(&audioFormat, in + result.consumed, 2);
-        memcpy(&numChannels, in + result.consumed + 2, 2);
-        memcpy(&sampleRate, in + result.consumed + 4, 4);
-        memcpy(&byteRate, in + result.consumed + 8, 4);
-        memcpy(&blockAlign, in + result.consumed + 12, 2);
-        memcpy(&bitsPerSample, in + result.consumed + 14, 2);
-
-        _format.sampleRate = sampleRate;
-        _format.channels = static_cast<uint8_t>(numChannels);
-
-        _blockAlign = blockAlign;
-        if (_blockAlign == 0) {
-          uint16_t bits = bitsPerSample > 0 ? bitsPerSample : 16;
-          uint16_t ch = numChannels > 0 ? numChannels : 2;
-          _blockAlign = ch * (bits / 8);
-          if (_blockAlign == 0) {
-            _blockAlign = 4;
-          }
-        }
-
-        _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
+        parseHeader(in + result.consumed);
 
         result.consumed += 16;
         _processBytes -= 16;
@@ -154,6 +127,37 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
   }
   result.format = _format;
   return result;
+}
+
+void WavDecoder::parseHeader(const uint8_t* in) {
+  uint16_t audioFormat;   // 1 = PCM
+  uint16_t numChannels;   // 1 = Mono, 2 = Stereo
+  uint32_t sampleRate;    // e.g., 44100
+  uint32_t byteRate;      // sampleRate * numChannels * bitsPerSample/8
+  uint16_t blockAlign;    // numChannels * bitsPerSample / 8
+  uint16_t bitsPerSample; // 16
+
+  memcpy(&audioFormat, in, 2);
+  memcpy(&numChannels, in + 2, 2);
+  memcpy(&sampleRate, in + 4, 4);
+  memcpy(&byteRate, in + 8, 4);
+  memcpy(&blockAlign, in + 12, 2);
+  memcpy(&bitsPerSample, in + 14, 2);
+
+  _format.sampleRate = sampleRate;
+  _format.channels = static_cast<uint8_t>(numChannels);
+
+  _blockAlign = blockAlign;
+  if (_blockAlign == 0) {
+    uint16_t bits = bitsPerSample > 0 ? bitsPerSample : 16;
+    uint16_t ch = numChannels > 0 ? numChannels : 2;
+    _blockAlign = ch * (bits / 8);
+    if (_blockAlign == 0) {
+      _blockAlign = 4;
+    }
+  }
+
+  _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
 }
 
 void WavDecoder::setError(DecodeResult& result) {
