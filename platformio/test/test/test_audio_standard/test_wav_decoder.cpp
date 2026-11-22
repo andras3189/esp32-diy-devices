@@ -7,28 +7,54 @@
 #include "decoder/WavDecoder.h"
 
 namespace {
-// Builds a standard 44-byte little-endian PCM WAV header ("RIFF" + "WAVE" + "fmt " + "data")
-std::vector<uint8_t> makeWavHeader(uint32_t sampleRate, uint16_t channels, uint16_t bitsPerSample, uint32_t dataSize) {
-  std::vector<uint8_t> h(44, 0);
+// Appends a 12-byte "RIFF" + size + "WAVE" container header to a buffer
+void appendRiffWaveHeader(std::vector<uint8_t>& buf, uint32_t riffChunkSize = 1000) {
+  size_t pos = buf.size();
+  buf.resize(pos + 12, 0);
+  std::memcpy(&buf[pos], "RIFF", 4);
+  std::memcpy(&buf[pos + 4], &riffChunkSize, 4);
+  std::memcpy(&buf[pos + 8], "WAVE", 4);
+}
+
+// Appends an 8-byte chunk header (4-char ID + 32-bit size)
+void appendChunkHeader(std::vector<uint8_t>& buf, const char id[4], uint32_t chunkSize) {
+  size_t pos = buf.size();
+  buf.resize(pos + 8, 0);
+  std::memcpy(&buf[pos], id, 4);
+  std::memcpy(&buf[pos + 4], &chunkSize, 4);
+}
+
+// Appends a "fmt " chunk (16-byte standard body + optional extra bytes + RIFF word-alignment pad byte if odd)
+void appendFmtChunk(
+    std::vector<uint8_t>& buf,
+    uint32_t sampleRate,
+    uint16_t channels,
+    uint16_t bitsPerSample,
+    uint32_t extraFmtBytes = 0) {
+  uint32_t fmtChunkSize = 16 + extraFmtBytes;
+  appendChunkHeader(buf, "fmt ", fmtChunkSize);
+
+  uint16_t audioFormatPcm = 1;
   uint16_t blockAlign = channels * (bitsPerSample / 8);
   uint32_t byteRate = sampleRate * blockAlign;
-  uint32_t riffChunkSize = 36 + dataSize;
-  uint32_t fmtChunkSize = 16;
-  uint16_t audioFormatPcm = 1;
 
-  std::memcpy(&h[0], "RIFF", 4);
-  std::memcpy(&h[4], &riffChunkSize, 4);
-  std::memcpy(&h[8], "WAVE", 4);
-  std::memcpy(&h[12], "fmt ", 4);
-  std::memcpy(&h[16], &fmtChunkSize, 4);
-  std::memcpy(&h[20], &audioFormatPcm, 2);
-  std::memcpy(&h[22], &channels, 2);
-  std::memcpy(&h[24], &sampleRate, 4);
-  std::memcpy(&h[28], &byteRate, 4);
-  std::memcpy(&h[32], &blockAlign, 2);
-  std::memcpy(&h[34], &bitsPerSample, 2);
-  std::memcpy(&h[36], "data", 4);
-  std::memcpy(&h[40], &dataSize, 4);
+  size_t pos = buf.size();
+  buf.resize(pos + 16 + extraFmtBytes + (fmtChunkSize & 1), 0xEE);
+  std::memcpy(&buf[pos], &audioFormatPcm, 2);
+  std::memcpy(&buf[pos + 2], &channels, 2);
+  std::memcpy(&buf[pos + 4], &sampleRate, 4);
+  std::memcpy(&buf[pos + 8], &byteRate, 4);
+  std::memcpy(&buf[pos + 12], &blockAlign, 2);
+  std::memcpy(&buf[pos + 14], &bitsPerSample, 2);
+}
+
+// Builds a standard 44-byte little-endian PCM WAV header ("RIFF" + "WAVE" + "fmt " + "data")
+std::vector<uint8_t> makeWavHeader(uint32_t sampleRate, uint16_t channels, uint16_t bitsPerSample, uint32_t dataSize) {
+  std::vector<uint8_t> h;
+  h.reserve(44);
+  appendRiffWaveHeader(h, 36 + dataSize);
+  appendFmtChunk(h, sampleRate, channels, bitsPerSample, 0);
+  appendChunkHeader(h, "data", dataSize);
   return h;
 }
 } // namespace
@@ -78,22 +104,31 @@ TEST(WavDecoderTest, SplitHeaderAcrossMultipleCalls_ProducesPcmOnlyAfterFullHead
   decoder.begin(fileBytes.size());
   std::vector<uint8_t> pcmOut(128, 0);
 
-  // 1st call: first 18 bytes of header
-  DecodeResult res1 = decoder.decode(fileBytes.data(), 18, pcmOut.data(), pcmOut.size());
+  size_t offset = 0;
+  size_t available = 0;
+
+  // 1st arrival: 10 bytes (< 12-byte RIFF/WAVE header) -> nothing consumed yet
+  available += 10;
+  DecodeResult res1 = decoder.decode(fileBytes.data() + offset, available - offset, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res1.error);
-  EXPECT_EQ(res1.consumed, 12U);
+  EXPECT_EQ(res1.consumed, 0U);
   EXPECT_EQ(res1.pcmBytes, 0U);
+  offset += res1.consumed;
 
-  // 2nd call: next 20 bytes of header (20/44 total)
-  DecodeResult res2 = decoder.decode(fileBytes.data() + 12, 20, pcmOut.data(), pcmOut.size());
+  // 2nd arrival: +20 bytes (30 bytes total: 12 B RIFF/WAVE + 8 B "fmt " header + 10 B of 16 B fmt body)
+  // Consumes 12 + 8 = 20 bytes, leaves the partial 10-byte fmt body for the next call
+  available += 20;
+  DecodeResult res2 = decoder.decode(fileBytes.data() + offset, available - offset, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res2.error);
-  EXPECT_EQ(res2.consumed, 8U);
+  EXPECT_EQ(res2.consumed, 20U);
   EXPECT_EQ(res2.pcmBytes, 0U);
+  offset += res2.consumed;
 
-  // 3rd call: remaining 24 bytes of header + all 20 bytes of PCM
-  DecodeResult res3 = decoder.decode(fileBytes.data() + 20, 24 + kPcmSize, pcmOut.data(), pcmOut.size());
+  // 3rd arrival: remaining 14 bytes of header + all 20 bytes of PCM
+  available = fileBytes.size();
+  DecodeResult res3 = decoder.decode(fileBytes.data() + offset, available - offset, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res3.error);
-  EXPECT_EQ(res3.consumed, 24U + kPcmSize);
+  EXPECT_EQ(offset + res3.consumed, fileBytes.size());
   EXPECT_EQ(res3.pcmBytes, kPcmSize);
   EXPECT_EQ(res3.format.sampleRate, kSampleRate);
   EXPECT_EQ(res3.format.channels, kChannels);
@@ -129,14 +164,103 @@ TEST(WavDecoderTest, UnalignedInputAndOutputSizes_ProcessesOnlyWholeFramesAndLea
   EXPECT_FALSE(res1.error);
   EXPECT_EQ(res1.consumed, 8U);
   EXPECT_EQ(res1.pcmBytes, 8U);
-  EXPECT_EQ(std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + 8), std::vector<uint8_t>(pcmData.begin(), pcmData.begin() + 8));
+  EXPECT_EQ(
+      std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + 8),
+      std::vector<uint8_t>(pcmData.begin(), pcmData.begin() + 8));
 
   // Feed the remaining 8 bytes of PCM, but limit pcmMaxSize to 7 bytes (only 1 whole 4-byte frame fits)
   DecodeResult res2 = decoder.decode(pcmData.data() + 8, 8, pcmOut.data(), 7);
   EXPECT_FALSE(res2.error);
   EXPECT_EQ(res2.consumed, 4U);
   EXPECT_EQ(res2.pcmBytes, 4U);
-  EXPECT_EQ(std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + 4), std::vector<uint8_t>(pcmData.begin() + 8, pcmData.begin() + 12));
+  EXPECT_EQ(
+      std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + 4),
+      std::vector<uint8_t>(pcmData.begin() + 8, pcmData.begin() + 12));
+}
+
+TEST(WavDecoderTest, ExtendedFmtChunkAndOddSizedUnknownChunksBeforeData_SkipsExtraBytesAndPadding) {
+  constexpr uint32_t kSampleRate = 44100;
+  constexpr uint16_t kChannels = 2;
+  constexpr uint16_t kBitsPerSample = 16;
+  constexpr uint32_t kPcmSize = 32;
+
+  std::vector<uint8_t> fileBytes;
+  appendRiffWaveHeader(fileBytes, 500);
+
+  // 1) "JUNK" chunk BEFORE "fmt " with even size (12 bytes)
+  appendChunkHeader(fileBytes, "JUNK", 12);
+  fileBytes.insert(fileBytes.end(), 12, 0xAA);
+
+  // 2) Extended "fmt " chunk with odd size (16 + 3 = 19 bytes + 1 padding byte = 20 body bytes)
+  appendFmtChunk(fileBytes, kSampleRate, kChannels, kBitsPerSample, 3);
+
+  // 3) "LIST" chunk between "fmt " and "data" with odd size (13 bytes + 1 padding byte = 14 body bytes)
+  appendChunkHeader(fileBytes, "LIST", 13);
+  fileBytes.insert(fileBytes.end(), 13, 0xBB);
+  fileBytes.push_back(0x00); // RIFF word-alignment padding byte
+
+  // 4) "data" chunk
+  appendChunkHeader(fileBytes, "data", kPcmSize);
+  std::vector<uint8_t> expectedPcm(kPcmSize);
+  for (size_t i = 0; i < kPcmSize; i++) {
+    expectedPcm[i] = static_cast<uint8_t>(0x40 + i);
+  }
+  fileBytes.insert(fileBytes.end(), expectedPcm.begin(), expectedPcm.end());
+
+  WavDecoder decoder;
+  decoder.begin(fileBytes.size());
+  std::vector<uint8_t> pcmOut(128, 0);
+
+  DecodeResult res = decoder.decode(fileBytes.data(), fileBytes.size(), pcmOut.data(), pcmOut.size());
+  EXPECT_FALSE(res.error);
+  EXPECT_EQ(res.consumed, fileBytes.size());
+  EXPECT_EQ(res.pcmBytes, kPcmSize);
+  EXPECT_EQ(res.format.sampleRate, kSampleRate);
+  EXPECT_EQ(res.format.channels, kChannels);
+  EXPECT_EQ(std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + res.pcmBytes), expectedPcm);
+}
+
+TEST(WavDecoderTest, TrailingChunksAndPartialFrameAtEndOfDataChunk_SkipsTrailingBytesWithoutPlayingThemAsPcm) {
+  // Stereo 16-bit (blockAlign = 4), data chunk has 19 bytes:
+  // 4 whole frames (16 bytes) + 3 trailing partial-frame bytes + 1 padding byte (since 19 is odd),
+  // followed by a trailing "LIST" metadata chunk (10 bytes) after "data".
+  constexpr uint32_t kSampleRate = 44100;
+  constexpr uint16_t kChannels = 2;
+  constexpr uint16_t kBitsPerSample = 16;
+  constexpr uint32_t kWholePcmBytes = 16;
+  constexpr uint32_t kRawDataChunkSize = 19; // 16 + 3 leftover bytes (odd -> +1 pad byte)
+
+  std::vector<uint8_t> fileBytes = makeWavHeader(kSampleRate, kChannels, kBitsPerSample, kRawDataChunkSize);
+  std::vector<uint8_t> expectedPcm(kWholePcmBytes);
+  for (size_t i = 0; i < kWholePcmBytes; i++) {
+    expectedPcm[i] = static_cast<uint8_t>(0x10 + i);
+  }
+  fileBytes.insert(fileBytes.end(), expectedPcm.begin(), expectedPcm.end());
+  // 3 partial-frame bytes + 1 pad byte at the end of the data chunk
+  fileBytes.insert(fileBytes.end(), {0xFE, 0xFE, 0xFE, 0x00});
+
+  // Trailing "LIST" chunk after "data"
+  appendChunkHeader(fileBytes, "LIST", 10);
+  fileBytes.insert(fileBytes.end(), 10, 0xCC);
+
+  WavDecoder decoder;
+  decoder.begin(fileBytes.size());
+  std::vector<uint8_t> pcmOut(128, 0);
+
+  // 1st call: decodes the header and the 16 whole PCM bytes from the data chunk, then breaks
+  DecodeResult res1 = decoder.decode(fileBytes.data(), fileBytes.size(), pcmOut.data(), pcmOut.size());
+  EXPECT_FALSE(res1.error);
+  EXPECT_EQ(res1.consumed, 44U + kWholePcmBytes);
+  EXPECT_EQ(res1.pcmBytes, kWholePcmBytes);
+  EXPECT_EQ(std::vector<uint8_t>(pcmOut.begin(), pcmOut.begin() + res1.pcmBytes), expectedPcm);
+
+  // 2nd call with remaining bytes: skips the 3 partial-frame bytes + 1 pad byte + 18-byte trailing LIST chunk
+  size_t remaining = fileBytes.size() - res1.consumed;
+  DecodeResult res2 =
+      decoder.decode(fileBytes.data() + res1.consumed, remaining, pcmOut.data(), pcmOut.size());
+  EXPECT_FALSE(res2.error);
+  EXPECT_EQ(res2.consumed, remaining);
+  EXPECT_EQ(res2.pcmBytes, 0U);
 }
 
 TEST(WavDecoderTest, InvalidRiffOrWaveSignature_ReportsError) {
@@ -151,6 +275,7 @@ TEST(WavDecoderTest, InvalidRiffOrWaveSignature_ReportsError) {
     decoder.begin(badRiff.size());
     DecodeResult res = decoder.decode(badRiff.data(), badRiff.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
     EXPECT_EQ(res.pcmBytes, 0U);
   }
 
@@ -163,7 +288,58 @@ TEST(WavDecoderTest, InvalidRiffOrWaveSignature_ReportsError) {
     decoder.begin(badWave.size());
     DecodeResult res = decoder.decode(badWave.data(), badWave.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
     EXPECT_EQ(res.pcmBytes, 0U);
+  }
+}
+
+TEST(WavDecoderTest, MalformedChunkOrderOrSize_ReportsErrorAndStaysInvalidUntilBegin) {
+  std::vector<uint8_t> pcmOut(64, 0);
+
+  // Case 1: "data" chunk before "fmt " chunk
+  {
+    std::vector<uint8_t> dataBeforeFmt;
+    appendRiffWaveHeader(dataBeforeFmt, 100);
+    appendChunkHeader(dataBeforeFmt, "data", 16);
+    dataBeforeFmt.insert(dataBeforeFmt.end(), 16, 0x11);
+
+    WavDecoder decoder;
+    decoder.begin(dataBeforeFmt.size());
+    DecodeResult res = decoder.decode(dataBeforeFmt.data(), dataBeforeFmt.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+
+    // Subsequent decode() without begin() immediately returns error
+    DecodeResult resAgain = decoder.decode(dataBeforeFmt.data(), dataBeforeFmt.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(resAgain.error);
+  }
+
+  // Case 2: "fmt " chunk smaller than 16 bytes
+  {
+    std::vector<uint8_t> tooSmallFmt;
+    appendRiffWaveHeader(tooSmallFmt, 100);
+    appendChunkHeader(tooSmallFmt, "fmt ", 12);
+    tooSmallFmt.insert(tooSmallFmt.end(), 12, 0x11);
+
+    WavDecoder decoder;
+    decoder.begin(tooSmallFmt.size());
+    DecodeResult res = decoder.decode(tooSmallFmt.data(), tooSmallFmt.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
+  }
+
+  // Case 3: Duplicate "fmt " chunk in the same stream
+  {
+    std::vector<uint8_t> duplicateFmt;
+    appendRiffWaveHeader(duplicateFmt, 100);
+    appendFmtChunk(duplicateFmt, 44100, 2, 16, 0);
+    appendFmtChunk(duplicateFmt, 44100, 2, 16, 0);
+
+    WavDecoder decoder;
+    decoder.begin(duplicateFmt.size());
+    DecodeResult res = decoder.decode(duplicateFmt.data(), duplicateFmt.size(), pcmOut.data(), pcmOut.size());
+    EXPECT_TRUE(res.error);
+    EXPECT_FALSE(decoder.isValid());
   }
 }
 
@@ -176,6 +352,7 @@ TEST(WavDecoderTest, BeginAfterErrorOrPreviousStream_ResetsStateAndDecodesNewStr
   decoder.begin(invalidHeader.size());
   DecodeResult badRes = decoder.decode(invalidHeader.data(), invalidHeader.size(), pcmOut.data(), pcmOut.size());
   ASSERT_TRUE(badRes.error);
+  ASSERT_FALSE(decoder.isValid());
 
   // 2nd stream: begin() resets the decoder and decodes a valid 16 kHz mono WAV
   std::vector<uint8_t> validStream = makeWavHeader(16000, 1, 16, 8);
@@ -183,6 +360,7 @@ TEST(WavDecoderTest, BeginAfterErrorOrPreviousStream_ResetsStateAndDecodesNewStr
   validStream.insert(validStream.end(), expectedPcm.begin(), expectedPcm.end());
 
   decoder.begin(validStream.size());
+  EXPECT_TRUE(decoder.isValid());
   DecodeResult goodRes = decoder.decode(validStream.data(), validStream.size(), pcmOut.data(), pcmOut.size());
 
   EXPECT_FALSE(goodRes.error);
