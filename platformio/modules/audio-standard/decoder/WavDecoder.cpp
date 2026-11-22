@@ -4,7 +4,6 @@
 
 void WavDecoder::begin(size_t totalBytes) {
   _headerParsed = false;
-  _headerValid = false;
   _format = AudioInfo{};
   _blockAlign = 0;
   _totalBytes = totalBytes;
@@ -12,11 +11,7 @@ void WavDecoder::begin(size_t totalBytes) {
   _processBytes = 0;
   _skipBytes = 0;
   _chunkSize = 0;
-  _fmtChunk = false;
-  _dataChunk = false;
-  _unknownChunk = false;
-  _chunkHeader = true;
-  _chunkBody = false;
+  _state = WavDecoderState::START;
 }
 
 DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
@@ -26,22 +21,28 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
     return result;
   }
 
-  if (!_headerValid) {
+  if (_state == WavDecoderState::INVALID) {
+    result.format = _format;
+    setError(result);
+    return result;
+  }
+
+  if (_state == WavDecoderState::START) {
     if (inSize < 12) {
       result.format = _format;
       return result;
     }
     if (memcmp(in, "RIFF", 4) != 0 || memcmp(in + 8, "WAVE", 4) != 0) {
       result.format = _format;
-      result.error = true;
+      setError(result);
       return result;
     }
     result.consumed = 12;
-    _headerValid = true;
+    _state = WavDecoderState::HEADER_NEXT;
   }
 
   while (true) {
-    if (_chunkHeader) {
+    if (_state == WavDecoderState::HEADER_NEXT) {
       if (inSize - result.consumed < 8) {
         break;
       }
@@ -52,37 +53,28 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
       result.consumed += 8;
 
       if (memcmp(chunkName, "fmt ", 4) == 0) {
-        if (_chunkSize < 16) {
-          result.error = true;
+        if (_chunkSize < 16 || _headerParsed) {
+          setError(result);
           break;
         }
-        _fmtChunk = true;
-        _unknownChunk = false;
-        _dataChunk = false;
+        _state = WavDecoderState::FMT_CHUNK;
         _processBytes = 16;
         _skipBytes = _chunkSize - 16 + (_chunkSize & 1);
       } else if (memcmp(chunkName, "data", 4) == 0) {
         if (!_headerParsed) {
-          result.error = true;
+          setError(result);
           break;
         }
-        _fmtChunk = false;
-        _unknownChunk = false;
-        _dataChunk = true;
+        _state = WavDecoderState::DATA_CHUNK;
         size_t roundedBytes = (_blockAlign > 0) ? (_chunkSize / _blockAlign) * _blockAlign : _chunkSize;
         _processBytes = roundedBytes;
         _skipBytes = _chunkSize - roundedBytes + (_chunkSize & 1);
       } else {
-        _fmtChunk = false;
-        _unknownChunk = true;
-        _dataChunk = false;
+        _state = WavDecoderState::UNKNOWN_CHUNK;
         _processBytes = 0;
         _skipBytes = _chunkSize + (_chunkSize & 1);
       }
-
-      _chunkHeader = false;
-      _chunkBody = true;
-    } else if (_chunkBody) {
+    } else if (WavDecoderStateUtil::isBody(_state)) {
       if (result.consumed == inSize) {
         break;
       }
@@ -93,15 +85,10 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         continue;
       }
       if (_processBytes == 0 && _skipBytes == 0) {
-        _chunkHeader = true;
-        _chunkBody = false;
+        _state = WavDecoderState::HEADER_NEXT;
         continue;
       }
-      if (_fmtChunk) {
-        if (_headerParsed) {
-          // result.error = true;
-          break;
-        }
+      if (_state == WavDecoderState::FMT_CHUNK) {
         if (inSize - result.consumed < 16) {
           break;
         }
@@ -120,8 +107,6 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         memcpy(&blockAlign, in + result.consumed + 12, 2);
         memcpy(&bitsPerSample, in + result.consumed + 14, 2);
 
-        result.consumed += 16;
-
         _format.sampleRate = sampleRate;
         _format.channels = static_cast<uint8_t>(numChannels);
 
@@ -137,14 +122,11 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
 
         _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
 
+        result.consumed += 16;
         _processBytes -= 16;
 
         _headerParsed = true;
-      } else if (_dataChunk) {
-        if (!_headerParsed) {
-          result.error = true;
-          break;
-        }
+      } else if (_state == WavDecoderState::DATA_CHUNK) {
         if (!pcmOut || pcmMaxSize == 0) {
           break;
         }
@@ -165,8 +147,16 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         }
         break;
       }
+    } else {
+      // state invalid
+      break;
     }
   }
   result.format = _format;
   return result;
+}
+
+void WavDecoder::setError(DecodeResult& result) {
+  result.error = true;
+  _state = WavDecoderState::INVALID;
 }

@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "AudioDecoder.h"
+#include "types/WavDecoderState.h"
 
 class WavDecoder : public AudioDecoder {
 public:
@@ -16,7 +17,7 @@ public:
   size_t getEstimatedByteRate() const override { return 176 * 1024; }
 
   bool isHeaderParsed() const { return _headerParsed; }
-  bool isValid() const { return _headerValid; }
+  bool isValid() const { return _state != WavDecoderState::INVALID; }
   uint16_t getBlockAlign() const { return _blockAlign; }
   const AudioInfo& getFormat() const { return _format; }
 
@@ -25,15 +26,13 @@ private:
 
   size_t _processBytes = 0;
   size_t _skipBytes = 0;
-  bool _fmtChunk = false;
-  bool _dataChunk = false;
-  bool _unknownChunk = false;
-  bool _chunkHeader = true;
-  bool _chunkBody = false;
   uint32_t _chunkSize = 0;
   bool _headerParsed = false;
-  bool _headerValid = false;
   AudioInfo _format = {};
   uint16_t _blockAlign = 0;
   size_t _totalBytes = 0;
+
+  WavDecoderState _state = WavDecoderState::START;
+
+  void setError(DecodeResult& result);
 };
