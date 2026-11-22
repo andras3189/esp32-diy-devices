@@ -34,5 +34,6 @@ private:
   WavDecoderState _state = WavDecoderState::START;
 
   void parseHeader(const uint8_t* in);
+  void decodeDataChunk(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize, DecodeResult& result);
   void setError(DecodeResult& result);
 };

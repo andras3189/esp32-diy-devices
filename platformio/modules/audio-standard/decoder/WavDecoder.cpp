@@ -104,20 +104,7 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
           break;
         }
 
-        // 2. Decode / copy PCM audio samples aligned to frame boundaries
-        const uint8_t* pcmIn = in + result.consumed;
-        size_t pcmInSize = inSize - result.consumed;
-
-        size_t maxToProcess = (pcmInSize < pcmMaxSize) ? pcmInSize : pcmMaxSize;
-        maxToProcess = _processBytes < maxToProcess ? _processBytes : maxToProcess;
-        size_t bytesToProcess = (_blockAlign > 0) ? (maxToProcess / _blockAlign) * _blockAlign : maxToProcess;
-
-        if (bytesToProcess > 0) {
-          memcpy(pcmOut, pcmIn, bytesToProcess);
-          result.consumed += bytesToProcess;
-          result.pcmBytes += bytesToProcess;
-          _processBytes -= bytesToProcess;
-        }
+        decodeDataChunk(in, inSize, pcmOut, pcmMaxSize, result);
         break;
       }
     } else {
@@ -158,6 +145,25 @@ void WavDecoder::parseHeader(const uint8_t* in) {
   }
 
   _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
+}
+
+void WavDecoder::decodeDataChunk(
+    const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize, DecodeResult& result) {
+
+  // Decode / copy PCM audio samples aligned to frame boundaries
+  const uint8_t* pcmIn = in + result.consumed;
+  size_t pcmInSize = inSize - result.consumed;
+
+  size_t maxToProcess = (pcmInSize < pcmMaxSize) ? pcmInSize : pcmMaxSize;
+  maxToProcess = _processBytes < maxToProcess ? _processBytes : maxToProcess;
+  size_t bytesToProcess = (_blockAlign > 0) ? (maxToProcess / _blockAlign) * _blockAlign : maxToProcess;
+
+  if (bytesToProcess > 0) {
+    memcpy(pcmOut, pcmIn, bytesToProcess);
+    result.consumed += bytesToProcess;
+    result.pcmBytes += bytesToProcess;
+    _processBytes -= bytesToProcess;
+  }
 }
 
 void WavDecoder::setError(DecodeResult& result) {
