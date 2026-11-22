@@ -23,7 +23,7 @@ public:
 private:
   void parseHeader();
 
-  size_t _needBytes = 0;
+  size_t _processBytes = 0;
   size_t _skipBytes = 0;
   bool _fmtChunk = false;
   bool _dataChunk = false;
@@ -31,7 +31,6 @@ private:
   bool _chunkHeader = true;
   bool _chunkBody = false;
   uint32_t _chunkSize = 0;
-  size_t _headerBytesRead = 0;
   bool _headerParsed = false;
   bool _headerValid = false;
   AudioInfo _format = {};

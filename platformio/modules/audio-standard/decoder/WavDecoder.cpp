@@ -3,14 +3,13 @@
 #include <string.h>
 
 void WavDecoder::begin(size_t totalBytes) {
-  _headerBytesRead = 0;
   _headerParsed = false;
   _headerValid = false;
   _format = AudioInfo{};
   _blockAlign = 0;
   _totalBytes = totalBytes;
 
-  _needBytes = 0;
+  _processBytes = 0;
   _skipBytes = 0;
   _chunkSize = 0;
   _fmtChunk = false;
@@ -60,7 +59,7 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         _fmtChunk = true;
         _unknownChunk = false;
         _dataChunk = false;
-        _needBytes = 16;
+        _processBytes = 16;
         _skipBytes = _chunkSize - 16 + (_chunkSize & 1);
       } else if (memcmp(chunkName, "data", 4) == 0) {
         if (!_headerParsed) {
@@ -71,13 +70,13 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         _unknownChunk = false;
         _dataChunk = true;
         size_t roundedBytes = (_blockAlign > 0) ? (_chunkSize / _blockAlign) * _blockAlign : _chunkSize;
-        _needBytes = roundedBytes;
+        _processBytes = roundedBytes;
         _skipBytes = _chunkSize - roundedBytes + (_chunkSize & 1);
       } else {
         _fmtChunk = false;
         _unknownChunk = true;
         _dataChunk = false;
-        _needBytes = 0;
+        _processBytes = 0;
         _skipBytes = _chunkSize + (_chunkSize & 1);
       }
 
@@ -87,13 +86,13 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
       if (result.consumed == inSize) {
         break;
       }
-      if (_needBytes == 0 && _skipBytes > 0) {
+      if (_processBytes == 0 && _skipBytes > 0) {
         uint32_t skipBytes = inSize - result.consumed < _skipBytes ? inSize - result.consumed : _skipBytes;
         result.consumed += skipBytes;
         _skipBytes -= skipBytes;
         continue;
       }
-      if (_needBytes == 0 && _skipBytes == 0) {
+      if (_processBytes == 0 && _skipBytes == 0) {
         _chunkHeader = true;
         _chunkBody = false;
         continue;
@@ -138,7 +137,7 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
 
         _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
 
-        _needBytes -= 16;
+        _processBytes -= 16;
 
         _headerParsed = true;
       } else if (_dataChunk) {
@@ -155,14 +154,14 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
         size_t pcmInSize = inSize - result.consumed;
 
         size_t maxToProcess = (pcmInSize < pcmMaxSize) ? pcmInSize : pcmMaxSize;
-        maxToProcess = _needBytes < maxToProcess ? _needBytes : maxToProcess;
+        maxToProcess = _processBytes < maxToProcess ? _processBytes : maxToProcess;
         size_t bytesToProcess = (_blockAlign > 0) ? (maxToProcess / _blockAlign) * _blockAlign : maxToProcess;
 
         if (bytesToProcess > 0) {
           memcpy(pcmOut, pcmIn, bytesToProcess);
           result.consumed += bytesToProcess;
           result.pcmBytes += bytesToProcess;
-          _needBytes -= bytesToProcess;
+          _processBytes -= bytesToProcess;
         }
         break;
       }
