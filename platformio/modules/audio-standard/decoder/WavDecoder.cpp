@@ -11,14 +11,13 @@ void WavDecoder::begin(size_t totalBytes) {
   _totalBytes = totalBytes;
 
   _needBytes = 0;
+  _skipBytes = 0;
   _chunkSize = 0;
-  _riffChunk = false;
   _fmtChunk = false;
   _dataChunk = false;
   _unknownChunk = false;
   _chunkHeader = true;
   _chunkBody = false;
-  _padding = false;
 }
 
 DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
@@ -28,11 +27,24 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
     return result;
   }
 
+  if (!_headerValid) {
+    if (inSize < 12) {
+      result.format = _format;
+      return result;
+    }
+    if (memcmp(in, "RIFF", 4) != 0 || memcmp(in + 8, "WAVE", 4) != 0) {
+      result.format = _format;
+      result.error = true;
+      return result;
+    }
+    result.consumed = 12;
+    _headerValid = true;
+  }
+
   while (true) {
     if (_chunkHeader) {
       if (inSize - result.consumed < 8) {
-        result.format = _format;
-        return result;
+        break;
       }
       char chunkName[4];
       memcpy(chunkName, in + result.consumed, 4);
@@ -40,153 +52,102 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
 
       result.consumed += 8;
 
-      if (memcmp(chunkName, "RIFF", 4) == 0) {
-        _riffChunk = true;
-        _fmtChunk = false;
-        _unknownChunk = false;
-        _dataChunk = false;
-        _needBytes = 4;
-        _padding = 0;
-      } else if (memcmp(chunkName, "fmt ", 4) == 0) {
-        _riffChunk = false;
+      if (memcmp(chunkName, "fmt ", 4) == 0) {
+        if (_chunkSize < 16) {
+          result.error = true;
+          break;
+        }
         _fmtChunk = true;
         _unknownChunk = false;
         _dataChunk = false;
-        _needBytes = _chunkSize;
-        _padding = _chunkSize & 1;
+        _needBytes = 16;
+        _skipBytes = _chunkSize - 16 + (_chunkSize & 1);
       } else if (memcmp(chunkName, "data", 4) == 0) {
-        _riffChunk = false;
+        if (!_headerParsed) {
+          result.error = true;
+          break;
+        }
         _fmtChunk = false;
         _unknownChunk = false;
         _dataChunk = true;
-        _needBytes = _chunkSize;
-        _padding = _chunkSize & 1;
+        size_t roundedBytes = (_blockAlign > 0) ? (_chunkSize / _blockAlign) * _blockAlign : _chunkSize;
+        _needBytes = roundedBytes;
+        _skipBytes = _chunkSize - roundedBytes + (_chunkSize & 1);
       } else {
-        _riffChunk = false;
         _fmtChunk = false;
         _unknownChunk = true;
         _dataChunk = false;
-        _needBytes = _chunkSize;
-        _padding = _chunkSize & 1;
+        _needBytes = 0;
+        _skipBytes = _chunkSize + (_chunkSize & 1);
       }
 
       _chunkHeader = false;
       _chunkBody = true;
     } else if (_chunkBody) {
-      if (_riffChunk) {
-        if (inSize - result.consumed < 4) {
-          result.format = _format;
-          return result;
-        }
-        char wave[4];
-        memcpy(wave, in + result.consumed, 4);
-        result.consumed += 4;
-        _needBytes -= 4;
+      if (result.consumed == inSize) {
+        break;
+      }
+      if (_needBytes == 0 && _skipBytes > 0) {
+        uint32_t skipBytes = inSize - result.consumed < _skipBytes ? inSize - result.consumed : _skipBytes;
+        result.consumed += skipBytes;
+        _skipBytes -= skipBytes;
+        continue;
+      }
+      if (_needBytes == 0 && _skipBytes == 0) {
         _chunkHeader = true;
         _chunkBody = false;
-        if (memcmp(wave, "WAVE", 4) == 0) {
-          _headerValid = true;
-        } else {
-          result.format = _format;
-          result.error = true;
-          return result;
+        continue;
+      }
+      if (_fmtChunk) {
+        if (_headerParsed) {
+          // result.error = true;
+          break;
         }
-      } else if (_fmtChunk) {
-        if (!_headerValid || _chunkSize < 16) {
-          result.format = _format;
-          result.error = true;
-          return result;
-        }
-        if (result.consumed == inSize) {
-          result.format = _format;
-          return result;
+        if (inSize - result.consumed < 16) {
+          break;
         }
 
-        if (!_headerParsed) {
-          if (inSize - result.consumed < 16) {
-            result.format = _format;
-            return result;
-          }
+        uint16_t audioFormat;   // 1 = PCM
+        uint16_t numChannels;   // 1 = Mono, 2 = Stereo
+        uint32_t sampleRate;    // e.g., 44100
+        uint32_t byteRate;      // sampleRate * numChannels * bitsPerSample/8
+        uint16_t blockAlign;    // numChannels * bitsPerSample / 8
+        uint16_t bitsPerSample; // 16
 
-          uint16_t audioFormat;   // 1 = PCM
-          uint16_t numChannels;   // 1 = Mono, 2 = Stereo
-          uint32_t sampleRate;    // e.g., 44100
-          uint32_t byteRate;      // sampleRate * numChannels * bitsPerSample/8
-          uint16_t blockAlign;    // numChannels * bitsPerSample / 8
-          uint16_t bitsPerSample; // 16
+        memcpy(&audioFormat, in + result.consumed, 2);
+        memcpy(&numChannels, in + result.consumed + 2, 2);
+        memcpy(&sampleRate, in + result.consumed + 4, 4);
+        memcpy(&byteRate, in + result.consumed + 8, 4);
+        memcpy(&blockAlign, in + result.consumed + 12, 2);
+        memcpy(&bitsPerSample, in + result.consumed + 14, 2);
 
-          memcpy(&audioFormat, in + result.consumed, 2);
-          memcpy(&numChannels, in + result.consumed + 2, 2);
-          memcpy(&sampleRate, in + result.consumed + 4, 4);
-          memcpy(&byteRate, in + result.consumed + 8, 4);
-          memcpy(&blockAlign, in + result.consumed + 12, 2);
-          memcpy(&bitsPerSample, in + result.consumed + 14, 2);
+        result.consumed += 16;
 
-          result.consumed += 16;
+        _format.sampleRate = sampleRate;
+        _format.channels = static_cast<uint8_t>(numChannels);
 
-          _format.sampleRate = sampleRate;
-          _format.channels = static_cast<uint8_t>(numChannels);
-
-          _blockAlign = blockAlign;
+        _blockAlign = blockAlign;
+        if (_blockAlign == 0) {
+          uint16_t bits = bitsPerSample > 0 ? bitsPerSample : 16;
+          uint16_t ch = numChannels > 0 ? numChannels : 2;
+          _blockAlign = ch * (bits / 8);
           if (_blockAlign == 0) {
-            uint16_t bits = bitsPerSample > 0 ? bitsPerSample : 16;
-            uint16_t ch = numChannels > 0 ? numChannels : 2;
-            _blockAlign = ch * (bits / 8);
-            if (_blockAlign == 0) {
-              _blockAlign = 4;
-            }
-          }
-
-          _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
-
-          _needBytes -= 16;
-
-          _headerParsed = true;
-
-          if (_needBytes == 0) {
-            if (_padding == 1 && inSize - result.consumed > 0) {
-              result.consumed++;
-              _chunkHeader = true;
-              _chunkBody = false;
-            } else if (_padding != 1) {
-              _chunkHeader = true;
-              _chunkBody = false;
-            }
-          }
-        } else if (_needBytes == 0) {
-            if (_padding == 1 && inSize - result.consumed > 0) {
-              result.consumed++;
-              _chunkHeader = true;
-              _chunkBody = false;
-            } else if (_padding != 1) {
-              _chunkHeader = true;
-              _chunkBody = false;
-            }
-        } else {
-          uint32_t skipBytes = inSize - result.consumed < _needBytes ? inSize - result.consumed : _needBytes;
-          result.consumed += skipBytes;
-          _needBytes -= skipBytes;
-          if (_needBytes == 0) {
-            if (_padding == 1 && inSize - result.consumed > 0) {
-              result.consumed++;
-              _chunkHeader = true;
-              _chunkBody = false;
-            } else if (_padding != 1) {
-              _chunkHeader = true;
-              _chunkBody = false;
-            }
+            _blockAlign = 4;
           }
         }
+
+        _format.byteRate = byteRate != 0 ? byteRate : sampleRate * _blockAlign;
+
+        _needBytes -= 16;
+
+        _headerParsed = true;
       } else if (_dataChunk) {
         if (!_headerParsed) {
-          result.format = _format;
           result.error = true;
-          return result;
+          break;
         }
-
-        if (!pcmOut || pcmMaxSize == 0 || result.consumed == inSize) {
-          result.format = _format;
-          return result;
+        if (!pcmOut || pcmMaxSize == 0) {
+          break;
         }
 
         // 2. Decode / copy PCM audio samples aligned to frame boundaries
@@ -203,51 +164,10 @@ DecodeResult WavDecoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOu
           result.pcmBytes += bytesToProcess;
           _needBytes -= bytesToProcess;
         }
-
-        if (_needBytes < _blockAlign) {
-          size_t skip = inSize - result.consumed < _needBytes ? inSize - result.consumed : _needBytes;
-          result.consumed += skip;
-          _needBytes -= skip;
-        }
-
-        if (_needBytes == 0) {
-          if (_padding == 1 && inSize - result.consumed > 0) {
-            result.consumed++;
-            _chunkHeader = true;
-            _chunkBody = false;
-          } else if (_padding != 1) {
-            _chunkHeader = true;
-            _chunkBody = false;
-          }
-        }
-        result.format = _format;
-        return result;
-      } else if (_unknownChunk) {
-        if (!_headerValid) {
-          result.format = _format;
-          result.error = true;
-          return result;
-        }
-        if (result.consumed == inSize) {
-          result.format = _format;
-          return result;
-        }
-        if (_needBytes > 0) {
-          uint32_t skipBytes = inSize - result.consumed < _needBytes ? inSize - result.consumed : _needBytes;
-          result.consumed += skipBytes;
-          _needBytes -= skipBytes;
-        }
-        if (_needBytes == 0) {
-          if (_padding == 1 && inSize - result.consumed > 0) {
-            result.consumed++;
-            _chunkHeader = true;
-            _chunkBody = false;
-          } else if (_padding != 1) {
-            _chunkHeader = true;
-            _chunkBody = false;
-          }
-        }
+        break;
       }
     }
   }
+  result.format = _format;
+  return result;
 }

@@ -24,8 +24,7 @@ private:
   void parseHeader();
 
   size_t _needBytes = 0;
-  size_t _padding = 0;
-  bool _riffChunk = false;
+  size_t _skipBytes = 0;
   bool _fmtChunk = false;
   bool _dataChunk = false;
   bool _unknownChunk = false;
