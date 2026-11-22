@@ -78,22 +78,22 @@ TEST(WavDecoderTest, SplitHeaderAcrossMultipleCalls_ProducesPcmOnlyAfterFullHead
   decoder.begin(fileBytes.size());
   std::vector<uint8_t> pcmOut(128, 0);
 
-  // 1st call: first 10 bytes of header
-  DecodeResult res1 = decoder.decode(fileBytes.data(), 10, pcmOut.data(), pcmOut.size());
+  // 1st call: first 18 bytes of header
+  DecodeResult res1 = decoder.decode(fileBytes.data(), 18, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res1.error);
-  EXPECT_EQ(res1.consumed, 10U);
+  EXPECT_EQ(res1.consumed, 12U);
   EXPECT_EQ(res1.pcmBytes, 0U);
 
-  // 2nd call: next 20 bytes of header (30/44 total)
-  DecodeResult res2 = decoder.decode(fileBytes.data() + 10, 20, pcmOut.data(), pcmOut.size());
+  // 2nd call: next 20 bytes of header (20/44 total)
+  DecodeResult res2 = decoder.decode(fileBytes.data() + 12, 20, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res2.error);
-  EXPECT_EQ(res2.consumed, 20U);
+  EXPECT_EQ(res2.consumed, 8U);
   EXPECT_EQ(res2.pcmBytes, 0U);
 
-  // 3rd call: remaining 14 bytes of header + all 20 bytes of PCM
-  DecodeResult res3 = decoder.decode(fileBytes.data() + 30, 14 + kPcmSize, pcmOut.data(), pcmOut.size());
+  // 3rd call: remaining 24 bytes of header + all 20 bytes of PCM
+  DecodeResult res3 = decoder.decode(fileBytes.data() + 20, 24 + kPcmSize, pcmOut.data(), pcmOut.size());
   EXPECT_FALSE(res3.error);
-  EXPECT_EQ(res3.consumed, 14U + kPcmSize);
+  EXPECT_EQ(res3.consumed, 24U + kPcmSize);
   EXPECT_EQ(res3.pcmBytes, kPcmSize);
   EXPECT_EQ(res3.format.sampleRate, kSampleRate);
   EXPECT_EQ(res3.format.channels, kChannels);
