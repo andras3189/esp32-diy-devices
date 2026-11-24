@@ -199,6 +199,7 @@ TEST_P(StandardAudioModuleDownloadTest, DownloadHost_NoDataUntilMaxZeroReadTimeo
   EXPECT_STREQ(module.getDownloadState(), "STOPPED");
   // The timeout is reported as an error, which must not be overwritten by the final STOPPED
   EXPECT_EQ(module.getBufferWriteState(), BufferState::ERROR);
+  EXPECT_EQ(module.getBufferWriteErrorCount(), 1U);
 
   // The loop exited only after the timeout elapsed, not earlier
   EXPECT_GE(fakeTime.millis() - stallStartMs, MAX_STREAM_ZERO_READ_MS);

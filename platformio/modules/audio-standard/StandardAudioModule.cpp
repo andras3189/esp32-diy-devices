@@ -331,7 +331,7 @@ size_t StandardAudioModule::calculateMaxFade(uint32_t sampleRate, uint8_t channe
 void StandardAudioModule::runDownloadTaskIteration() {
   if (_pathBuf[0] == '\0') {
     setDownloadState(DownloadTaskState::STOPPED);
-    _bufferWriteState = BufferState::ERROR;
+    setBufferWriteError();
     return;
   }
 
@@ -358,7 +358,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 
   _fileSize = dataStream.openStream(_bytesDownloaded);
   if (_fileSize == 0) {
-    _bufferWriteState = BufferState::ERROR;
+    setBufferWriteError();
     return;
   }
 
@@ -375,7 +375,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       if (br > 0) {
         _lastDataAvailable = _timeProvider.millis();
       } else if (_timeProvider.millis() - _lastDataAvailable >= MAX_STREAM_ZERO_READ_MS) {
-        _bufferWriteState = BufferState::ERROR;
+        setBufferWriteError();
         break;
       }
     } else {
@@ -560,7 +560,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
     DecodeResult decodeResult = decoder.decode(_buf, _bufUsed, _pcmOutBuf, PCM_OUT_BUF_SIZE);
 
     if (decodeResult.error) {
-      _bufferReadState = BufferState::ERROR;
+      setBufferReadError();
       break;
     }
 
@@ -577,7 +577,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
 
     // buffer full but nothing was consumed -> would be the same on next iteration
     if (decodeResult.consumed == 0 && _bufUsed == _config.bufSize) {
-      _bufferReadState = BufferState::ERROR;
+      setBufferReadError();
       break;
     }
 
@@ -625,7 +625,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
     }
 
     if (zeroRead >= MAX_PLAY_ZERO_READ) {
-      _bufferReadState = BufferState::ERROR;
+      setBufferReadError();
       break;
     }
 

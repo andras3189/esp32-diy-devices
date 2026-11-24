@@ -631,6 +631,7 @@ TEST_P(StandardAudioModulePlayTest, Underrun_NoDataForMaxPlayZeroRead_StopsWithR
   EXPECT_EQ(static_cast<size_t>(std::count(writeKinds.begin(), writeKinds.end(), 'Z')), 4 + (kMaxPlayZeroRead - 1) + 8);
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
   EXPECT_EQ(module.getBufferReadState(), BufferState::ERROR);
+  EXPECT_EQ(module.getBufferReadErrorCount(), 1U);
 }
 
 TEST_P(StandardAudioModulePlayTest, OutputWriteFails_StopsPlaybackAndStillShutsDownOutput) {
@@ -737,6 +738,7 @@ TEST_P(StandardAudioModulePlayTest, DecoderError_StopsWithReadError) {
 
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
   EXPECT_EQ(module.getBufferReadState(), BufferState::ERROR);
+  EXPECT_EQ(module.getBufferReadErrorCount(), 1U);
 }
 
 TEST_P(StandardAudioModulePlayTest, DecoderStuckOnFullInputBuffer_StopsWithReadError) {
@@ -760,6 +762,7 @@ TEST_P(StandardAudioModulePlayTest, DecoderStuckOnFullInputBuffer_StopsWithReadE
 
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
   EXPECT_EQ(module.getBufferReadState(), BufferState::ERROR);
+  EXPECT_EQ(module.getBufferReadErrorCount(), 1U);
 }
 
 TEST_P(StandardAudioModulePlayTest, FormatChangeDuringPlayback_ReconfiguresOutputAndFadeLength) {

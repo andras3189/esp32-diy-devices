@@ -132,12 +132,14 @@ A modul lejátszás közben és állapotváltozásokkor publikálja az aktuális
 
 * **Topic:** `<topic>/telemetry`
 
-* `audio_buf_errors`: Azon kritikus puffer-olvasási hibák száma, amelyek a lejátszás megszakadásához/leállásához vezettek.
+* `audio_in_errors`: A letöltési hibák száma (a stream nem nyitható meg, 10 másodpercig nem érkezett adat, hiányzó elérési út).
+* `audio_out_errors`: Azon kritikus lejátszási hibák száma (dekódolási hiba, beragadt puffer, puffer kiürülés), amelyek a lejátszás megszakadásához vezettek.
 
 **Példa üzenet:**
 ```json
 {
-  "audio_buf_errors": 0
+  "audio_in_errors": 0,
+  "audio_out_errors": 0
 }
 ```
 

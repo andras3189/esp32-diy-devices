@@ -50,6 +50,9 @@ public:
   uint32_t getBufferReadErrorCount() const override {
     return _bufReadErrorCount;
   }
+  uint32_t getBufferWriteErrorCount() const override {
+    return _bufWriteErrorCount;
+  }
   size_t getPrebufferSize() const override {
     return _prebufferSize;
   }
@@ -159,6 +162,7 @@ private:
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
   uint32_t _bufReadErrorCount = 0;
+  uint32_t _bufWriteErrorCount = 0;
   static constexpr size_t PCM_OUT_BUF_SIZE = 4608; // min. 4608 B for mp3 (1152 samples * 2 ch * 2 B)
   uint32_t _hostPrebufferMs;
   uint32_t _filePrebufferMs;
@@ -194,6 +198,15 @@ private:
   size_t _maxFade = 16384;
 
   AudioDecoder* findDecoder(const char* path) const;
+
+  void setBufferReadError() {
+    _bufferReadState = BufferState::ERROR;
+    _bufReadErrorCount++;
+  }
+  void setBufferWriteError() {
+    _bufferWriteState = BufferState::ERROR;
+    _bufWriteErrorCount++;
+  }
 
   void downloadFromStream(DataStream& dataStream);
   size_t readStreamChunk(DataStream& dataStream, size_t maxBytesToDownload);

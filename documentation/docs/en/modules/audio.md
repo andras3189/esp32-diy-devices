@@ -132,12 +132,14 @@ Published on playback state transitions:
 
 * **Topic:** `<topic>/telemetry`
 
-* `audio_buf_errors`: Number of critical buffer read/underrun errors that caused playback to abort.
+* `audio_in_errors`: Number of download errors (stream could not be opened, no data received for 10 seconds, missing path).
+* `audio_out_errors`: Number of critical playback errors (decoding error, stuck buffer, buffer underrun) that caused playback to abort.
 
 **Example Payload:**
 ```json
 {
-  "audio_buf_errors": 0
+  "audio_in_errors": 0,
+  "audio_out_errors": 0
 }
 ```
 
