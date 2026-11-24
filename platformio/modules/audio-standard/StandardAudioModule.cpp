@@ -377,6 +377,8 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
         _bufferWriteState = BufferState::ERROR;
         break;
       }
+    } else {
+      _lastDataAvailable = _timeProvider.millis();
     }
 
     if (_timeProvider.millis() - lastTaskDelay > 200) {
