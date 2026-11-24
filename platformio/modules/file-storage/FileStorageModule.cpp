@@ -122,7 +122,7 @@ void FileStorageModule::setResult(bool success) {
 void FileStorageModule::setUploadRemainingBytes(int uploadRemainingBytes) {
   _uploadRemainingBytes = uploadRemainingBytes;
   unsigned long now = _timeProvider.millis();
-  if (now - _lastUploadRemainingBytesSentMillis > UPLOAD_PROGRESS_SEND_FREQUENCY_MS) {
+  if (uploadRemainingBytes == 0 || now - _lastUploadRemainingBytesSentMillis > UPLOAD_PROGRESS_SEND_FREQUENCY_MS) {
     if (_eventListener != nullptr) {
       _eventListener->onUploadRemainingChanged();
     }
