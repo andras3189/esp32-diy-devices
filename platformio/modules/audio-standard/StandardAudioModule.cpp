@@ -379,6 +379,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       }
     } else {
       _lastDataAvailable = _timeProvider.millis();
+      taskDelay(5);
     }
 
     if (_timeProvider.millis() - lastTaskDelay > 200) {
