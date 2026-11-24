@@ -17,7 +17,6 @@
 
 using ::testing::_;
 using ::testing::InSequence;
-using ::testing::Invoke;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::StrEq;
@@ -141,7 +140,7 @@ TEST(FileStorageModuleTest, FilenameNormalization_PrependsLeadingSlashWhenMissin
   module.setStreamFactory([&data](const char*) { return std::make_unique<FakeDataStream>(data); });
   ON_CALL(mockFs, totalBytes()).WillByDefault(Return(10000));
   ON_CALL(mockFs, usedBytes()).WillByDefault(Return(0));
-  ON_CALL(mockFs, write(_, _)).WillByDefault(Invoke([](const uint8_t*, size_t size) { return size; }));
+  ON_CALL(mockFs, write(_, _)).WillByDefault([](const uint8_t*, size_t size) { return size; });
 
   EXPECT_CALL(mockFs, exists(StrEq("/chime.mp3"))).WillOnce(Return(false));
   EXPECT_CALL(mockFs, openWrite(StrEq("/chime.mp3"))).WillOnce(Return(true));
@@ -182,9 +181,9 @@ TEST(FileStorageModuleTest, List_SetsActionAndSuccess_TransitionsStateAndNotifie
   module.setEventListener(&mockListener);
 
   std::vector<FileStorageTaskState> observedStates;
-  ON_CALL(mockListener, onFileStorageStateChanged()).WillByDefault(Invoke([&]() {
+  ON_CALL(mockListener, onFileStorageStateChanged()).WillByDefault([&]() {
     observedStates.push_back(module.getState());
-  }));
+  });
 
   ASSERT_TRUE(module.requestList());
   EXPECT_EQ(module.getState(), FileStorageTaskState::RUNNING);
@@ -290,11 +289,11 @@ TEST(FileStorageModuleTest, Upload_NewFile_MultiChunkLargerThanDownloadBuffer_Wr
   EXPECT_CALL(mockFs, totalBytes()).WillOnce(Return(100000));
   EXPECT_CALL(mockFs, usedBytes()).WillOnce(Return(20000));
   EXPECT_CALL(mockFs, openWrite(StrEq("/music.mp3"))).WillOnce(Return(true));
-  EXPECT_CALL(mockFs, write(_, _)).WillRepeatedly(Invoke([&](const uint8_t* buf, size_t size) {
+  EXPECT_CALL(mockFs, write(_, _)).WillRepeatedly([&](const uint8_t* buf, size_t size) {
     writeChunkSizes.push_back(size);
     writtenData.insert(writtenData.end(), buf, buf + size);
     return size;
-  }));
+  });
   EXPECT_CALL(mockFs, closeWrite()).Times(1);
 
   ASSERT_TRUE(module.requestUpload("http://192.168.1.10/music.mp3", "music.mp3"));
@@ -530,6 +529,7 @@ TEST(FileStorageModuleTest, Upload_WhenStreamStallsForMaxZeroReadMs_TimesOutClos
   FakeDataStream* streamPtr = nullptr;
 
   module.setStreamFactory([&](const char*) {
+    // only 2000 bytes available because setAvailableBytes is never called in test later
     auto stream = std::make_unique<FakeDataStream>(streamData, 2000);
     streamPtr = stream.get();
     stream->setOnGetAvailable([&]() {
@@ -540,6 +540,7 @@ TEST(FileStorageModuleTest, Upload_WhenStreamStallsForMaxZeroReadMs_TimesOutClos
         }
         stalledPolls++;
         if (stalledPolls > 100) {
+          // prevent infinite loop in test
           throw std::runtime_error("upload loop did not exit on zero-read timeout");
         }
         fakeTime.advanceTime(3000);
@@ -583,10 +584,10 @@ TEST(FileStorageModuleTest, Upload_WhenReadReturnsZeroForMaxZeroReadMs_TimesOutC
     EXPECT_CALL(*stream, openStream(0)).WillOnce(Return(1000));
     EXPECT_CALL(*stream, isConnected()).WillRepeatedly(Return(true));
     EXPECT_CALL(*stream, getAvailable()).WillRepeatedly(Return(500));
-    EXPECT_CALL(*stream, read(_, _)).WillRepeatedly(Invoke([&](uint8_t*, size_t) {
+    EXPECT_CALL(*stream, read(_, _)).WillRepeatedly([&](uint8_t*, size_t) {
       fakeTime.advanceTime(3500);
       return 0;
-    }));
+    });
     EXPECT_CALL(*stream, closeStream()).Times(1);
     return stream;
   });
@@ -627,9 +628,9 @@ TEST(FileStorageModuleTest, Upload_ProgressNotification_ThrottledAt1000MsAndGuar
   module.setEventListener(&mockListener);
 
   std::vector<int> notifiedRemainingBytes;
-  ON_CALL(mockListener, onUploadRemainingChanged()).WillByDefault(Invoke([&]() {
+  ON_CALL(mockListener, onUploadRemainingChanged()).WillByDefault([&]() {
     notifiedRemainingBytes.push_back(module.getUploadRemainingBytes());
-  }));
+  });
 
   size_t chunksRead = 0;
   FakeDataStream* streamPtr = nullptr;
@@ -655,7 +656,7 @@ TEST(FileStorageModuleTest, Upload_ProgressNotification_ThrottledAt1000MsAndGuar
   ON_CALL(mockFs, totalBytes()).WillByDefault(Return(100000));
   ON_CALL(mockFs, usedBytes()).WillByDefault(Return(0));
   ON_CALL(mockFs, openWrite(_)).WillByDefault(Return(true));
-  ON_CALL(mockFs, write(_, _)).WillByDefault(Invoke([](const uint8_t*, size_t size) { return size; }));
+  ON_CALL(mockFs, write(_, _)).WillByDefault([](const uint8_t*, size_t size) { return size; });
 
   ASSERT_TRUE(module.requestUpload("http://192.168.1.10/track.mp3", "track.mp3"));
   module.runTaskIteration();
@@ -697,7 +698,7 @@ TEST(FileStorageModuleTest, Upload_PeriodicTaskDelay_CallsTaskDelay5WhenMoreThan
   ON_CALL(mockFs, totalBytes()).WillByDefault(Return(100000));
   ON_CALL(mockFs, usedBytes()).WillByDefault(Return(0));
   ON_CALL(mockFs, openWrite(_)).WillByDefault(Return(true));
-  ON_CALL(mockFs, write(_, _)).WillByDefault(Invoke([](const uint8_t*, size_t size) { return size; }));
+  ON_CALL(mockFs, write(_, _)).WillByDefault([](const uint8_t*, size_t size) { return size; });
 
   ASSERT_TRUE(module.requestUpload("http://192.168.1.10/delay.mp3", "delay.mp3"));
   module.runTaskIteration();
