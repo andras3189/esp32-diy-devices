@@ -171,7 +171,8 @@ void FileStorageModule::runUpload() {
   }
 
   int contentLength = dataStream->openStream(0);
-  if (contentLength == 0) {
+  if (contentLength <= 0) {
+    dataStream->closeStream();
     setResult(false);
     return;
   }
