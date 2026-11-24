@@ -19,6 +19,11 @@ int HttpDataStream::openStream(int startOffset) {
     _http.end();
     return 0;
   }
+  // the server ignored the Range header and sends the whole file from the beginning
+  if (startOffset > 0 && httpCode != HTTP_CODE_PARTIAL_CONTENT) {
+    _http.end();
+    return 0;
+  }
 
   int len = _http.getSize();
   _stream = _http.getStreamPtr();
