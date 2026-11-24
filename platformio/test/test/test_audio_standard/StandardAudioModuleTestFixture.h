@@ -5,11 +5,11 @@
 
 #include "FakeTimeProvider.h"
 #include "MockLogger.h"
+#include "MockPreferencesStorage.h"
 #include "StandardAudioConfig.h"
 #include "mock/MockAudioDecoder.h"
 #include "mock/MockAudioOutput.h"
 #include "mock/MockAudioSampleProcessor.h"
-#include "mock/MockPreferencesStorage.h"
 
 struct AudioConfigTestParam {
   const char* name;

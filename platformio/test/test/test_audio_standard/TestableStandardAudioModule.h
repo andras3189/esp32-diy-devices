@@ -4,8 +4,8 @@
 #include <memory>
 #include <utility>
 
+#include "FakeRingBuffer.h"
 #include "StandardAudioModule.h"
-#include "mock/FakeRingBuffer.h"
 
 class TestableStandardAudioModule : public StandardAudioModule {
 public:

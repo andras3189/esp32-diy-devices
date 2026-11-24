@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <functional>
+#include <utility>
 #include <vector>
 
 #include "dataStream/DataStream.h"
@@ -44,11 +46,30 @@ public:
     _availableBytes = std::min(bytes, remainingTotal);
   }
 
+  void disconnect() {
+    _connected = false;
+  }
+
+  void setOnGetAvailable(std::function<void()> hook) {
+    _onGetAvailable = std::move(hook);
+  }
+
+  void setOnRead(std::function<void(size_t)> hook) {
+    _onRead = std::move(hook);
+  }
+
+  bool wasCloseStreamCalled() const {
+    return _closeStreamCalled;
+  }
+
   bool isConnected() override {
     return _connected;
   }
 
   size_t getAvailable() const override {
+    if (_onGetAvailable) {
+      _onGetAvailable();
+    }
     if (!_connected || _pos >= _data.size()) {
       return 0;
     }
@@ -63,11 +84,15 @@ public:
     std::memcpy(target, _data.data() + _pos, toCopy);
     _pos += toCopy;
     _availableBytes -= toCopy;
+    if (_onRead) {
+      _onRead(toCopy);
+    }
     return static_cast<int>(toCopy);
   }
 
   void closeStream() override {
     _connected = false;
+    _closeStreamCalled = true;
   }
 
 private:
@@ -78,4 +103,7 @@ private:
   size_t _availableBytes = 0;
   bool _hasCustomInitialAvailable = false;
   bool _connected = false;
+  bool _closeStreamCalled = false;
+  std::function<void()> _onGetAvailable;
+  std::function<void(size_t)> _onRead;
 };

@@ -6,9 +6,9 @@
 #include <stdexcept>
 #include <vector>
 
+#include "FakeDataStream.h"
 #include "StandardAudioModuleTestFixture.h"
 #include "TestableStandardAudioModule.h"
-#include "mock/FakeDataStream.h"
 
 // Download task tests (runDownloadTaskIteration / downloadFromStream)
 class StandardAudioModuleDownloadTest : public StandardAudioModuleTestBase {};
