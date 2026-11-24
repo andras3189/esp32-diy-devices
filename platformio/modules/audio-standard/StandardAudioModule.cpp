@@ -358,6 +358,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
 
   _fileSize = dataStream.openStream(_bytesDownloaded);
   if (_fileSize == 0) {
+    _bufferWriteState = BufferState::ERROR;
     return;
   }
 
