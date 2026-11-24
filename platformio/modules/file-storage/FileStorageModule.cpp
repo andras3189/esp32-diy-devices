@@ -53,6 +53,7 @@ bool FileStorageModule::requestUpload(const char* url, const char* targetFilenam
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::UPLOAD;
+  setState(FileStorageTaskState::RUNNING);
   notifyTasks();
   return true;
 }
@@ -80,6 +81,7 @@ bool FileStorageModule::requestDelete(const char* filename) {
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::DELETE;
+  setState(FileStorageTaskState::RUNNING);
   notifyTasks();
   return true;
 }
@@ -98,6 +100,7 @@ bool FileStorageModule::requestList() {
   _lastResult[0] = '\0';
 
   _pendingAction = PendingAction::LIST;
+  setState(FileStorageTaskState::RUNNING);
   notifyTasks();
   return true;
 }
