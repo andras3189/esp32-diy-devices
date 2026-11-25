@@ -21,7 +21,7 @@ class AudioDecoder {
 public:
   virtual ~AudioDecoder() = default;
 
-  virtual void begin(size_t totalBytes) = 0;
+  virtual void begin() = 0;
 
   virtual DecodeResult decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) = 0;
 

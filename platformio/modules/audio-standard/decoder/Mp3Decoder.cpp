@@ -1,9 +1,8 @@
 #include "Mp3Decoder.h"
 
-void Mp3Decoder::begin(size_t totalBytes) {
+void Mp3Decoder::begin() {
   mp3dec_init(&_mp3dec);
   _format = AudioInfo{};
-  _totalBytes = totalBytes;
 }
 
 DecodeResult Mp3Decoder::decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {

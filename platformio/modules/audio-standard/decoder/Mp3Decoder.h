@@ -13,7 +13,7 @@ public:
   Mp3Decoder() = default;
   virtual ~Mp3Decoder() override = default;
 
-  void begin(size_t totalBytes = 0) override;
+  void begin() override;
   DecodeResult decode(const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) override;
   const char* getSupportedExtension() const override { return ".mp3"; }
   size_t getEstimatedByteRate() const override { return 32 * 1024; }
@@ -23,5 +23,4 @@ public:
 private:
   mp3dec_t _mp3dec = {};
   AudioInfo _format = {};
-  size_t _totalBytes = 0;
 };

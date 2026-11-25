@@ -457,7 +457,7 @@ void StandardAudioModule::runAudioTaskIteration() {
 
   if (_decoder != nullptr) {
     if (!_resumeFromPause) {
-      _decoder->begin(_fileSize);
+      _decoder->begin();
     }
 
     // wait for prebuffer

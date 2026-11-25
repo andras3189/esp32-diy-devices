@@ -73,7 +73,7 @@ TEST(WavDecoderTest, ValidHeaderAndPcmInSingleCall_ParsesFormatAndCopiesPcmBytes
   fileBytes.insert(fileBytes.end(), expectedPcm.begin(), expectedPcm.end());
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
 
   std::vector<uint8_t> pcmOut(256, 0);
   DecodeResult res = decoder.decode(fileBytes.data(), fileBytes.size(), pcmOut.data(), pcmOut.size());
@@ -101,7 +101,7 @@ TEST(WavDecoderTest, SplitHeaderAcrossMultipleCalls_ProducesPcmOnlyAfterFullHead
   fileBytes.insert(fileBytes.end(), expectedPcm.begin(), expectedPcm.end());
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
   std::vector<uint8_t> pcmOut(128, 0);
 
   size_t offset = 0;
@@ -150,7 +150,7 @@ TEST(WavDecoderTest, UnalignedInputAndOutputSizes_ProcessesOnlyWholeFramesAndLea
   }
 
   WavDecoder decoder;
-  decoder.begin(44 + kPcmSize);
+  decoder.begin();
   std::vector<uint8_t> pcmOut(64, 0);
 
   // Consume the 44-byte header first
@@ -208,7 +208,7 @@ TEST(WavDecoderTest, ExtendedFmtChunkAndOddSizedUnknownChunksBeforeData_SkipsExt
   fileBytes.insert(fileBytes.end(), expectedPcm.begin(), expectedPcm.end());
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
   std::vector<uint8_t> pcmOut(128, 0);
 
   DecodeResult res = decoder.decode(fileBytes.data(), fileBytes.size(), pcmOut.data(), pcmOut.size());
@@ -244,7 +244,7 @@ TEST(WavDecoderTest, TrailingChunksAndPartialFrameAtEndOfDataChunk_SkipsTrailing
   fileBytes.insert(fileBytes.end(), 10, 0xCC);
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
   std::vector<uint8_t> pcmOut(128, 0);
 
   // 1st call: decodes the header and the 16 whole PCM bytes from the data chunk, then breaks
@@ -272,7 +272,7 @@ TEST(WavDecoderTest, InvalidRiffOrWaveSignature_ReportsError) {
     std::memcpy(&badRiff[0], "NOPE", 4);
 
     WavDecoder decoder;
-    decoder.begin(badRiff.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badRiff.data(), badRiff.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -285,7 +285,7 @@ TEST(WavDecoderTest, InvalidRiffOrWaveSignature_ReportsError) {
     std::memcpy(&badWave[8], "AVI ", 4);
 
     WavDecoder decoder;
-    decoder.begin(badWave.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badWave.data(), badWave.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -304,7 +304,7 @@ TEST(WavDecoderTest, MalformedChunkOrderOrSize_ReportsErrorAndStaysInvalidUntilB
     dataBeforeFmt.insert(dataBeforeFmt.end(), 16, 0x11);
 
     WavDecoder decoder;
-    decoder.begin(dataBeforeFmt.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(dataBeforeFmt.data(), dataBeforeFmt.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -322,7 +322,7 @@ TEST(WavDecoderTest, MalformedChunkOrderOrSize_ReportsErrorAndStaysInvalidUntilB
     tooSmallFmt.insert(tooSmallFmt.end(), 12, 0x11);
 
     WavDecoder decoder;
-    decoder.begin(tooSmallFmt.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(tooSmallFmt.data(), tooSmallFmt.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -336,7 +336,7 @@ TEST(WavDecoderTest, MalformedChunkOrderOrSize_ReportsErrorAndStaysInvalidUntilB
     appendFmtChunk(duplicateFmt, 44100, 2, 16, 0);
 
     WavDecoder decoder;
-    decoder.begin(duplicateFmt.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(duplicateFmt.data(), duplicateFmt.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -349,7 +349,7 @@ TEST(WavDecoderTest, BeginAfterErrorOrPreviousStream_ResetsStateAndDecodesNewStr
 
   // 1st stream fails with invalid header
   std::vector<uint8_t> invalidHeader(44, 0xFF);
-  decoder.begin(invalidHeader.size());
+  decoder.begin();
   DecodeResult badRes = decoder.decode(invalidHeader.data(), invalidHeader.size(), pcmOut.data(), pcmOut.size());
   ASSERT_TRUE(badRes.error);
   ASSERT_FALSE(decoder.isValid());
@@ -359,7 +359,7 @@ TEST(WavDecoderTest, BeginAfterErrorOrPreviousStream_ResetsStateAndDecodesNewStr
   std::vector<uint8_t> expectedPcm = {1, 2, 3, 4, 5, 6, 7, 8};
   validStream.insert(validStream.end(), expectedPcm.begin(), expectedPcm.end());
 
-  decoder.begin(validStream.size());
+  decoder.begin();
   EXPECT_TRUE(decoder.isValid());
   DecodeResult goodRes = decoder.decode(validStream.data(), validStream.size(), pcmOut.data(), pcmOut.size());
 
@@ -381,7 +381,7 @@ TEST(WavDecoderTest, EightBitUnsignedPcm_ConvertedToSixteenBitSignedPcm) {
   fileBytes.insert(fileBytes.end(), rawSamples8.begin(), rawSamples8.end());
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
 
   std::vector<int16_t> pcmOut16(16, 0);
   DecodeResult res = decoder.decode(
@@ -406,7 +406,7 @@ TEST(WavDecoderTest, TwentyFourBitAndThirtyTwoBitPcm_ConvertedToSixteenBitByTaki
     fileBytes.insert(fileBytes.end(), rawSamples24.begin(), rawSamples24.end());
 
     WavDecoder decoder;
-    decoder.begin(fileBytes.size());
+    decoder.begin();
     std::vector<int16_t> pcmOut16(16, 0);
     DecodeResult res = decoder.decode(
         fileBytes.data(),
@@ -432,7 +432,7 @@ TEST(WavDecoderTest, TwentyFourBitAndThirtyTwoBitPcm_ConvertedToSixteenBitByTaki
     fileBytes.insert(fileBytes.end(), rawSamples32.begin(), rawSamples32.end());
 
     WavDecoder decoder;
-    decoder.begin(fileBytes.size());
+    decoder.begin();
     std::vector<int16_t> pcmOut16(16, 0);
     DecodeResult res = decoder.decode(
         fileBytes.data(),
@@ -463,7 +463,7 @@ TEST(WavDecoderTest, ThirtyTwoBitFloatPcm_ConvertedAndClampedToSixteenBitSignedP
   std::memcpy(&fileBytes[dataOffset], inputFloats, sizeof(inputFloats));
 
   WavDecoder decoder;
-  decoder.begin(fileBytes.size());
+  decoder.begin();
   std::vector<int16_t> pcmOut16(16, 0);
   DecodeResult res = decoder.decode(
       fileBytes.data(),
@@ -485,7 +485,7 @@ TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
   {
     std::vector<uint8_t> badBits = makeWavHeader(44100, 2, 12, 16);
     WavDecoder decoder;
-    decoder.begin(badBits.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badBits.data(), badBits.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -495,7 +495,7 @@ TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
   {
     std::vector<uint8_t> badChannels = makeWavHeader(44100, 6, 16, 16);
     WavDecoder decoder;
-    decoder.begin(badChannels.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badChannels.data(), badChannels.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -508,7 +508,7 @@ TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
     std::memcpy(&badFloatBits[20], &floatFormat, 2);
 
     WavDecoder decoder;
-    decoder.begin(badFloatBits.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badFloatBits.data(), badFloatBits.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());
@@ -521,7 +521,7 @@ TEST(WavDecoderTest, UnsupportedFmtParameters_ReportsError) {
     std::memcpy(&badFormat[20], &alawFormat, 2);
 
     WavDecoder decoder;
-    decoder.begin(badFormat.size());
+    decoder.begin();
     DecodeResult res = decoder.decode(badFormat.data(), badFormat.size(), pcmOut.data(), pcmOut.size());
     EXPECT_TRUE(res.error);
     EXPECT_FALSE(decoder.isValid());

@@ -2,13 +2,12 @@
 
 #include <string.h>
 
-void WavDecoder::begin(size_t totalBytes) {
+void WavDecoder::begin() {
   _headerParsed = false;
   _isFloat = false;
   _format = AudioInfo{};
   _blockAlign = 0;
   _outBlockAlign = 0;
-  _totalBytes = totalBytes;
 
   _processBytes = 0;
   _skipBytes = 0;

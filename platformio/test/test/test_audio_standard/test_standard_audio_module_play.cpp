@@ -38,7 +38,7 @@ TEST_P(StandardAudioModulePlayTest, PlayCompletedDownloadInRingBuffer_SkipsWavHe
   ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(176 * 1024));
 
   bool headerConsumed = false;
-  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, begin()).Times(1);
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([&headerConsumed, &fileData, kWavHeaderSize, kWavSampleRate, kWavChannels, kBlockAlign](
                           const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
@@ -151,7 +151,7 @@ TEST_P(StandardAudioModulePlayTest, ContinuousMp3StreamWith10xDecodeExpansion_St
   ON_CALL(mockDecoder, getSupportedExtension()).WillByDefault(::testing::Return(".mp3"));
   ON_CALL(mockDecoder, getEstimatedByteRate()).WillByDefault(::testing::Return(16000));
 
-  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, begin()).Times(1);
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([kMp3FrameInputBytes, kExpansionFactor, kMp3SampleRate, kMp3Channels](
                           const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
@@ -265,7 +265,7 @@ TEST_P(StandardAudioModulePlayTest, PrebufferWait_WaitsUntilPrebufferSizeReached
   size_t totalWritten = 0;
   size_t writtenAtFirstDecode = 0;
   bool decodeCalled = false;
-  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(1);
+  EXPECT_CALL(mockDecoder, begin()).Times(1);
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([&](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
         if (!decodeCalled) {
@@ -809,7 +809,7 @@ TEST_P(StandardAudioModulePlayTest, FormatChangeDuringPlayback_ReconfiguresOutpu
 TEST_P(StandardAudioModulePlayTest, ResumeFromPause_DoesNotRestartDecoderAndPlaysData) {
   constexpr size_t kDataSize = 1000;
 
-  EXPECT_CALL(mockDecoder, begin(::testing::_)).Times(0);
+  EXPECT_CALL(mockDecoder, begin()).Times(0);
   EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
       .WillRepeatedly([](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
         return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
