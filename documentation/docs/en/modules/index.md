@@ -7,7 +7,7 @@ The ESP32 firmware features a modular architecture: every smart device model is 
 ## Available Modules
 
 * [**General**](general.md): System supervisor, telemetry aggregation, reset reason monitoring, and software reboot triggers.
-* [**Audio**](audio.md): Multi-channel (10 sinks) WAV playback from internal flash or remote HTTP streaming with priority handling and prebuffering.
+* [**Audio**](audio.md): Multi-channel (10 sinks) WAV & MP3 playback from internal flash or remote HTTP/HTTPS streaming with priority handling and prebuffering.
 * [**File storage**](file-storage.md): Internal flash memory filesystem management (8MB), remote HTTP upload, file deletion, and directory listing over MQTT.
 * [**MQTT**](mqtt.md): Broker connection management, SSL/TLS security, unique and common group subscriptions, and connection error metrics.
 * [**RGB LED**](rgb-led.md): Addressable Neopixel LED driver with color/brightness controls and automatic offline network status alerts.

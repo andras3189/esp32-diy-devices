@@ -17,7 +17,7 @@ The **Audio Player v1 S** is the cost-effective variant of Audio Player v1, omit
 This device includes the following hardware and software modules (excluding the SHT40 sensor):
 
 * [Button](../modules/button.md)
-* [Audio](../modules/audio.md) (WAV player with 10 sinks)
+* [Audio](../modules/audio.md) (WAV & MP3 player with 10 sinks)
 * [RGB LED](../modules/rgb-led.md)
 * [Time](../modules/time.md) (network time synchronization)
 * [WiFi](../modules/wifi.md) (wireless networking)

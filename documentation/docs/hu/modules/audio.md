@@ -1,21 +1,24 @@
 # Audio Modul
 
-Az **Audio** modul lehetővé teszi hangfájlok és hangfolyamok lejátszását az eszközön (pl. I2S DAC-on vagy erősítőn keresztül).
+Az **Audio** modul lehetővé teszi WAV és MP3 hangfájlok és hangfolyamok lejátszását az eszközön (pl. I2S DAC-on vagy erősítőn keresztül).
 
 ---
 
 ## Főbb Jellemzők
 
-* **Támogatott formátum:** Jelenleg kizárólag **WAV** formátum támogatott, szabványos **44 bájtos WAV fejléccel** (standard PCM).
+* **Támogatott formátumok:**
+  * **WAV (`.wav`):** 8-bit, 16-bit, 24-bit és 32-bit egész (PCM), valamint 32-bit IEEE lebegőpontos (float) WAV fájlok (mono vagy sztereó), szabványos és kiterjesztett fejlécekkel, tetszőleges RIFF metaadat chunkokkal.
+  * **MP3 (`.mp3`):** Mono és sztereó MP3 fájlok.
 * **10 független lejátszási csatorna (Sink 0–9):**
   * Minden sinkhez egyedi hangerő állítható be (0–100 közötti érték).
   * **Prioritásos megszakítás:** Egy alacsonyabb sorszámú sinken indított lejátszás megszakítja a magasabb sorszámú sinken futó lejátszást (pl. a 0-s sink leállítja az 1-9-es sinkeket).
 * **Lejátszási források:**
   * **Flash tároló:** Belső flash memóriából történő lejátszás (a flash mérete korlátozott, tipikusan 8MB; használatához a [File storage modul](file-storage.md) szükséges).
-  * **Hálózati URL (HTTP stream):** Lokális vagy távoli HTTP szerverről történő közvetlen letöltés és lejátszás.
+  * **Hálózati URL (HTTP/HTTPS stream):** Lokális vagy távoli HTTP/HTTPS szerverről történő közvetlen letöltés és lejátszás.
+* **Szüneteltetés és folytatás (Pause / Resume):** Az aktív lejátszás szüneteltethető és folytatható a pufferelt adatok elvesztése nélkül (HTTP letöltésnél a modul `Range` kéréssel onnan folytatja a letöltést, ahol a szüneteltetéskor abbamaradt).
 * **Pufferelés és előpuffer (Prebuffer):**
   * A lejátszás dedikált puffert használ (általában 4MB PSRAM).
-  * A lejátszás csak akkor indul el, ha a puffer elér egy előre meghatározott feltöltöttséget (prebuffer size). Ez URL és belső fájl esetén külön konfigurálható a beállításokban.
+  * A lejátszás csak akkor indul el, ha a puffer elér egy előre meghatározott időtartamnak megfelelő töltöttséget (prebuffer idő ezredmásodpercben). Ez URL és belső fájl esetén külön konfigurálható a beállításokban.
 * **Időzített indítás:** Lehetőség van a lejátszást egy adott jövőbeli időpontban kezdeni (`startAt` mező). Ez a pillanatnyi idő és legfeljebb `now + 15 másodperc` közé eshet (epoch millis formátumban).
 
 !!! warning "Fontos figyelmeztetés a hangerő állításáról"
@@ -30,18 +33,21 @@ Az **Audio** modul lehetővé teszi hangfájlok és hangfolyamok lejátszását 
 !!! info "Egyedi és Közös (Common) Topic Támogatás"
     Az alábbi parancstopicok mind az eszköz egyedi alap topicjára (`<topic>/command/...`), mind a webes beállításokban megadható közös topicra (`<common_topic>/command/...`) feliratkoznak. Ez lehetővé teszi több audio lejátszó egyszerre történő csoportos leállítását, megszólaltatását vagy hangerejének vezérlését.
 
-#### 1. Lejátszás leállítása
+#### 1. Lejátszás vezérlése (Stop / Pause / Resume)
 
 * **Topic:** `<topic>/command/audio`
-* **Üzenet formátum:** egyszerű string: `stop`
+* **Üzenet formátum:** egyszerű string:
+  * `stop`: Leállítja a lejátszást és törli a szüneteltetett állapotot.
+  * `pause`: Szünetelteti az aktív (`RUNNING`) lejátszást a pufferben lévő adatok megtartásával.
+  * `resume`: Folytatja a korábban szüneteltetett lejátszást.
 
 ---
 
 #### 2. Flash fájl lejátszása
 
-* **Topic:** `<topic>/command/playFile`
+* **Topic:** `<topic>/command/audio/playFile`
 * **JSON Mezők:**
-  * `path` (string, kötelező): A fájl elérési útvonala a flash tárolón (pl. `"/doorbell.wav"`).
+  * `path` (string, kötelező): A fájl elérési útvonala a flash tárolón (pl. `"/doorbell.wav"` vagy `"/alarm.mp3"`).
   * `sink` (szám, kötelező): Célsink indexe (`0`–`9`).
   * `startAt` (szám, opcionális): Lejátszás kívánt kezdő időpontja epoch millis formátumban (`now` és `now + 15s` között).
 
@@ -59,27 +65,27 @@ Az **Audio** modul lehetővé teszi hangfájlok és hangfolyamok lejátszását 
 
 #### 3. URL stream lejátszása
 
-* **Topic:** `<topic>/command/playHost`
+* **Topic:** `<topic>/command/audio/playHost`
 * **JSON Mezők:**
-  * `url` (string, kötelező): A lejátszandó WAV fájl HTTP elérési útvonala a helyi hálózaton vagy interneten.
+  * `url` (string, kötelező): A lejátszandó hangfájl (`.wav` vagy `.mp3`) HTTP/HTTPS elérési útvonala a helyi hálózaton vagy interneten.
   * `sink` (szám, kötelező): Célsink indexe (`0`–`9`).
   * `startAt` (szám, opcionális): Lejátszás indításának időpontja epoch millis formátumban (`now` és `now + 15s` között).
 
 **Példa azonnali lejátszásra:**
 ```json
-{"url": "http://192.168.1.100/doorbell.wav", "sink": 0}
+{"url": "http://192.168.1.100/doorbell.mp3", "sink": 0}
 ```
 
 **Példa időzített lejátszásra:**
 ```json
-{"url": "http://192.168.1.100/doorbell.wav", "sink": 0, "startAt": 1791922925635}
+{"url": "http://192.168.1.100/doorbell.mp3", "sink": 0, "startAt": 1791922925635}
 ```
 
 ---
 
 #### 4. Hangerő beállítása
 
-* **Topic:** `<topic>/command/volume/<sink>`
+* **Topic:** `<topic>/command/audio/volume/<sink>`
   * `sink`: Célsink indexe (`0`–`9`)
 * **Üzenet:** A kívánt hangerő értéke számmal kifejezve `0` és `100` között.
 
@@ -113,6 +119,7 @@ A modul lejátszás közben és állapotváltozásokkor publikálja az aktuális
   * `STOPPED`
   * `UNKNOWN`
 * `audio.bufferUsed`: A puffer aktuális foglaltsága bájtban kifejezve (`0` – `4MB`, eszköztől függően változhat).
+* `audio.paused`: Logikai érték (`true` vagy `false`), amely jelzi, hogy a lejátszás jelenleg szüneteltetve van-e.
 
 **Példa üzenet:**
 ```json
@@ -121,7 +128,8 @@ A modul lejátszás közben és állapotváltozásokkor publikálja az aktuális
     "volume": [5, 5, 18, 5, 5, 3, 5, 5, 5, 1],
     "playState": "RUNNING",
     "downloadState": "STOPPED",
-    "bufferUsed": 2715820
+    "bufferUsed": 2715820,
+    "paused": false
   }
 }
 ```
@@ -147,10 +155,10 @@ A modul lejátszás közben és állapotváltozásokkor publikálja az aktuális
 
 ## Beállítások
 
-Az Audio modul webes felületén konfigurálható indítási pufferméretek:
+Az Audio modul webes felületén konfigurálható indítási előpuffer (prebuffer) idők:
 
-* **Fájl indító puffer (bájt):** A lejátszás ennyi adat beolvasása és pufferelése után indulhat el, ha a belső flash memóriából történik a WAV fájl lejátszása.
-  * *Javasolt érték:* **16 kB** (16384 bájt).
-* **Hálózati indító puffer (bájt):** A lejátszás ennyi adat letöltése és pufferelése után indulhat el, ha HTTP URL-ről történik a lejátszás.
-  * *Javasolt érték:* A helyi Wi-Fi hálózat minőségétől és zajától függően **16–256 kB**. Akadozva, recsegve induló hálózati lejátszás esetén érdemes megemelni ezt az értéket.
+* **Fájl indító puffer (ms):** A lejátszás ennyi ezredmásodpercnyi hanganyag beolvasása és pufferelése után indul el, ha a belső flash memóriából történik a lejátszás (a modul a formátum becsült bájtrátája alapján számolja át bájtokra).
+  * *Alapértelmezett érték:* **500 ms** (PSRAM-mal) / **250 ms** (PSRAM nélkül).
+* **Hálózati indító puffer (ms):** A lejátszás ennyi ezredmásodpercnyi hanganyag letöltése és pufferelése után indul el, ha HTTP/HTTPS URL-ről történik a lejátszás.
+  * *Alapértelmezett érték:* **2000 ms** (PSRAM-mal) / **500 ms** (PSRAM nélkül). Akadozva induló hálózati lejátszás esetén érdemes megemelni ezt az értéket.
 

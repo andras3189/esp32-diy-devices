@@ -17,7 +17,7 @@ Az **Audio Player v1 S** az Audio Player v1 költséghatékonyabb változata, am
 Az eszköz a következő szoftveres és hardveres modulokat tartalmazza (az SHT40 érzékelő kivételével):
 
 * [Gomb](../modules/gomb.md)
-* [Audio](../modules/audio.md) (WAV lejátszó 10 sinkkel)
+* [Audio](../modules/audio.md) (WAV és MP3 lejátszó 10 sinkkel)
 * [RGB LED](../modules/rgb-led.md)
 * [Time](../modules/time.md) (hálózati időszinkronizáció)
 * [WiFi](../modules/wifi.md) (Wi-Fi kapcsolatkezelő)

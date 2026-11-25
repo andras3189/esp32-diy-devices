@@ -7,7 +7,7 @@ Az ESP32 firmware moduláris felépítésű: minden eszköz az alábbi specializ
 ## Elérhető Modulok
 
 * [**General**](general.md): Rendszerfelügyelet, állapotküldés, telemetria gyűjtés és eszköz újraindítás.
-* [**Audio**](audio.md): Többcsatornás (10 sink) WAV audio lejátszás flash memóriából vagy hálózati URL-ről, prioritáskezeléssel és puffereléssel.
+* [**Audio**](audio.md): Többcsatornás (10 sink) WAV és MP3 audio lejátszás flash memóriából vagy hálózati URL-ről, prioritáskezeléssel és puffereléssel.
 * [**File storage**](file-storage.md): Belső flash tárhely kezelése (8MB), fájlok távoli feltöltése, törlése és listázása MQTT-n keresztül.
 * [**MQTT**](mqtt.md): Broker kapcsolatkezelés, SSL/TLS titkosítás, egyedi és közös topic előfizetések, telemetria hibakövetés.
 * [**RGB LED**](rgb-led.md): Címezhető Neopixel LED vezérlés, szín- és fényerőállítás, valamint offline hálózati állapotjelzés.
