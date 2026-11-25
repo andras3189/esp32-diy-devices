@@ -161,8 +161,8 @@ private:
   uint8_t* _zeroBuf;
   uint8_t* _targetBuf;
   size_t _bufUsed = 0;
-  uint32_t _bufReadErrorCount = 0;
-  uint32_t _bufWriteErrorCount = 0;
+  volatile uint32_t _bufReadErrorCount = 0;
+  volatile uint32_t _bufWriteErrorCount = 0;
   static constexpr size_t PCM_OUT_BUF_SIZE = 4608; // min. 4608 B for mp3 (1152 samples * 2 ch * 2 B)
   uint32_t _hostPrebufferMs;
   uint32_t _filePrebufferMs;
@@ -185,8 +185,8 @@ private:
   int _nextPlayingOnSink = -1;
   AudioDecoder* _decoder = nullptr;
   AudioDecoder* _nextDecoder = nullptr;
-  volatile bool _nextResumeFromPause = false;
-  bool _resumeFromPause = false;
+  bool _nextResumeFromPause = false;
+  volatile bool _resumeFromPause = false;
   unsigned long _lastDataAvailable = 0;
 
   static constexpr size_t MAX_DECODERS = 4;

@@ -67,7 +67,7 @@ private:
 
   char _lastAction[16]; // "upload", "delete", "list"
   char _lastResult[16]; // "SUCCESS", "ERROR", ""
-  int _uploadRemainingBytes;
+  volatile int _uploadRemainingBytes;
 
   unsigned long _lastUploadRemainingBytesSentMillis;
 

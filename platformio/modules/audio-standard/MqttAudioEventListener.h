@@ -17,8 +17,8 @@ private:
   MqttPublisher& _mqttPublisher;
   AudioStatusCollector& _audioStatusCollector;
   TimeProvider& _timeProvider;
-  unsigned long nextStatusUpdateMillis = 0;
-  bool sendStatusUpdateScheduled = false;
+  volatile unsigned long nextStatusUpdateMillis = 0;
+  volatile bool sendStatusUpdateScheduled = false;
   unsigned long statusUpdateDebounceMs = 500;
   void scheduleSendStatusUpdate();
   void sendStatusUpdate();
