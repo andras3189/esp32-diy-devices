@@ -27,3 +27,11 @@ This device includes the following hardware and software modules:
 * [Settings](../modules/settings.md) (configuration management)
 * [File storage](../modules/file-storage.md) (onboard flash storage)
 * [General](../modules/general.md) (system telemetry and status supervisor)
+
+---
+
+## Firmware
+
+* **Firmware Binaries:** [Audio Player V1 downloads](https://github.com/andras3189/firmware-releases/tree/main/audio-player/v1)
+* **Changelog & Release Notes:** [Audio Player changelog](https://github.com/andras3189/firmware-releases/tree/main/audio-player)
+* **Update Instructions:** [Firmware update guide](../how-to/firmware-update.md)

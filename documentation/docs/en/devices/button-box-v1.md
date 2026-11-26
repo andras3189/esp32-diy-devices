@@ -26,3 +26,11 @@ This device includes the following hardware and software modules:
 * [Factory reset](../modules/factory-reset.md) (factory restore handling)
 * [Settings](../modules/settings.md) (configuration management)
 * [General](../modules/general.md) (system telemetry and status supervisor)
+
+---
+
+## Firmware
+
+* **Firmware Binaries:** [Button Box V1 downloads](https://github.com/andras3189/firmware-releases/tree/main/button-box/v1)
+* **Changelog & Release Notes:** [Button Box changelog](https://github.com/andras3189/firmware-releases/tree/main/button-box)
+* **Update Instructions:** [Firmware update guide](../how-to/firmware-update.md)

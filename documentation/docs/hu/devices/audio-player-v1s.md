@@ -26,3 +26,11 @@ Az eszköz a következő szoftveres és hardveres modulokat tartalmazza (az SHT4
 * [Settings](../modules/settings.md) (konfigurációkezelés)
 * [Filestorage](../modules/file-storage.md) (belső flash tároló)
 * [General](../modules/general.md) (általános telemetria és állapotkezelés)
+
+---
+
+## Firmware
+
+* **Firmware binárisok:** [Audio Player V1 S letöltések](https://github.com/andras3189/firmware-releases/tree/main/audio-player/v1s)
+* **Változásnapló (Changelog):** [Audio Player változásnapló](https://github.com/andras3189/firmware-releases/tree/main/audio-player)
+* **Frissítési útmutató:** [Firmware frissítés](../how-to/firmware-update.md)

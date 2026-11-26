@@ -26,3 +26,11 @@ Az eszköz a következő hardver- és szoftvermodulokat tartalmazza:
 * [Factory reset](../modules/factory-reset.md) (gyári visszaállítás)
 * [Settings](../modules/settings.md) (konfigurációkezelés)
 * [General](../modules/general.md) (általános telemetria és állapotkezelés)
+
+---
+
+## Firmware
+
+* **Firmware binárisok:** [Button Box V1 letöltések](https://github.com/andras3189/firmware-releases/tree/main/button-box/v1)
+* **Változásnapló (Changelog):** [Button Box változásnapló](https://github.com/andras3189/firmware-releases/tree/main/button-box)
+* **Frissítési útmutató:** [Firmware frissítés](../how-to/firmware-update.md)
