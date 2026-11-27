@@ -84,21 +84,28 @@ void SettingsModule::sendDeviceName() {
 }
 
 void SettingsModule::setup() {
-  _server.on("/", [this]() { handleMenu(); });
-  _server.on("/info", [this]() { handleInfo(); });
-  _server.on("/settings", [this]() { handleRoot(); });
-  _server.on("/config", [this]() { handleRoot(); });
-  _server.on("/save", HTTP_POST, [this]() { handleSave(); });
-  _server.on("/saved", [this]() { handleSaved(); });
-  _server.on("/factory-reset", HTTP_GET, [this]() { handleFactoryResetConfirm(); });
-  _server.on("/factory-reset", HTTP_POST, [this]() { handleFactoryReset(); });
-  _server.on("/restart", HTTP_POST, [this]() { handleRestart(); });
-  _server.on("/restarted", [this]() { handleRestarted(); });
-  _server.on("/update", HTTP_GET, [this]() { handleUpdateForm(); });
+  _server.on("/", [this]() { runLogged("GET /", &SettingsModule::handleMenu); });
+  _server.on("/info", [this]() { runLogged("GET /info", &SettingsModule::handleInfo); });
+  _server.on("/settings", [this]() { runLogged("GET /settings", &SettingsModule::handleRoot); });
+  _server.on("/config", [this]() { runLogged("GET /config", &SettingsModule::handleRoot); });
+  _server.on("/save", HTTP_POST, [this]() { runLogged("POST /save", &SettingsModule::handleSave); });
+  _server.on("/saved", [this]() { runLogged("GET /saved", &SettingsModule::handleSaved); });
+  _server.on("/factory-reset", HTTP_GET, [this]() {
+    runLogged("GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
+  });
+  _server.on("/factory-reset", HTTP_POST, [this]() {
+    runLogged("POST /factory-reset", &SettingsModule::handleFactoryReset);
+  });
+  _server.on("/restart", HTTP_POST, [this]() { runLogged("POST /restart", &SettingsModule::handleRestart); });
+  _server.on("/restarted", [this]() { runLogged("GET /restarted", &SettingsModule::handleRestarted); });
+  _server.on("/update", HTTP_GET, [this]() { runLogged("GET /update", &SettingsModule::handleUpdateForm); });
   _server.on(
-    "/update", HTTP_POST, [this]() { handleUpdateResponse(); }, [this]() { handleUpdateUpload(); });
-  _server.on("/favicon.ico", [this]() { _server.send(204); });
-  _server.onNotFound([this]() { handleMenu(); });
+    "/update",
+    HTTP_POST,
+    [this]() { runLogged("POST /update", &SettingsModule::handleUpdateResponse); },
+    [this]() { handleUpdateUpload(); });
+  _server.on("/favicon.ico", [this]() { runLogged("GET /favicon.ico", &SettingsModule::handleFavicon); });
+  _server.onNotFound([this]() { runLogged("NOT_FOUND", &SettingsModule::handleNotFound); });
 
   _server.begin();
   Serial.println("Settings WebServer started on port 80");
@@ -404,7 +411,80 @@ void SettingsModule::handleInfo() {
 }
 
 void SettingsModule::loop() {
+  unsigned long beforeHandleMs = millis();
   _server.handleClient();
+  unsigned long now = millis();
+
+  auto client = _server.client();
+  int fd = client.fd();
+
+  if (fd >= 0) {
+    uint16_t port = client.remotePort();
+    if (_dbgClientFd != -1 && (fd != _dbgClientFd || port != _dbgClientPort)) {
+      logClientClosed(beforeHandleMs);
+    }
+    if (_dbgClientFd == -1) {
+      logClientAccepted(beforeHandleMs);
+    }
+  } else if (_dbgClientFd != -1) {
+    logClientClosed(now);
+  }
+}
+
+void SettingsModule::logClientAccepted(unsigned long now) {
+  auto client = _server.client();
+  _dbgClientFd = client.fd();
+  _dbgClientPort = client.remotePort();
+  _dbgAcceptMs = now;
+  _dbgHandlerEndMs = 0;
+  _dbgHandlerRan = false;
+  IPAddress ip = client.remoteIP();
+  Serial.printf(
+    "[HTTP %lums] ACCEPT %u.%u.%u.%u:%u (fd=%d)\n",
+    now, ip[0], ip[1], ip[2], ip[3], _dbgClientPort, _dbgClientFd);
+}
+
+void SettingsModule::logClientClosed(unsigned long now) {
+  if (!_dbgHandlerRan) {
+    Serial.printf(
+      "[HTTP %lums] CLOSE  port=%u fd=%d WITHOUT REQUEST! Held server for %lums\n",
+      now, _dbgClientPort, _dbgClientFd, now - _dbgAcceptMs);
+  } else {
+    Serial.printf(
+      "[HTTP %lums] CLOSE  port=%u fd=%d (wait_close=%lums, total=%lums)\n",
+      now, _dbgClientPort, _dbgClientFd, now - _dbgHandlerEndMs, now - _dbgAcceptMs);
+  }
+  _dbgClientFd = -1;
+  _dbgClientPort = 0;
+}
+
+void SettingsModule::runLogged(const char* label, void (SettingsModule::*handler)()) {
+  unsigned long startMs = millis();
+  auto client = _server.client();
+  int fd = client.fd();
+
+  if (fd >= 0) {
+    uint16_t port = client.remotePort();
+    if (_dbgClientFd != -1 && (fd != _dbgClientFd || port != _dbgClientPort)) {
+      logClientClosed(startMs);
+    }
+    if (_dbgClientFd == -1) {
+      logClientAccepted(startMs);
+    }
+  }
+
+  Serial.printf(
+    "[HTTP %lums] START  %s (port=%u, wait_read=%lums)\n",
+    startMs, label, _dbgClientPort, startMs - _dbgAcceptMs);
+
+  (this->*handler)();
+
+  unsigned long endMs = millis();
+  _dbgHandlerEndMs = endMs;
+  _dbgHandlerRan = true;
+  Serial.printf(
+    "[HTTP %lums] END    %s (port=%u, handler_took=%lums)\n",
+    endMs, label, _dbgClientPort, endMs - startMs);
 }
 
 void SettingsModule::handleRoot() {
@@ -1089,7 +1169,12 @@ void SettingsModule::handleUpdateResponse() {
   }
 }
 
+void SettingsModule::handleFavicon() {
+  _server.send(204);
+}
+
 void SettingsModule::handleNotFound() {
+  Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), _server.uri().c_str());
   handleMenu();
 }
 

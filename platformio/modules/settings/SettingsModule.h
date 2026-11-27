@@ -45,7 +45,18 @@ private:
   void handleUpdateForm();
   void handleUpdateResponse();
   void handleUpdateUpload();
+  void handleFavicon();
   void handleNotFound();
+
+  int _dbgClientFd = -1;
+  uint16_t _dbgClientPort = 0;
+  unsigned long _dbgAcceptMs = 0;
+  unsigned long _dbgHandlerEndMs = 0;
+  bool _dbgHandlerRan = false;
+
+  void logClientAccepted(unsigned long now);
+  void logClientClosed(unsigned long now);
+  void runLogged(const char* label, void (SettingsModule::*handler)());
 
 #ifdef DOCUMENTATION_URL
   void getDocumentationUrl(char* outBuf, size_t bufSize, Language lang);

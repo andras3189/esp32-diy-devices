@@ -36,6 +36,7 @@ void WifiModule::connectToWifi() {
 
   Serial.println("Connecting to WiFi");
   WiFi.mode(WIFI_MODE_STA);
+  // WiFi.setSleep(false);
   if (scanForBestBssid()) {
     WiFi.begin(_ssid, _password, 0, _bestBssid);
   } else {
