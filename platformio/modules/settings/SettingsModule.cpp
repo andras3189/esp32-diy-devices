@@ -97,6 +97,7 @@ void SettingsModule::setup() {
   _server.on("/update", HTTP_GET, [this]() { handleUpdateForm(); });
   _server.on(
     "/update", HTTP_POST, [this]() { handleUpdateResponse(); }, [this]() { handleUpdateUpload(); });
+  _server.on("/favicon.ico", [this]() { _server.send(204); });
   _server.onNotFound([this]() { handleMenu(); });
 
   _server.begin();
