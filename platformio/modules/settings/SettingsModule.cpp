@@ -5,7 +5,6 @@
 #include <esp_system.h>
 #include <nvs_flash.h>
 
-#include "DeviceInfoPage.h"
 #include "http/HttpFormParser.h"
 #include "preferences/PreferencesUpdater.h"
 
@@ -66,10 +65,16 @@ static const char* PAGE_FOOTER = R"rawhtml(
 )rawhtml";
 
 SettingsModule::SettingsModule(
-  FactoryResetModule& factoryResetModule, SettingsSection** sections, size_t sectionCount)
+  FactoryResetModule& factoryResetModule,
+  SettingsSection** sections,
+  size_t sectionCount,
+  InfoSection** infoSections,
+  size_t infoSectionCount)
   : _factoryResetModule(factoryResetModule),
     _sections(sections),
-    _sectionCount(sectionCount) {}
+    _sectionCount(sectionCount),
+    _infoSections(infoSections),
+    _infoSectionCount(infoSectionCount) {}
 
 Language SettingsModule::getLanguage() {
   _preferences.begin("sys", true);
@@ -381,7 +386,11 @@ esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
   sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
 
-  DeviceInfoPage::render(req, lang);
+  for (size_t i = 0; i < _infoSectionCount; ++i) {
+    if (_infoSections[i] != nullptr) {
+      _infoSections[i]->renderHtml(req, lang);
+    }
+  }
 
   sendChunk(req, R"rawhtml(
     <a class="btn" href="/info">)rawhtml");

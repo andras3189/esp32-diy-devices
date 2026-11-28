@@ -16,6 +16,8 @@
 #include "MqttSettingsSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
+#include "SystemInfoSection.h"
+#include "WifiInfoSection.h"
 #include "WifiSettingsSection.h"
 #include "GeneralStatusCollector.h"
 #include "GeneralTelemetryCollector.h"
@@ -127,7 +129,16 @@ SettingsSection* settingsSections[] = {
     &mqttSettingsSection,
     &ntpSettingsSection,
 };
-SettingsModule settingsModule(factoryResetModule, settingsSections, std::size(settingsSections));
+SystemInfoSection systemInfoSection;
+WifiInfoSection wifiInfoSection;
+InfoSection* infoSections[] = {
+    &systemInfoSection,
+    &wifiInfoSection,
+};
+SettingsModule settingsModule(
+    factoryResetModule,
+    settingsSections, std::size(settingsSections),
+    infoSections, std::size(infoSections));
 
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector;

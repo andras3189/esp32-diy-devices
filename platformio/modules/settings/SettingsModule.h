@@ -8,6 +8,7 @@
 
 #include "FactoryResetModule.h"
 #include "Messages.h"
+#include "http/InfoSection.h"
 #include "http/SettingsSection.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
@@ -23,7 +24,9 @@ public:
   SettingsModule(
     FactoryResetModule& factoryResetModule,
     SettingsSection** sections = nullptr,
-    size_t sectionCount = 0);
+    size_t sectionCount = 0,
+    InfoSection** infoSections = nullptr,
+    size_t infoSectionCount = 0);
 
   void setup();
   void loop();
@@ -39,6 +42,8 @@ private:
   FactoryResetModule& _factoryResetModule;
   SettingsSection** _sections = nullptr;
   size_t _sectionCount = 0;
+  InfoSection** _infoSections = nullptr;
+  size_t _infoSectionCount = 0;
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
