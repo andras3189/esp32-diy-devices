@@ -139,11 +139,40 @@ void SettingsModule::scheduleRestart() {
   }
 }
 
-esp_err_t SettingsModule::sendRestartWaitPage(
-  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
+void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart) {
   char bootIdHex[16];
   snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
 
+  sendChunk(req, R"rawhtml(
+    <script>
+      var prevBoot = ')rawhtml");
+  sendChunk(req, bootIdHex);
+  sendChunk(req, R"rawhtml(';
+      function waitReboot() {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '/ping?t=' + Date.now(), true);
+        xhr.timeout = 1000;
+        xhr.onload = function() {
+          if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
+            window.location.replace(')rawhtml");
+  sendChunk(req, targetUrl);
+  sendChunk(req, R"rawhtml(');
+            return;
+          }
+          setTimeout(waitReboot, 1000);
+        };
+        xhr.onerror = function() { setTimeout(waitReboot, 1000); };
+        xhr.ontimeout = function() { setTimeout(waitReboot, 1000); };
+        xhr.send();
+      })rawhtml");
+  if (autoStart) {
+    sendChunk(req, "\n      setTimeout(waitReboot, 1500);");
+  }
+  sendChunk(req, "\n    </script>\n");
+}
+
+esp_err_t SettingsModule::sendRestartWaitPage(
+  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
   beginHtmlResponse(req);
   sendChunk(req, PAGE_HEAD);
   sendChunk(req, R"rawhtml(
@@ -156,33 +185,8 @@ esp_err_t SettingsModule::sendRestartWaitPage(
       <p>)rawhtml");
   sendChunk(req, text);
   sendChunk(req, R"rawhtml(</p>
-    </div>
-    <script>
-      (function() {
-        var prevBoot = ')rawhtml");
-  sendChunk(req, bootIdHex);
-  sendChunk(req, R"rawhtml(';
-        function poll() {
-          var xhr = new XMLHttpRequest();
-          xhr.open('GET', '/ping?t=' + Date.now(), true);
-          xhr.timeout = 1000;
-          xhr.onload = function() {
-            if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
-              window.location.replace(')rawhtml");
-  sendChunk(req, targetUrl);
-  sendChunk(req, R"rawhtml(');
-              return;
-            }
-            setTimeout(poll, 1000);
-          };
-          xhr.onerror = function() { setTimeout(poll, 1000); };
-          xhr.ontimeout = function() { setTimeout(poll, 1000); };
-          xhr.send();
-        }
-        setTimeout(poll, 1500);
-      })();
-    </script>
-)rawhtml");
+    </div>)rawhtml");
+  sendRebootPollScript(req, targetUrl, true);
   sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
@@ -1334,8 +1338,6 @@ esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   Language lang = getLanguage();
-  char bootIdHex[16];
-  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
 
   beginHtmlResponse(req);
   sendChunk(req, PAGE_HEAD);
@@ -1392,26 +1394,10 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
       <a class="btn" href="/update">)rawhtml");
   sendChunk(req, Messages::otaTryAgainBtn(lang));
   sendChunk(req, R"rawhtml(</a>
-    </div>
+    </div>)rawhtml");
+  sendRebootPollScript(req, "/", false);
+  sendChunk(req, R"rawhtml(
     <script>
-      var prevBoot = ')rawhtml");
-  sendChunk(req, bootIdHex);
-  sendChunk(req, R"rawhtml(';
-      function waitReboot() {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', '/ping?t=' + Date.now(), true);
-        xhr.timeout = 1000;
-        xhr.onload = function() {
-          if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
-            window.location.replace('/');
-            return;
-          }
-          setTimeout(waitReboot, 1000);
-        };
-        xhr.onerror = function() { setTimeout(waitReboot, 1000); };
-        xhr.ontimeout = function() { setTimeout(waitReboot, 1000); };
-        xhr.send();
-      }
       async function uploadOta(e) {
         e.preventDefault();
         var f = document.getElementById('otaFile').files[0];
