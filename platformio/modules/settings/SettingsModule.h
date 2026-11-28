@@ -8,13 +8,10 @@
 
 #include "FactoryResetModule.h"
 #include "Messages.h"
+#include "SettingsSection.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
-#endif
-
-#ifndef AUDIO_SETTINGS_ENABLED
-#define AUDIO_SETTINGS_ENABLED 0
 #endif
 
 #ifndef DEBUG_HTTP_SERVER
@@ -23,7 +20,10 @@
 
 class SettingsModule {
 public:
-  SettingsModule(FactoryResetModule& factoryResetModule);
+  SettingsModule(
+    FactoryResetModule& factoryResetModule,
+    SettingsSection** sections = nullptr,
+    size_t sectionCount = 0);
 
   void setup();
   void loop();
@@ -37,8 +37,9 @@ private:
   uint32_t _bootId = 0;
   Preferences _preferences;
   FactoryResetModule& _factoryResetModule;
-  char _mqttCaCert[MQTT_MAX_CERT_SIZE]; // (stored in BSS, if object is global)
-  char _postBuf[POST_BUF_SIZE];         // (stored in BSS, if object is global)
+  SettingsSection** _sections = nullptr;
+  size_t _sectionCount = 0;
+  char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
   esp_err_t runLogged(httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*));

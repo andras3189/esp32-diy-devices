@@ -120,7 +120,11 @@
 #include "WifiTelemetryCollector.h"
 #include "MqttTelemetryCollector.h"
 #include "FactoryResetModule.h"
+#include "AudioSettingsSection.h"
+#include "MqttSettingsSection.h"
+#include "NtpSettingsSection.h"
 #include "SettingsModule.h"
+#include "WifiSettingsSection.h"
 
 #include "sdkconfig.h"
 
@@ -276,7 +280,17 @@ MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStat
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
 // settings module
-SettingsModule settingsModule(factoryResetModule);
+WifiSettingsSection wifiSettingsSection;
+MqttSettingsSection mqttSettingsSection;
+NtpSettingsSection ntpSettingsSection;
+AudioSettingsSection audioSettingsSection;
+SettingsSection* settingsSections[] = {
+    &wifiSettingsSection,
+    &mqttSettingsSection,
+    &ntpSettingsSection,
+    &audioSettingsSection,
+};
+SettingsModule settingsModule(factoryResetModule, settingsSections, std::size(settingsSections));
 
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector;

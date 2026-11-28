@@ -1,0 +1,104 @@
+#include "NtpSettingsSection.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
+  char ntpServer1[65] = "pool.ntp.org";
+  char ntpServer2[65] = "time.nist.gov";
+  char ntpServer3[65] = "time.cloudflare.com";
+  char ntpTimeZone[65] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
+
+  _preferences.begin("ntp", true);
+  char ntpServer1Buf[65] = "";
+  char ntpServer2Buf[65] = "";
+  char ntpServer3Buf[65] = "";
+  char ntpTimeZoneBuf[65] = "";
+  size_t ntpServer1Read = _preferences.getBytes("server1", ntpServer1Buf, sizeof(ntpServer1Buf) - 1);
+  size_t ntpServer2Read = _preferences.getBytes("server2", ntpServer2Buf, sizeof(ntpServer2Buf) - 1);
+  size_t ntpServer3Read = _preferences.getBytes("server3", ntpServer3Buf, sizeof(ntpServer3Buf) - 1);
+  size_t ntpTimeZoneRead = _preferences.getBytes("tz", ntpTimeZoneBuf, sizeof(ntpTimeZoneBuf) - 1);
+  uint32_t ntpSyncInterval = _preferences.getUInt("syncInt", 15);
+  _preferences.end();
+
+  if (ntpServer1Read > 0) {
+    strncpy(ntpServer1, ntpServer1Buf, sizeof(ntpServer1) - 1);
+    ntpServer1[sizeof(ntpServer1) - 1] = '\0';
+  }
+  if (ntpServer2Read > 0) {
+    strncpy(ntpServer2, ntpServer2Buf, sizeof(ntpServer2) - 1);
+    ntpServer2[sizeof(ntpServer2) - 1] = '\0';
+  }
+  if (ntpServer3Read > 0) {
+    strncpy(ntpServer3, ntpServer3Buf, sizeof(ntpServer3) - 1);
+    ntpServer3[sizeof(ntpServer3) - 1] = '\0';
+  }
+  if (ntpTimeZoneRead > 0) {
+    strncpy(ntpTimeZone, ntpTimeZoneBuf, sizeof(ntpTimeZone) - 1);
+    ntpTimeZone[sizeof(ntpTimeZone) - 1] = '\0';
+  }
+
+  sendChunk(req, R"rawhtml(
+      <h3>)rawhtml");
+  sendChunk(req, Messages::ntpHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
+      <label for="ntp_server1">)rawhtml");
+  sendChunk(req, Messages::ntpServer1Label(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
+
+  sendValue(req, ntpServer1);
+  sendChunk(req, R"rawhtml(" required>
+
+      <label for="ntp_server2">)rawhtml");
+  sendChunk(req, Messages::ntpServer2Label(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
+
+  sendValue(req, ntpServer2);
+  sendChunk(req, R"rawhtml(" required>
+
+      <label for="ntp_server3">)rawhtml");
+  sendChunk(req, Messages::ntpServer3Label(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
+
+  sendValue(req, ntpServer3);
+  sendChunk(req, R"rawhtml(" required>
+
+      <label for="ntp_timezone">)rawhtml");
+  sendChunk(req, Messages::ntpTimezoneLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
+
+  sendValue(req, ntpTimeZone);
+  sendChunk(req, R"rawhtml(" required>
+
+      <label for="ntp_sync_interval">)rawhtml");
+  sendChunk(req, Messages::ntpSyncIntervalLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="number" id="ntp_sync_interval" name="ntp_sync_interval" min="1" value=")rawhtml");
+
+  char numBuf[16];
+  snprintf(numBuf, sizeof(numBuf), "%u", ntpSyncInterval);
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(" required>)rawhtml");
+}
+
+void NtpSettingsSection::save(const HttpFormParser& form) {
+  _preferences.begin("ntp", false);
+  const char* ntp1 = form.getArg("ntp_server1");
+  _preferences.putBytes("server1", ntp1, strlen(ntp1) + 1);
+  const char* ntp2 = form.getArg("ntp_server2");
+  _preferences.putBytes("server2", ntp2, strlen(ntp2) + 1);
+  const char* ntp3 = form.getArg("ntp_server3");
+  _preferences.putBytes("server3", ntp3, strlen(ntp3) + 1);
+  const char* ntpTz = form.getArg("ntp_timezone");
+  _preferences.putBytes("tz", ntpTz, strlen(ntpTz) + 1);
+  if (form.hasArg("ntp_sync_interval")) {
+    int syncInt = atoi(form.getArg("ntp_sync_interval"));
+    _preferences.putUInt("syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
+  }
+  _preferences.end();
+}

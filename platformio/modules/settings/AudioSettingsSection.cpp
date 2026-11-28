@@ -1,0 +1,72 @@
+#include "AudioSettingsSection.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+
+void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
+  _preferences.begin("standardaudio", true);
+#ifdef BOARD_HAS_PSRAM
+  uint32_t defaultHostPrebufferMs = 2000;
+  uint32_t defaultFilePrebufferMs = 500;
+#else
+  uint32_t defaultHostPrebufferMs = 500;
+  uint32_t defaultFilePrebufferMs = 250;
+#endif
+  uint32_t audioHostPrebufferMs = _preferences.getUInt("hostPrebufferMs", defaultHostPrebufferMs);
+  uint32_t audioFilePrebufferMs = _preferences.getUInt("filePrebufferMs", defaultFilePrebufferMs);
+  _preferences.end();
+
+  char numBuf[16];
+  sendChunk(req, R"rawhtml(
+
+      <h3>)rawhtml");
+  sendChunk(req, Messages::audioHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
+      <label for="audio_file_prebuffer_size">)rawhtml");
+  sendChunk(req, Messages::audioFilePrebufferSizeLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
+
+  snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferMs);
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">
+
+      <label for="audio_host_prebuffer_size">)rawhtml");
+  sendChunk(req, Messages::audioHostPrebufferSizeLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
+
+  snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferMs);
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">)rawhtml");
+}
+
+void AudioSettingsSection::save(const HttpFormParser& form) {
+  _preferences.begin("standardaudio", false);
+
+  if (form.hasArg("audio_file_prebuffer_size")) {
+    const char* filePrebuf = form.getArg("audio_file_prebuffer_size");
+    if (filePrebuf[0] != '\0') {
+      long val = atol(filePrebuf);
+      if (val >= 0) {
+        _preferences.putUInt("filePrebufferMs", static_cast<uint32_t>(val));
+      }
+    } else {
+      _preferences.remove("filePrebufferMs");
+    }
+  }
+
+  if (form.hasArg("audio_host_prebuffer_size")) {
+    const char* hostPrebuf = form.getArg("audio_host_prebuffer_size");
+    if (hostPrebuf[0] != '\0') {
+      long val = atol(hostPrebuf);
+      if (val >= 0) {
+        _preferences.putUInt("hostPrebufferMs", static_cast<uint32_t>(val));
+      }
+    } else {
+      _preferences.remove("hostPrebufferMs");
+    }
+  }
+
+  _preferences.end();
+}

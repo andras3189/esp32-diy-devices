@@ -1,0 +1,44 @@
+#include "WifiSettingsSection.h"
+
+#include <string.h>
+
+void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
+  char wifiSsid[33] = "";
+  char wifiPw[65] = "";
+
+  _preferences.begin("wifi", true);
+  _preferences.getBytes("ssid", wifiSsid, sizeof(wifiSsid) - 1);
+  _preferences.getBytes("pw", wifiPw, sizeof(wifiPw) - 1);
+  _preferences.end();
+
+  sendChunk(req, R"rawhtml(
+      <h3>)rawhtml");
+  sendChunk(req, Messages::wifiHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
+      <label for="wifi_ssid">)rawhtml");
+  sendChunk(req, Messages::wifiSsidLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
+
+  sendValue(req, wifiSsid);
+  sendChunk(req, R"rawhtml(" required>
+
+      <label for="wifi_pw">)rawhtml");
+  sendChunk(req, Messages::wifiPwLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
+
+  sendValue(req, strlen(wifiPw) > 0 ? "********" : "");
+  sendChunk(req, R"rawhtml(">)rawhtml");
+}
+
+void WifiSettingsSection::save(const HttpFormParser& form) {
+  _preferences.begin("wifi", false);
+  const char* wifiSsid = form.getArg("wifi_ssid");
+  _preferences.putBytes("ssid", wifiSsid, strlen(wifiSsid) + 1);
+  const char* wifiPw = form.getArg("wifi_pw");
+  if (wifiPw[0] != '\0') {
+    _preferences.putBytes("pw", wifiPw, strlen(wifiPw) + 1);
+  }
+  _preferences.end();
+}
