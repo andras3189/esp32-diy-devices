@@ -5,6 +5,8 @@
 #include <esp_system.h>
 #include <nvs_flash.h>
 
+#include "http/HttpFormParser.h"
+
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
 <html>
 <head>
@@ -60,42 +62,6 @@ static const char* PAGE_FOOTER = R"rawhtml(
 </body>
 </html>
 )rawhtml";
-
-static int hexDigitToInt(char c) {
-  if (c >= '0' && c <= '9') {
-    return c - '0';
-  }
-  if (c >= 'a' && c <= 'f') {
-    return c - 'a' + 10;
-  }
-  if (c >= 'A' && c <= 'F') {
-    return c - 'A' + 10;
-  }
-  return -1;
-}
-
-static void urlDecodeInPlace(char* str) {
-  char* src = str;
-  char* dst = str;
-  while (*src != '\0') {
-    if (*src == '+') {
-      *dst++ = ' ';
-      src++;
-    } else if (*src == '%' && src[1] != '\0' && src[2] != '\0') {
-      int hi = hexDigitToInt(src[1]);
-      int lo = hexDigitToInt(src[2]);
-      if (hi >= 0 && lo >= 0) {
-        *dst++ = static_cast<char>((hi << 4) | lo);
-        src += 3;
-      } else {
-        *dst++ = *src++;
-      }
-    } else {
-      *dst++ = *src++;
-    }
-  }
-  *dst = '\0';
-}
 
 SettingsModule::SettingsModule(FactoryResetModule& factoryResetModule)
   : _factoryResetModule(factoryResetModule) {}
@@ -1057,128 +1023,77 @@ bool SettingsModule::readPostBody(httpd_req_t* req, char* buf, size_t bufSize) {
   return true;
 }
 
-size_t SettingsModule::parseUrlEncodedForm(char* body, FormField* fields, size_t maxFields) {
-  size_t count = 0;
-  char* cursor = body;
-
-  while (cursor != nullptr && *cursor != '\0' && count < maxFields) {
-    char* nextAmp = strchr(cursor, '&');
-    if (nextAmp != nullptr) {
-      *nextAmp = '\0';
-    }
-
-    char* eq = strchr(cursor, '=');
-    if (eq != nullptr) {
-      *eq = '\0';
-      urlDecodeInPlace(cursor);
-      urlDecodeInPlace(eq + 1);
-      fields[count++] = {cursor, eq + 1};
-    } else if (*cursor != '\0') {
-      urlDecodeInPlace(cursor);
-      fields[count++] = {cursor, ""};
-    }
-
-    cursor = (nextAmp != nullptr) ? (nextAmp + 1) : nullptr;
-  }
-  return count;
-}
-
-bool SettingsModule::hasFormArg(const FormField* fields, size_t count, const char* key) {
-  for (size_t i = 0; i < count; i++) {
-    if (strcmp(fields[i].key, key) == 0) {
-      return true;
-    }
-  }
-  return false;
-}
-
-const char* SettingsModule::getFormArg(const FormField* fields, size_t count, const char* key) {
-  for (size_t i = 0; i < count; i++) {
-    if (strcmp(fields[i].key, key) == 0) {
-      return fields[i].value;
-    }
-  }
-  return "";
-}
-
 esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
   if (!readPostBody(req, _postBuf, sizeof(_postBuf))) {
     httpd_resp_set_hdr(req, "Connection", "close");
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid or oversized form data");
   }
 
-  FormField fields[MAX_FORM_FIELDS];
-  size_t fieldCount = parseUrlEncodedForm(_postBuf, fields, MAX_FORM_FIELDS);
-
-  auto hasArg = [&fields, fieldCount](const char* key) {
-    return hasFormArg(fields, fieldCount, key);
-  };
-  auto getArg = [&fields, fieldCount](const char* key) {
-    return getFormArg(fields, fieldCount, key);
-  };
+  HttpFormParser form;
+  form.parse(_postBuf);
 
   _preferences.begin("sys", false);
-  if (hasArg("sys_name")) {
-    const char* sysName = getArg("sys_name");
+  if (form.hasArg("sys_name")) {
+    const char* sysName = form.getArg("sys_name");
     _preferences.putBytes("name", sysName, strlen(sysName) + 1);
   }
-  if (hasArg("sys_lang")) {
-    uint8_t selectedLang = static_cast<uint8_t>(atoi(getArg("sys_lang")));
+  if (form.hasArg("sys_lang")) {
+    uint8_t selectedLang = static_cast<uint8_t>(atoi(form.getArg("sys_lang")));
     _preferences.putUChar("lang", selectedLang);
   }
   _preferences.end();
 
   _preferences.begin("wifi", false);
-  const char* wifiSsid = getArg("wifi_ssid");
+  const char* wifiSsid = form.getArg("wifi_ssid");
   _preferences.putBytes("ssid", wifiSsid, strlen(wifiSsid) + 1);
-  const char* wifiPw = getArg("wifi_pw");
+  const char* wifiPw = form.getArg("wifi_pw");
   if (wifiPw[0] != '\0') {
     _preferences.putBytes("pw", wifiPw, strlen(wifiPw) + 1);
   }
   _preferences.end();
 
   _preferences.begin("mqtt", false);
-  const char* mqttBroker = getArg("mqtt_broker");
+  const char* mqttBroker = form.getArg("mqtt_broker");
   _preferences.putBytes("broker", mqttBroker, strlen(mqttBroker) + 1);
 
-  int mqttPort = atoi(getArg("mqtt_port"));
+  int mqttPort = atoi(form.getArg("mqtt_port"));
   _preferences.putInt("port", mqttPort > 0 ? mqttPort : 1883);
 
-  const char* mqttBaseTopic = getArg("mqtt_basetopic");
+  const char* mqttBaseTopic = form.getArg("mqtt_basetopic");
   _preferences.putBytes("baseTopic", mqttBaseTopic, strlen(mqttBaseTopic) + 1);
-  const char* mqttCommonBaseTopic = getArg("mqtt_commonbasetopic");
+  const char* mqttCommonBaseTopic = form.getArg("mqtt_commonbasetopic");
   _preferences.putBytes("cBaseTopic", mqttCommonBaseTopic, strlen(mqttCommonBaseTopic) + 1);
-  const char* mqttClientId = getArg("mqtt_clientid");
+  const char* mqttClientId = form.getArg("mqtt_clientid");
   _preferences.putBytes("clientId", mqttClientId, strlen(mqttClientId) + 1);
-  const char* mqttUser = getArg("mqtt_user");
+  const char* mqttUser = form.getArg("mqtt_user");
   _preferences.putBytes("user", mqttUser, strlen(mqttUser) + 1);
-  const char* mqttPw = getArg("mqtt_password");
+  const char* mqttPw = form.getArg("mqtt_password");
   if (mqttPw[0] != '\0') {
     _preferences.putBytes("pw", mqttPw, strlen(mqttPw) + 1);
   }
 
-  int mqttKeepAlive = atoi(getArg("mqtt_keepalive"));
+  int mqttKeepAlive = atoi(form.getArg("mqtt_keepalive"));
   _preferences.putInt("keepAliveSec", mqttKeepAlive > 0 ? mqttKeepAlive : 30);
 
-  int mqttBufferSize = atoi(getArg("mqtt_buffersize"));
+  int mqttBufferSize = atoi(form.getArg("mqtt_buffersize"));
   _preferences.putInt("bufferSize", mqttBufferSize > 0 ? mqttBufferSize : 512);
 
-  _preferences.putBool("active", hasArg("mqtt_active"));
-  _preferences.putBool("ssl", hasArg("mqtt_ssl"));
-  _preferences.putBool("sslInsecure", hasArg("mqtt_ssl_insecure"));
+  _preferences.putBool("active", form.hasArg("mqtt_active"));
+  _preferences.putBool("ssl", form.hasArg("mqtt_ssl"));
+  _preferences.putBool("sslInsecure", form.hasArg("mqtt_ssl_insecure"));
   _preferences.end();
 
   _preferences.begin("ntp", false);
-  const char* ntp1 = getArg("ntp_server1");
+  const char* ntp1 = form.getArg("ntp_server1");
   _preferences.putBytes("server1", ntp1, strlen(ntp1) + 1);
-  const char* ntp2 = getArg("ntp_server2");
+  const char* ntp2 = form.getArg("ntp_server2");
   _preferences.putBytes("server2", ntp2, strlen(ntp2) + 1);
-  const char* ntp3 = getArg("ntp_server3");
+  const char* ntp3 = form.getArg("ntp_server3");
   _preferences.putBytes("server3", ntp3, strlen(ntp3) + 1);
-  const char* ntpTz = getArg("ntp_timezone");
+  const char* ntpTz = form.getArg("ntp_timezone");
   _preferences.putBytes("tz", ntpTz, strlen(ntpTz) + 1);
-  if (hasArg("ntp_sync_interval")) {
-    int syncInt = atoi(getArg("ntp_sync_interval"));
+  if (form.hasArg("ntp_sync_interval")) {
+    int syncInt = atoi(form.getArg("ntp_sync_interval"));
     _preferences.putUInt("syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
   }
   _preferences.end();
@@ -1186,8 +1101,8 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
 #if AUDIO_SETTINGS_ENABLED == 1
   _preferences.begin("standardaudio", false);
 
-  if (hasArg("audio_file_prebuffer_size")) {
-    const char* filePrebuf = getArg("audio_file_prebuffer_size");
+  if (form.hasArg("audio_file_prebuffer_size")) {
+    const char* filePrebuf = form.getArg("audio_file_prebuffer_size");
     if (filePrebuf[0] != '\0') {
       long val = atol(filePrebuf);
       if (val >= 0) {
@@ -1198,8 +1113,8 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
     }
   }
 
-  if (hasArg("audio_host_prebuffer_size")) {
-    const char* hostPrebuf = getArg("audio_host_prebuffer_size");
+  if (form.hasArg("audio_host_prebuffer_size")) {
+    const char* hostPrebuf = form.getArg("audio_host_prebuffer_size");
     if (hostPrebuf[0] != '\0') {
       long val = atol(hostPrebuf);
       if (val >= 0) {
@@ -1214,8 +1129,8 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
 #endif
 
   if (LittleFS.begin(true)) {
-    const char* cert = getArg("mqtt_cert");
-    if (hasArg("mqtt_cert") && cert[0] != '\0') {
+    const char* cert = form.getArg("mqtt_cert");
+    if (form.hasArg("mqtt_cert") && cert[0] != '\0') {
       File certFile = LittleFS.open("/mqtt_ca.crt", "w");
       if (certFile) {
         certFile.print(cert);
