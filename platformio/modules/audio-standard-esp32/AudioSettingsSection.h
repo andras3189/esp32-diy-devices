@@ -2,7 +2,7 @@
 
 #include <Preferences.h>
 
-#include "SettingsSection.h"
+#include "http/SettingsSection.h"
 
 class AudioSettingsSection : public SettingsSection {
 public:

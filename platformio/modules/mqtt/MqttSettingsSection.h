@@ -2,7 +2,7 @@
 
 #include <Preferences.h>
 
-#include "SettingsSection.h"
+#include "http/SettingsSection.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
