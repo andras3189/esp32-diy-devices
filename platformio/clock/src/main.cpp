@@ -441,7 +441,6 @@ void setup() {
 }
 
 void loop() {
-  unsigned long start = millis();
   // wifi connection check
   wifiModule.loop();
 
@@ -492,10 +491,6 @@ void loop() {
   // outputs
   if (millis() - greenLedLastOnTime > greenLedKeepOnTime) {
     greenLedTurnOff();
-  }
-  unsigned long end = millis();
-  if (end - start > 5UL) {
-    Serial.printf("loop took: %ums\n", (end - start));
   }
 }
 
