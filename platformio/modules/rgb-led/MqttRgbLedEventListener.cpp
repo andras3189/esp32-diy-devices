@@ -7,7 +7,8 @@ MqttRgbLedEventListener::MqttRgbLedEventListener(MqttModule& mqtt, RgbLedStatusC
     : _mqttModule(mqtt), _statusCollector(statusCollector) {}
 
 void MqttRgbLedEventListener::loop() {
-  if (sendStatusUpdateScheduled && nextStatusUpdateMillis < millis()) {
+  if (sendStatusUpdateScheduled &&
+      millis() - lastStatusUpdateScheduleMillis > statusUpdateDebounceMs) {
     sendStatusUpdateScheduled = false;
     sendStatusUpdate();
   }
@@ -21,7 +22,7 @@ void MqttRgbLedEventListener::onColorChanged(uint8_t n, uint8_t r, uint8_t g, ui
 }
 
 void MqttRgbLedEventListener::scheduleSendStatusUpdate() {
-  nextStatusUpdateMillis = millis() + statusUpdateDebounceMs;
+  lastStatusUpdateScheduleMillis = millis();
   sendStatusUpdateScheduled = true;
 }
 

@@ -62,13 +62,13 @@ bool buttonStates[4][4] = {
   {false, false, false, false},
   {false, false, false, false}
 };
-unsigned long nextButtonOffTime[4][4] = {
+unsigned long buttonOffStartTime[4][4] = {
   {0, 0, 0, 0},
   {0, 0, 0, 0},
   {0, 0, 0, 0},
   {0, 0, 0, 0}
 };
-bool nextButtonOffTimeSet[4][4] = {
+bool buttonOffTimeSet[4][4] = {
   {false, false, false, false},
   {false, false, false, false},
   {false, false, false, false},
@@ -327,23 +327,24 @@ void loopButtons() {
       bool buttonPressed = !digitalRead(cols[column]);
 
       if (buttonPressed) {
-        if (!nextButtonOffTimeSet[row][column]) {
+        if (!buttonOffTimeSet[row][column]) {
           if (!buttonStates[row][column]) {
             buttonStateChanged(row, column, true);
           }
         }
       } else {
-        if (!nextButtonOffTimeSet[row][column]) {
+        if (!buttonOffTimeSet[row][column]) {
           if (buttonStates[row][column]) {
-            nextButtonOffTime[row][column] = now + buttonDebounceMillis;
-            nextButtonOffTimeSet[row][column] = true;
+            buttonOffStartTime[row][column] = now;
+            buttonOffTimeSet[row][column] = true;
           }
         }
       }
 
-      if (nextButtonOffTimeSet[row][column] && now > nextButtonOffTime[row][column]) {
-        nextButtonOffTimeSet[row][column] = false;
-        nextButtonOffTime[row][column] = 0;
+      if (buttonOffTimeSet[row][column] &&
+          now - buttonOffStartTime[row][column] > buttonDebounceMillis) {
+        buttonOffTimeSet[row][column] = false;
+        buttonOffStartTime[row][column] = 0;
         if (!buttonPressed) {
           buttonStateChanged(row, column, false);
         }

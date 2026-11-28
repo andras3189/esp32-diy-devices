@@ -17,7 +17,7 @@ public:
 private:
   MqttModule& _mqttModule;
   RgbLedStatusCollector& _statusCollector;
-  unsigned long nextStatusUpdateMillis = 0;
+  unsigned long lastStatusUpdateScheduleMillis = 0;
   bool sendStatusUpdateScheduled = false;
   unsigned long statusUpdateDebounceMs = 500;
   void scheduleSendStatusUpdate();
