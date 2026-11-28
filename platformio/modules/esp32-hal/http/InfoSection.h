@@ -3,6 +3,7 @@
 #include <esp_http_server.h>
 
 #include "Messages.h"
+#include "http/HtmlChunkWriter.h"
 
 class InfoSection {
 public:
@@ -11,9 +12,7 @@ public:
 
 protected:
   static void sendChunk(httpd_req_t* req, const char* str) {
-    if (str != nullptr && str[0] != '\0') {
-      httpd_resp_sendstr_chunk(req, str);
-    }
+    HtmlChunkWriter::sendChunk(req, str);
   }
 
   static void sendSectionHeader(httpd_req_t* req, const char* title) {

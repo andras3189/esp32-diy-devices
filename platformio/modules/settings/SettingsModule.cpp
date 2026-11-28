@@ -5,6 +5,7 @@
 #include <esp_system.h>
 #include <nvs_flash.h>
 
+#include "http/HtmlChunkWriter.h"
 #include "http/HttpFormParser.h"
 #include "preferences/PreferencesUpdater.h"
 
@@ -89,9 +90,7 @@ void SettingsModule::beginHtmlResponse(httpd_req_t* req) {
 }
 
 void SettingsModule::sendChunk(httpd_req_t* req, const char* str) {
-  if (str != nullptr && str[0] != '\0') {
-    httpd_resp_sendstr_chunk(req, str);
-  }
+  HtmlChunkWriter::sendChunk(req, str);
 }
 
 void SettingsModule::endHtmlResponse(httpd_req_t* req) {
@@ -99,7 +98,7 @@ void SettingsModule::endHtmlResponse(httpd_req_t* req) {
 }
 
 void SettingsModule::sendValue(httpd_req_t* req, const char* value) {
-  sendChunk(req, value);
+  HtmlChunkWriter::sendEscaped(req, value);
 }
 
 void SettingsModule::scheduleRestart() {
