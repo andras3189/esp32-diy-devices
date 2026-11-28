@@ -238,6 +238,7 @@ void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err
 
 esp_err_t SettingsModule::runLogged(
   httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
+#if DEBUG_HTTP_SERVER == 1
   unsigned long startMs = millis();
   int fd = httpd_req_to_sockfd(req);
   Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
@@ -247,6 +248,10 @@ esp_err_t SettingsModule::runLogged(
   unsigned long endMs = millis();
   Serial.printf("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
   return res;
+#else
+  (void)label;
+  return (this->*handler)(req);
+#endif
 }
 
 void SettingsModule::setup() {
@@ -262,10 +267,12 @@ void SettingsModule::setup() {
   config.send_wait_timeout = 10;
   config.global_user_ctx = this;
   config.global_user_ctx_free_fn = [](void*) {};
+#if DEBUG_HTTP_SERVER == 1
   config.open_fn = [](httpd_handle_t, int sockfd) -> esp_err_t {
     Serial.printf("[HTTP %lums] ACCEPT fd=%d\n", millis(), sockfd);
     return ESP_OK;
   };
+#endif
 
   if (httpd_start(&_server, &config) != ESP_OK) {
     Serial.println("Failed to start Settings HTTP server on port 80");
@@ -1505,7 +1512,9 @@ esp_err_t SettingsModule::handleFavicon(httpd_req_t* req) {
 }
 
 esp_err_t SettingsModule::handleNotFound(httpd_req_t* req) {
+#if DEBUG_HTTP_SERVER == 1
   Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
+#endif
   return handleMenu(req);
 }
 

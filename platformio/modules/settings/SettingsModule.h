@@ -17,6 +17,10 @@
 #define AUDIO_SETTINGS_ENABLED 0
 #endif
 
+#ifndef DEBUG_HTTP_SERVER
+#define DEBUG_HTTP_SERVER 0
+#endif
+
 class SettingsModule {
 public:
   SettingsModule(FactoryResetModule& factoryResetModule);
