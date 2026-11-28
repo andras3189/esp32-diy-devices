@@ -2,6 +2,7 @@
 
 #include <string.h>
 
+#include "http/HtmlChunkWriter.h"
 #include "preferences/PreferencesUpdater.h"
 
 void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
@@ -13,25 +14,25 @@ void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   _preferences.getBytes("pw", wifiPw, sizeof(wifiPw) - 1);
   _preferences.end();
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <h3>)rawhtml");
-  sendChunk(req, Messages::wifiHeader(lang));
-  sendChunk(req, R"rawhtml(</h3>
+  HtmlChunkWriter::sendChunk(req, Messages::wifiHeader(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h3>
       <label for="wifi_ssid">)rawhtml");
-  sendChunk(req, Messages::wifiSsidLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::wifiSsidLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
 
-  sendValue(req, wifiSsid);
-  sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendEscaped(req, wifiSsid);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
 
       <label for="wifi_pw">)rawhtml");
-  sendChunk(req, Messages::wifiPwLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::wifiPwLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
-  sendValue(req, strlen(wifiPw) > 0 ? "********" : "");
-  sendChunk(req, R"rawhtml(">)rawhtml");
+  HtmlChunkWriter::sendEscaped(req, strlen(wifiPw) > 0 ? "********" : "");
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">)rawhtml");
 }
 
 void WifiSettingsSection::save(const HttpFormParser& form) {

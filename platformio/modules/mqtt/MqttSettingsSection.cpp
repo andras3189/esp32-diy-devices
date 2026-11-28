@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "http/HtmlChunkWriter.h"
 #include "preferences/PreferencesUpdater.h"
 
 void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
@@ -44,131 +45,131 @@ void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
     }
   }
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <h3>)rawhtml");
-  sendChunk(req, Messages::mqttHeader(lang));
-  sendChunk(req, R"rawhtml(</h3>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttHeader(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h3>
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_active" value="1")rawhtml");
 
   if (active) {
-    sendChunk(req, " checked");
+    HtmlChunkWriter::sendChunk(req, " checked");
   }
-  sendChunk(req, R"rawhtml(> )rawhtml");
-  sendChunk(req, Messages::mqttActiveLabel(lang));
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(> )rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::mqttActiveLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       </label>
 
       <label for="mqtt_broker">)rawhtml");
-  sendChunk(req, Messages::mqttBrokerLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttBrokerLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_broker" name="mqtt_broker" value=")rawhtml");
 
-  sendValue(req, mqttBroker);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, mqttBroker);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_port">)rawhtml");
-  sendChunk(req, Messages::mqttPortLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttPortLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_port" name="mqtt_port" value=")rawhtml");
 
   char numBuf[16];
   snprintf(numBuf, sizeof(numBuf), "%d", mqttPort);
-  sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, numBuf);
 
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_ssl" value="1")rawhtml");
 
   if (mqttSsl) {
-    sendChunk(req, " checked");
+    HtmlChunkWriter::sendChunk(req, " checked");
   }
-  sendChunk(req, R"rawhtml(> )rawhtml");
-  sendChunk(req, Messages::mqttSslLabel(lang));
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(> )rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::mqttSslLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       </label>
 
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_ssl_insecure" value="1")rawhtml");
 
   if (mqttSslInsecure) {
-    sendChunk(req, " checked");
+    HtmlChunkWriter::sendChunk(req, " checked");
   }
-  sendChunk(req, R"rawhtml(> )rawhtml");
-  sendChunk(req, Messages::mqttSslInsecureLabel(lang));
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(> )rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::mqttSslInsecureLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       </label>
 
       <label for="mqtt_basetopic">)rawhtml");
-  sendChunk(req, Messages::mqttBaseTopicLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttBaseTopicLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_basetopic" name="mqtt_basetopic" value=")rawhtml");
 
-  sendValue(req, mqttBaseTopic);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, mqttBaseTopic);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_commonbasetopic">)rawhtml");
-  sendChunk(req, Messages::mqttCommonBaseTopicLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttCommonBaseTopicLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_commonbasetopic" name="mqtt_commonbasetopic" value=")rawhtml");
 
-  sendValue(req, mqttCommonBaseTopic);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, mqttCommonBaseTopic);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_clientid">)rawhtml");
-  sendChunk(req, Messages::mqttClientIdLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttClientIdLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_clientid" name="mqtt_clientid" value=")rawhtml");
 
-  sendValue(req, mqttClientId);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, mqttClientId);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_user">)rawhtml");
-  sendChunk(req, Messages::mqttUserLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttUserLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_user" name="mqtt_user" value=")rawhtml");
 
-  sendValue(req, mqttUser);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, mqttUser);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_password">)rawhtml");
-  sendChunk(req, Messages::mqttPasswordLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttPasswordLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="password" id="mqtt_password" name="mqtt_password" value="" placeholder=")rawhtml");
 
-  sendValue(req, strlen(mqttPassword) > 0 ? "********" : "");
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, strlen(mqttPassword) > 0 ? "********" : "");
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_keepalive">)rawhtml");
-  sendChunk(req, Messages::mqttKeepAliveLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttKeepAliveLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_keepalive" name="mqtt_keepalive" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttKeepAliveSeconds);
-  sendChunk(req, numBuf);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_buffersize">)rawhtml");
-  sendChunk(req, Messages::mqttBufferSizeLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttBufferSizeLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_buffersize" name="mqtt_buffersize" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttBufferSize);
-  sendChunk(req, numBuf);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_cert">)rawhtml");
-  sendChunk(req, Messages::mqttCertLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::mqttCertLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <textarea id="mqtt_cert" name="mqtt_cert" rows="6" )rawhtml"
                  R"rawhtml(placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" )rawhtml"
                  R"rawhtml(style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;)rawhtml"
                  R"rawhtml(background-color:#2c2c2c;color:#fff;box-sizing:border-box;)rawhtml"
                  R"rawhtml(font-family:monospace;font-size:12px;">)rawhtml");
 
-  sendValue(req, _mqttCaCert);
-  sendChunk(req, R"rawhtml(</textarea>)rawhtml");
+  HtmlChunkWriter::sendEscaped(req, _mqttCaCert);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</textarea>)rawhtml");
 }
 
 void MqttSettingsSection::save(const HttpFormParser& form) {

@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "http/HtmlChunkWriter.h"
 #include "preferences/PreferencesUpdater.h"
 
 void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
@@ -41,51 +42,51 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
     ntpTimeZone[sizeof(ntpTimeZone) - 1] = '\0';
   }
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <h3>)rawhtml");
-  sendChunk(req, Messages::ntpHeader(lang));
-  sendChunk(req, R"rawhtml(</h3>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpHeader(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h3>
       <label for="ntp_server1">)rawhtml");
-  sendChunk(req, Messages::ntpServer1Label(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpServer1Label(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
 
-  sendValue(req, ntpServer1);
-  sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendEscaped(req, ntpServer1);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_server2">)rawhtml");
-  sendChunk(req, Messages::ntpServer2Label(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpServer2Label(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
 
-  sendValue(req, ntpServer2);
-  sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendEscaped(req, ntpServer2);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_server3">)rawhtml");
-  sendChunk(req, Messages::ntpServer3Label(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpServer3Label(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
 
-  sendValue(req, ntpServer3);
-  sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendEscaped(req, ntpServer3);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_timezone">)rawhtml");
-  sendChunk(req, Messages::ntpTimezoneLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpTimezoneLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
-  sendValue(req, ntpTimeZone);
-  sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendEscaped(req, ntpTimeZone);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_sync_interval">)rawhtml");
-  sendChunk(req, Messages::ntpSyncIntervalLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::ntpSyncIntervalLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="ntp_sync_interval" name="ntp_sync_interval" min="1" value=")rawhtml");
 
   char numBuf[16];
   snprintf(numBuf, sizeof(numBuf), "%u", ntpSyncInterval);
-  sendChunk(req, numBuf);
-  sendChunk(req, R"rawhtml(" required>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>)rawhtml");
 }
 
 void NtpSettingsSection::save(const HttpFormParser& form) {

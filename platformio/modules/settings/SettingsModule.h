@@ -52,9 +52,7 @@ private:
 
   Language getLanguage();
   void beginHtmlResponse(httpd_req_t* req);
-  void sendChunk(httpd_req_t* req, const char* str);
   void endHtmlResponse(httpd_req_t* req);
-  void sendValue(httpd_req_t* req, const char* value);
   void sendDeviceName(httpd_req_t* req);
   void sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart);
   esp_err_t sendRestartWaitPage(httpd_req_t* req, const char* title, const char* text, const char* targetUrl);

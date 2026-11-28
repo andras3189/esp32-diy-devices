@@ -89,16 +89,8 @@ void SettingsModule::beginHtmlResponse(httpd_req_t* req) {
   httpd_resp_set_hdr(req, "Connection", "close");
 }
 
-void SettingsModule::sendChunk(httpd_req_t* req, const char* str) {
-  HtmlChunkWriter::sendChunk(req, str);
-}
-
 void SettingsModule::endHtmlResponse(httpd_req_t* req) {
   httpd_resp_send_chunk(req, nullptr, 0);
-}
-
-void SettingsModule::sendValue(httpd_req_t* req, const char* value) {
-  HtmlChunkWriter::sendEscaped(req, value);
 }
 
 void SettingsModule::scheduleRestart() {
@@ -118,11 +110,11 @@ void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUr
   char bootIdHex[16];
   snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <script>
       var prevBoot = ')rawhtml");
-  sendChunk(req, bootIdHex);
-  sendChunk(req, R"rawhtml(';
+  HtmlChunkWriter::sendChunk(req, bootIdHex);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(';
       function waitReboot() {
         var xhr = new XMLHttpRequest();
         xhr.open('GET', '/ping?t=' + Date.now(), true);
@@ -130,8 +122,8 @@ void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUr
         xhr.onload = function() {
           if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
             window.location.replace(')rawhtml");
-  sendChunk(req, targetUrl);
-  sendChunk(req, R"rawhtml(');
+  HtmlChunkWriter::sendChunk(req, targetUrl);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(');
             return;
           }
           setTimeout(waitReboot, 1000);
@@ -141,28 +133,28 @@ void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUr
         xhr.send();
       })rawhtml");
   if (autoStart) {
-    sendChunk(req, "\n      setTimeout(waitReboot, 1500);");
+    HtmlChunkWriter::sendChunk(req, "\n      setTimeout(waitReboot, 1500);");
   }
-  sendChunk(req, "\n    </script>\n");
+  HtmlChunkWriter::sendChunk(req, "\n    </script>\n");
 }
 
 esp_err_t SettingsModule::sendRestartWaitPage(
   httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div style="text-align:center;">
       <h2>)rawhtml");
-  sendChunk(req, title);
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, title);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <p>)rawhtml");
-  sendChunk(req, text);
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, text);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     </div>)rawhtml");
   sendRebootPollScript(req, targetUrl, true);
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -187,19 +179,19 @@ void SettingsModule::sendDeviceName(httpd_req_t* req) {
     }
   }
 
-  sendChunk(req, R"rawhtml(<div class="device-name">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(<div class="device-name">)rawhtml");
   if (deviceName[0] != '\0') {
-    sendValue(req, deviceName);
+    HtmlChunkWriter::sendEscaped(req, deviceName);
 #ifdef DEVICE_MODEL
-    sendChunk(req, " | ");
-    sendValue(req, DEVICE_MODEL);
+    HtmlChunkWriter::sendChunk(req, " | ");
+    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
 #endif
   } else {
 #ifdef DEVICE_MODEL
-    sendValue(req, DEVICE_MODEL);
+    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
 #endif
   }
-  sendChunk(req, R"rawhtml(</div>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</div>)rawhtml");
 }
 
 void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
@@ -318,57 +310,57 @@ esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div id="menuContent">
     <h2>)rawhtml");
-  sendChunk(req, Messages::deviceMenuTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::deviceMenuTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <a class="btn" href="/info">)rawhtml");
-  sendChunk(req, Messages::infoBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::infoBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <a class="btn" href="/settings">)rawhtml");
-  sendChunk(req, Messages::settingsBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::settingsBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <a class="btn" href="/update">)rawhtml");
-  sendChunk(req, Messages::otaBtn(lang));
-  sendChunk(req, R"rawhtml(</a>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::otaBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>)rawhtml");
 #ifdef DOCUMENTATION_URL
   char docUrl[256];
   getDocumentationUrl(docUrl, sizeof(docUrl), lang);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <a class="btn" href=")rawhtml");
-  sendChunk(req, docUrl);
-  sendChunk(req, R"rawhtml(" target="_blank" rel="noopener noreferrer">)rawhtml");
-  sendChunk(req, Messages::documentationBtn(lang));
-  sendChunk(req, R"rawhtml(</a>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, docUrl);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(" target="_blank" rel="noopener noreferrer">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::documentationBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>)rawhtml");
 #endif
-  sendChunk(req, R"rawhtml(<a class="btn-secondary" href="/factory-reset">)rawhtml");
-  sendChunk(req, Messages::factoryResetBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(<a class="btn-secondary" href="/factory-reset">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <form id="restartForm" action="/restart" method="POST">
       <button type="button" class="btn-secondary" onclick="if(confirm(')rawhtml");
-  sendChunk(req, Messages::restartConfirmQuestion(lang));
-  sendChunk(req, R"rawhtml(')){)rawhtml"
+  HtmlChunkWriter::sendChunk(req, Messages::restartConfirmQuestion(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(')){)rawhtml"
                  R"rawhtml(document.getElementById('menuContent').style.display='none';)rawhtml"
                  R"rawhtml(document.getElementById('restartingMsg').style.display='block';)rawhtml"
                  R"rawhtml(document.getElementById('restartForm').submit();}">)rawhtml");
-  sendChunk(req, Messages::restartDeviceBtn(lang));
-  sendChunk(req, R"rawhtml(</button>
+  HtmlChunkWriter::sendChunk(req, Messages::restartDeviceBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</button>
     </form>
     </div>
     <div id="restartingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  sendChunk(req, Messages::restartingMsgTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>
+  HtmlChunkWriter::sendChunk(req, Messages::restartingMsgTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>
       <p>)rawhtml");
-  sendChunk(req, Messages::restartingMsgText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::restartingMsgText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     </div>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -377,12 +369,12 @@ esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  sendChunk(req, Messages::infoPageTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::infoPageTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
 
   for (size_t i = 0; i < _infoSectionCount; ++i) {
@@ -391,16 +383,16 @@ esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
     }
   }
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <a class="btn" href="/info">)rawhtml");
-  sendChunk(req, Messages::refreshBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::refreshBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <a class="btn-secondary" href="/">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
 
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -419,39 +411,39 @@ esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
   }
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div id="settingsForm">
     <h2>)rawhtml");
-  sendChunk(req, Messages::deviceSetupTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::deviceSetupTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <form action="/save" method="POST" onsubmit=")rawhtml"
                  R"rawhtml(document.getElementById('settingsForm').style.display='none';)rawhtml"
                  R"rawhtml(document.getElementById('savingMsg').style.display='block';">
       <label for="sys_name">)rawhtml");
-  sendChunk(req, Messages::deviceNameLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::deviceNameLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="text" id="sys_name" name="sys_name" value=")rawhtml");
-  sendValue(req, deviceName);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendEscaped(req, deviceName);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="sys_lang">)rawhtml");
 
-  sendChunk(req, Messages::languageLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::languageLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <select id="sys_lang" name="sys_lang">
         <option value="0")rawhtml");
   if (lang == Language::EN) {
-    sendChunk(req, " selected");
+    HtmlChunkWriter::sendChunk(req, " selected");
   }
-  sendChunk(req, R"rawhtml(>English</option>
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(>English</option>
         <option value="1")rawhtml");
   if (lang == Language::HU) {
-    sendChunk(req, " selected");
+    HtmlChunkWriter::sendChunk(req, " selected");
   }
-  sendChunk(req, R"rawhtml(>Magyar</option>
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(>Magyar</option>
       </select>)rawhtml");
 
   for (size_t i = 0; i < _sectionCount; ++i) {
@@ -460,26 +452,26 @@ esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
     }
   }
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
 
       <button type="submit">)rawhtml");
-  sendChunk(req, Messages::saveAndRestartBtn(lang));
-  sendChunk(req, R"rawhtml(</button>
+  HtmlChunkWriter::sendChunk(req, Messages::saveAndRestartBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</button>
     </form>
     <a class="btn-secondary" href="/">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     </div>
     <div id="savingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  sendChunk(req, Messages::savingMsgTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>
+  HtmlChunkWriter::sendChunk(req, Messages::savingMsgTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>
       <p>)rawhtml");
-  sendChunk(req, Messages::savingMsgText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::savingMsgText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     </div>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -544,24 +536,24 @@ esp_err_t SettingsModule::handleSaved(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  sendChunk(req, Messages::settingsSavedTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::settingsSavedTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  sendChunk(req, Messages::deviceRestartedText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::deviceRestartedText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     <a class="btn" href="/settings">)rawhtml");
-  sendChunk(req, Messages::refreshBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::refreshBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <a class="btn-secondary" href="/">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -570,28 +562,28 @@ esp_err_t SettingsModule::handleFactoryResetConfirm(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  sendChunk(req, Messages::factoryResetConfirmTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetConfirmTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  sendChunk(req, Messages::factoryResetConfirmText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetConfirmText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     <form id="factoryResetForm" action="/factory-reset" method="POST">
       <button type="button" class="btn-danger" onclick="if(confirm(')rawhtml");
-  sendChunk(req, Messages::factoryResetConfirmQuestion(lang));
-  sendChunk(req, R"rawhtml(')){document.getElementById('factoryResetForm').submit();}">)rawhtml");
-  sendChunk(req, Messages::factoryResetBtn(lang));
-  sendChunk(req, R"rawhtml(</button>
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetConfirmQuestion(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(')){document.getElementById('factoryResetForm').submit();}">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</button>
     </form>
     <a class="btn-secondary" href="/">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -601,21 +593,21 @@ esp_err_t SettingsModule::handleFactoryReset(httpd_req_t* req) {
   _factoryResetModule.factoryReset();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  sendChunk(req, Messages::factoryResetCompleteTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetCompleteTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  sendChunk(req, Messages::factoryResetCompleteText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetCompleteText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     <p>)rawhtml");
-  sendChunk(req, Messages::factoryResetApNotice(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::factoryResetApNotice(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
 
   scheduleRestart();
@@ -634,18 +626,18 @@ esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  sendChunk(req, Messages::deviceRestartedTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::deviceRestartedTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <a class="btn-secondary" href="/">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }
@@ -654,63 +646,63 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   Language lang = getLanguage();
 
   beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
 
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div id="updateContent">
       <h2>)rawhtml");
-  sendChunk(req, Messages::otaPageTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::otaPageTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <form id="uploadForm" onsubmit="uploadOta(event)">
         <label>)rawhtml");
-  sendChunk(req, Messages::otaSelectFileLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::otaSelectFileLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
         <input type="file" id="otaFile" name="update" accept=".bin" required style="margin-bottom: 16px;">
         <button type="submit" class="btn">)rawhtml");
-  sendChunk(req, Messages::otaUploadBtn(lang));
-  sendChunk(req, R"rawhtml(</button>
+  HtmlChunkWriter::sendChunk(req, Messages::otaUploadBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</button>
       </form>
       <a class="btn-secondary" href="/" style="margin-top: 12px;">)rawhtml");
-  sendChunk(req, Messages::backToMenuBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     </div>
     <div id="uploadingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  sendChunk(req, Messages::otaUpdatingTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::otaUpdatingTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <p>)rawhtml");
-  sendChunk(req, Messages::otaUpdatingText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::otaUpdatingText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     </div>
     <div id="otaSuccessMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  sendChunk(req, Messages::otaSuccessTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::otaSuccessTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <p>)rawhtml");
-  sendChunk(req, Messages::otaSuccessText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::otaSuccessText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
     </div>
     <div id="otaFailedMsg" style="display:none;text-align:center;">
       <h2 style="color:#e74c3c;">)rawhtml");
-  sendChunk(req, Messages::otaFailedTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::otaFailedTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
       <p>)rawhtml");
-  sendChunk(req, Messages::otaFailedText(lang));
-  sendChunk(req, R"rawhtml(</p>
+  HtmlChunkWriter::sendChunk(req, Messages::otaFailedText(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
       <a class="btn" href="/update">)rawhtml");
-  sendChunk(req, Messages::otaTryAgainBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
+  HtmlChunkWriter::sendChunk(req, Messages::otaTryAgainBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     </div>)rawhtml");
   sendRebootPollScript(req, "/", false);
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <script>
       async function uploadOta(e) {
         e.preventDefault();
@@ -739,7 +731,7 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
     </script>
 )rawhtml");
 
-  sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   endHtmlResponse(req);
   return ESP_OK;
 }

@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "http/HtmlChunkWriter.h"
 #include "preferences/PreferencesUpdater.h"
 
 void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
@@ -19,28 +20,28 @@ void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   _preferences.end();
 
   char numBuf[16];
-  sendChunk(req, R"rawhtml(
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
 
       <h3>)rawhtml");
-  sendChunk(req, Messages::audioHeader(lang));
-  sendChunk(req, R"rawhtml(</h3>
+  HtmlChunkWriter::sendChunk(req, Messages::audioHeader(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h3>
       <label for="audio_file_prebuffer_size">)rawhtml");
-  sendChunk(req, Messages::audioFilePrebufferSizeLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::audioFilePrebufferSizeLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferMs);
-  sendChunk(req, numBuf);
-  sendChunk(req, R"rawhtml(">
+  HtmlChunkWriter::sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="audio_host_prebuffer_size">)rawhtml");
-  sendChunk(req, Messages::audioHostPrebufferSizeLabel(lang));
-  sendChunk(req, R"rawhtml(</label>
+  HtmlChunkWriter::sendChunk(req, Messages::audioHostPrebufferSizeLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferMs);
-  sendChunk(req, numBuf);
-  sendChunk(req, R"rawhtml(">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, numBuf);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">)rawhtml");
 }
 
 void AudioSettingsSection::save(const HttpFormParser& form) {
