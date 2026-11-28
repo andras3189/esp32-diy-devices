@@ -1,5 +1,6 @@
 #include "http/HttpFormParser.h"
 
+#include <Arduino.h>
 #include <string.h>
 
 size_t HttpFormParser::parse(char* body) {
@@ -25,6 +26,9 @@ size_t HttpFormParser::parse(char* body) {
 
     cursor = (nextAmp != nullptr) ? (nextAmp + 1) : nullptr;
   }
+  if (cursor != nullptr && *cursor != '\0') {
+    Serial.println("HttpFormParser: MAX_FORM_FIELDS reached, form truncated!");
+  }
   return _count;
 }
 
@@ -44,19 +48,6 @@ const char* HttpFormParser::getArg(const char* key) const {
     }
   }
   return "";
-}
-
-int HttpFormParser::hexDigitToInt(char c) {
-  if (c >= '0' && c <= '9') {
-    return c - '0';
-  }
-  if (c >= 'a' && c <= 'f') {
-    return c - 'a' + 10;
-  }
-  if (c >= 'A' && c <= 'F') {
-    return c - 'A' + 10;
-  }
-  return -1;
 }
 
 void HttpFormParser::urlDecodeInPlace(char* str) {
@@ -80,4 +71,17 @@ void HttpFormParser::urlDecodeInPlace(char* str) {
     }
   }
   *dst = '\0';
+}
+
+int HttpFormParser::hexDigitToInt(char c) {
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  if (c >= 'A' && c <= 'F') {
+    return c - 'A' + 10;
+  }
+  return -1;
 }

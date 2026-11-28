@@ -2,9 +2,13 @@
 
 #include <stddef.h>
 
+#ifndef HTTP_MAX_FORM_FIELDS
+#define HTTP_MAX_FORM_FIELDS 64
+#endif
+
 class HttpFormParser {
 public:
-  static constexpr size_t MAX_FORM_FIELDS = 32;
+  static constexpr size_t MAX_FORM_FIELDS = HTTP_MAX_FORM_FIELDS;
 
   struct FormField {
     const char* key;
