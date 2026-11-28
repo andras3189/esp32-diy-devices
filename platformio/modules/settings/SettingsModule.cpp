@@ -1334,6 +1334,8 @@ esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   Language lang = getLanguage();
+  char bootIdHex[16];
+  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
 
   beginHtmlResponse(req);
   sendChunk(req, PAGE_HEAD);
@@ -1368,7 +1370,48 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   sendChunk(req, Messages::otaUpdatingText(lang));
   sendChunk(req, R"rawhtml(</p>
     </div>
+    <div id="otaSuccessMsg" style="display:none;text-align:center;">
+      <h2>)rawhtml");
+  sendChunk(req, Messages::otaSuccessTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+      <p>)rawhtml");
+  sendChunk(req, Messages::otaSuccessText(lang));
+  sendChunk(req, R"rawhtml(</p>
+    </div>
+    <div id="otaFailedMsg" style="display:none;text-align:center;">
+      <h2 style="color:#e74c3c;">)rawhtml");
+  sendChunk(req, Messages::otaFailedTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+      <p>)rawhtml");
+  sendChunk(req, Messages::otaFailedText(lang));
+  sendChunk(req, R"rawhtml(</p>
+      <a class="btn" href="/update">)rawhtml");
+  sendChunk(req, Messages::otaTryAgainBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
+    </div>
     <script>
+      var prevBoot = ')rawhtml");
+  sendChunk(req, bootIdHex);
+  sendChunk(req, R"rawhtml(';
+      function waitReboot() {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '/ping?t=' + Date.now(), true);
+        xhr.timeout = 1000;
+        xhr.onload = function() {
+          if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
+            window.location.replace('/');
+            return;
+          }
+          setTimeout(waitReboot, 1000);
+        };
+        xhr.onerror = function() { setTimeout(waitReboot, 1000); };
+        xhr.ontimeout = function() { setTimeout(waitReboot, 1000); };
+        xhr.send();
+      }
       async function uploadOta(e) {
         e.preventDefault();
         var f = document.getElementById('otaFile').files[0];
@@ -1381,14 +1424,16 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
             headers: { 'Content-Type': 'application/octet-stream' },
             body: f
           });
-          var html = await r.text();
-          document.open();
-          document.write(html);
-          document.close();
+          document.getElementById('uploadingMsg').style.display = 'none';
+          if (r.ok) {
+            document.getElementById('otaSuccessMsg').style.display = 'block';
+            setTimeout(waitReboot, 1500);
+          } else {
+            document.getElementById('otaFailedMsg').style.display = 'block';
+          }
         } catch (err) {
           document.getElementById('uploadingMsg').style.display = 'none';
-          document.getElementById('updateContent').style.display = 'block';
-          alert('OTA upload failed: ' + err);
+          document.getElementById('otaFailedMsg').style.display = 'block';
         }
       }
     </script>
@@ -1445,36 +1490,17 @@ esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
     }
   }
 
-  return handleUpdateResponse(req, ok && !Update.hasError());
-}
-
-esp_err_t SettingsModule::handleUpdateResponse(httpd_req_t* req, bool success) {
-  Language lang = getLanguage();
-
+  bool success = ok && !Update.hasError();
+  httpd_resp_set_type(req, "text/plain");
+  httpd_resp_set_hdr(req, "Connection", "close");
   if (success) {
-    esp_err_t res = sendRestartWaitPage(req, Messages::otaSuccessTitle(lang), Messages::otaSuccessText(lang), "/");
+    esp_err_t res = httpd_resp_send(req, "OK", HTTPD_RESP_USE_STRLEN);
     scheduleRestart();
     return res;
   }
 
-  beginHtmlResponse(req);
-  sendChunk(req, PAGE_HEAD);
-  sendChunk(req, R"rawhtml(
-    <h2 style="color:#e74c3c;">)rawhtml");
-  sendChunk(req, Messages::otaFailedTitle(lang));
-  sendChunk(req, R"rawhtml(</h2>)rawhtml");
-  sendDeviceName(req);
-  sendChunk(req, R"rawhtml(
-    <p>)rawhtml");
-  sendChunk(req, Messages::otaFailedText(lang));
-  sendChunk(req, R"rawhtml(</p>
-    <a class="btn" href="/update">)rawhtml");
-  sendChunk(req, Messages::otaTryAgainBtn(lang));
-  sendChunk(req, R"rawhtml(</a>
-)rawhtml");
-  sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
-  return ESP_OK;
+  httpd_resp_set_status(req, "500 Internal Server Error");
+  return httpd_resp_send(req, "FAIL", HTTPD_RESP_USE_STRLEN);
 }
 
 esp_err_t SettingsModule::handlePing(httpd_req_t* req) {

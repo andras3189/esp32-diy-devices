@@ -70,7 +70,6 @@ private:
   esp_err_t handleRestarted(httpd_req_t* req);
   esp_err_t handleUpdateForm(httpd_req_t* req);
   esp_err_t handleUpdateUpload(httpd_req_t* req);
-  esp_err_t handleUpdateResponse(httpd_req_t* req, bool success);
   esp_err_t handlePing(httpd_req_t* req);
   esp_err_t handleFavicon(httpd_req_t* req);
   esp_err_t handleNotFound(httpd_req_t* req);
