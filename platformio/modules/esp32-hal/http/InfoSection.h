@@ -21,7 +21,7 @@ protected:
     HtmlChunkWriter::sendChunk(req, R"rawhtml(<div class="info-row"><span class="info-label">)rawhtml");
     HtmlChunkWriter::sendChunk(req, label);
     HtmlChunkWriter::sendChunk(req, R"rawhtml(</span><span class="info-val">)rawhtml");
-    HtmlChunkWriter::sendChunk(req, val);
+    HtmlChunkWriter::sendEscaped(req, val);
     HtmlChunkWriter::sendChunk(req, R"rawhtml(</span></div>)rawhtml");
   }
 };

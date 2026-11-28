@@ -36,7 +36,7 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
   if (isnan(chipTemp) || chipTemp < -40.0f || chipTemp > 150.0f) {
     sendRow(req, Messages::chipTempLabel(lang), "N/A");
   } else {
-    snprintf(buf, sizeof(buf), "%.1f &deg;C", chipTemp);
+    snprintf(buf, sizeof(buf), "%.1f °C", chipTemp);
     sendRow(req, Messages::chipTempLabel(lang), buf);
   }
 
