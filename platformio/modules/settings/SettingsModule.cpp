@@ -1,8 +1,9 @@
 #include "SettingsModule.h"
 #include <LittleFS.h>
-#include <nvs_flash.h>
 #include <WiFi.h>
+#include <esp_random.h>
 #include <esp_system.h>
+#include <nvs_flash.h>
 
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
 <html>
@@ -11,22 +12,41 @@ static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Device Settings</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px; }
-    .card { background-color: #1e1e1e; max-width: 450px; margin: 0 auto; padding: 24px; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); }
-    .device-name { text-align: center; color: #90caf9; font-size: 14px; font-weight: 500; margin-top: -6px; margin-bottom: 18px; word-break: break-all; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #121212; color: #e0e0e0; margin: 0; padding: 20px;
+    }
+    .card {
+      background-color: #1e1e1e; max-width: 450px; margin: 0 auto; padding: 24px;
+      border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+    }
+    .device-name {
+      text-align: center; color: #90caf9; font-size: 14px; font-weight: 500;
+      margin-top: -6px; margin-bottom: 18px; word-break: break-all;
+    }
     h2 { color: #4caf50; margin-top: 0; text-align: center; }
     h3 { color: #90caf9; border-bottom: 1px solid #333; padding-bottom: 6px; margin-top: 20px; }
     label { display: block; margin: 10px 0 4px 0; font-size: 14px; color: #b0bec5; }
-    input[type=text], input[type=password], input[type=number], select { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333; background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px; }
+    input[type=text], input[type=password], input[type=number], select {
+      width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #333;
+      background-color: #2c2c2c; color: #fff; box-sizing: border-box; font-size: 14px;
+    }
     input:focus, select:focus { outline: none; border-color: #4caf50; }
-    button, a.btn, a.btn-secondary, a.btn-danger { display: block; width: 100%; padding: 12px; margin-top: 16px; border: none; border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; color: #fff; }
+    button, a.btn, a.btn-secondary, a.btn-danger {
+      display: block; width: 100%; padding: 12px; margin-top: 16px; border: none;
+      border-radius: 6px; font-size: 16px; font-weight: bold; cursor: pointer;
+      text-align: center; text-decoration: none; box-sizing: border-box; color: #fff;
+    }
     button, a.btn { background-color: #4caf50; }
     button:hover, a.btn:hover { background-color: #45a049; }
     button.btn-secondary, a.btn-secondary { background-color: #555; }
     button.btn-secondary:hover, a.btn-secondary:hover { background-color: #666; }
     button.btn-danger, a.btn-danger { background-color: #c0392b; }
     button.btn-danger:hover, a.btn-danger:hover { background-color: #a93226; }
-    .info-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid #2a2a2a; font-size: 14px; align-items: center; }
+    .info-row {
+      display: flex; justify-content: space-between; padding: 6px 0;
+      border-bottom: 1px solid #2a2a2a; font-size: 14px; align-items: center;
+    }
     .info-label { color: #b0bec5; font-weight: normal; }
     .info-val { color: #fff; font-weight: 500; text-align: right; word-break: break-all; }
   </style>
@@ -41,8 +61,44 @@ static const char* PAGE_FOOTER = R"rawhtml(
 </html>
 )rawhtml";
 
+static int hexDigitToInt(char c) {
+  if (c >= '0' && c <= '9') {
+    return c - '0';
+  }
+  if (c >= 'a' && c <= 'f') {
+    return c - 'a' + 10;
+  }
+  if (c >= 'A' && c <= 'F') {
+    return c - 'A' + 10;
+  }
+  return -1;
+}
+
+static void urlDecodeInPlace(char* str) {
+  char* src = str;
+  char* dst = str;
+  while (*src != '\0') {
+    if (*src == '+') {
+      *dst++ = ' ';
+      src++;
+    } else if (*src == '%' && src[1] != '\0' && src[2] != '\0') {
+      int hi = hexDigitToInt(src[1]);
+      int lo = hexDigitToInt(src[2]);
+      if (hi >= 0 && lo >= 0) {
+        *dst++ = static_cast<char>((hi << 4) | lo);
+        src += 3;
+      } else {
+        *dst++ = *src++;
+      }
+    } else {
+      *dst++ = *src++;
+    }
+  }
+  *dst = '\0';
+}
+
 SettingsModule::SettingsModule(FactoryResetModule& factoryResetModule)
-  : _server(80), _factoryResetModule(factoryResetModule) {}
+  : _factoryResetModule(factoryResetModule) {}
 
 Language SettingsModule::getLanguage() {
   _preferences.begin("sys", true);
@@ -51,7 +107,88 @@ Language SettingsModule::getLanguage() {
   return static_cast<Language>(lang);
 }
 
-void SettingsModule::sendDeviceName() {
+void SettingsModule::beginHtmlResponse(httpd_req_t* req) {
+  httpd_resp_set_type(req, "text/html; charset=utf-8");
+  httpd_resp_set_hdr(req, "Connection", "close");
+}
+
+void SettingsModule::sendChunk(httpd_req_t* req, const char* str) {
+  if (str != nullptr && str[0] != '\0') {
+    httpd_resp_sendstr_chunk(req, str);
+  }
+}
+
+void SettingsModule::endHtmlResponse(httpd_req_t* req) {
+  httpd_resp_send_chunk(req, nullptr, 0);
+}
+
+void SettingsModule::sendValue(httpd_req_t* req, const char* value) {
+  sendChunk(req, value);
+}
+
+void SettingsModule::scheduleRestart() {
+  if (_restartTimer == nullptr) {
+    esp_timer_create_args_t timerArgs = {};
+    timerArgs.callback = [](void*) { ESP.restart(); };
+    timerArgs.name = "settings_restart";
+    esp_timer_create(&timerArgs, &_restartTimer);
+  }
+  if (_restartTimer != nullptr) {
+    esp_timer_stop(_restartTimer);
+    esp_timer_start_once(_restartTimer, RESTART_DELAY_US);
+  }
+}
+
+esp_err_t SettingsModule::sendRestartWaitPage(
+  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
+  char bootIdHex[16];
+  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
+
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
+    <div style="text-align:center;">
+      <h2>)rawhtml");
+  sendChunk(req, title);
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+      <p>)rawhtml");
+  sendChunk(req, text);
+  sendChunk(req, R"rawhtml(</p>
+    </div>
+    <script>
+      (function() {
+        var prevBoot = ')rawhtml");
+  sendChunk(req, bootIdHex);
+  sendChunk(req, R"rawhtml(';
+        function poll() {
+          var xhr = new XMLHttpRequest();
+          xhr.open('GET', '/ping?t=' + Date.now(), true);
+          xhr.timeout = 1000;
+          xhr.onload = function() {
+            if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
+              window.location.replace(')rawhtml");
+  sendChunk(req, targetUrl);
+  sendChunk(req, R"rawhtml(');
+              return;
+            }
+            setTimeout(poll, 1000);
+          };
+          xhr.onerror = function() { setTimeout(poll, 1000); };
+          xhr.ontimeout = function() { setTimeout(poll, 1000); };
+          xhr.send();
+        }
+        setTimeout(poll, 1500);
+      })();
+    </script>
+)rawhtml");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
+}
+
+void SettingsModule::sendDeviceName(httpd_req_t* req) {
   char deviceName[65] = "";
   _preferences.begin("sys", true);
   size_t read = _preferences.getBytes("name", deviceName, sizeof(deviceName) - 1);
@@ -64,143 +201,228 @@ void SettingsModule::sendDeviceName() {
   }
 
   if (deviceName[0] == '\0') {
-    strncpy(deviceName, WiFi.getHostname(), sizeof(deviceName) - 1);
-    deviceName[sizeof(deviceName) - 1] = '\0';
+    const char* hostname = WiFi.getHostname();
+    if (hostname != nullptr) {
+      strncpy(deviceName, hostname, sizeof(deviceName) - 1);
+      deviceName[sizeof(deviceName) - 1] = '\0';
+    }
   }
 
-  _server.sendContent(R"rawhtml(<div class="device-name">)rawhtml");
+  sendChunk(req, R"rawhtml(<div class="device-name">)rawhtml");
   if (deviceName[0] != '\0') {
-    sendValue(deviceName);
+    sendValue(req, deviceName);
 #ifdef DEVICE_MODEL
-    _server.sendContent(" | ");
-    sendValue(DEVICE_MODEL);
+    sendChunk(req, " | ");
+    sendValue(req, DEVICE_MODEL);
 #endif
   } else {
 #ifdef DEVICE_MODEL
-    sendValue(DEVICE_MODEL);
+    sendValue(req, DEVICE_MODEL);
 #endif
   }
-  _server.sendContent(R"rawhtml(</div>)rawhtml");
+  sendChunk(req, R"rawhtml(</div>)rawhtml");
+}
+
+void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
+  httpd_uri_t route = {};
+  route.uri = uri;
+  route.method = method;
+  route.handler = handler;
+  route.user_ctx = this;
+  httpd_register_uri_handler(_server, &route);
+}
+
+esp_err_t SettingsModule::runLogged(
+  httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
+  unsigned long startMs = millis();
+  int fd = httpd_req_to_sockfd(req);
+  Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
+
+  esp_err_t res = (this->*handler)(req);
+
+  unsigned long endMs = millis();
+  Serial.printf("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
+  return res;
 }
 
 void SettingsModule::setup() {
-  _server.on("/", [this]() { runLogged("GET /", &SettingsModule::handleMenu); });
-  _server.on("/info", [this]() { runLogged("GET /info", &SettingsModule::handleInfo); });
-  _server.on("/settings", [this]() { runLogged("GET /settings", &SettingsModule::handleRoot); });
-  _server.on("/config", [this]() { runLogged("GET /config", &SettingsModule::handleRoot); });
-  _server.on("/save", HTTP_POST, [this]() { runLogged("POST /save", &SettingsModule::handleSave); });
-  _server.on("/saved", [this]() { runLogged("GET /saved", &SettingsModule::handleSaved); });
-  _server.on("/factory-reset", HTTP_GET, [this]() {
-    runLogged("GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
-  });
-  _server.on("/factory-reset", HTTP_POST, [this]() {
-    runLogged("POST /factory-reset", &SettingsModule::handleFactoryReset);
-  });
-  _server.on("/restart", HTTP_POST, [this]() { runLogged("POST /restart", &SettingsModule::handleRestart); });
-  _server.on("/restarted", [this]() { runLogged("GET /restarted", &SettingsModule::handleRestarted); });
-  _server.on("/update", HTTP_GET, [this]() { runLogged("GET /update", &SettingsModule::handleUpdateForm); });
-  _server.on(
-    "/update",
-    HTTP_POST,
-    [this]() { runLogged("POST /update", &SettingsModule::handleUpdateResponse); },
-    [this]() { handleUpdateUpload(); });
-  _server.on("/favicon.ico", [this]() { runLogged("GET /favicon.ico", &SettingsModule::handleFavicon); });
-  _server.onNotFound([this]() { runLogged("NOT_FOUND", &SettingsModule::handleNotFound); });
+  _bootId = esp_random();
 
-  _server.begin();
-  Serial.println("Settings WebServer started on port 80");
+  httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+  config.server_port = 80;
+  config.stack_size = 8192;
+  config.max_uri_handlers = 18;
+  config.max_open_sockets = 5;
+  config.lru_purge_enable = true;
+  config.recv_wait_timeout = 10;
+  config.send_wait_timeout = 10;
+  config.global_user_ctx = this;
+  config.global_user_ctx_free_fn = [](void*) {};
+  config.open_fn = [](httpd_handle_t, int sockfd) -> esp_err_t {
+    Serial.printf("[HTTP %lums] ACCEPT fd=%d\n", millis(), sockfd);
+    return ESP_OK;
+  };
+
+  if (httpd_start(&_server, &config) != ESP_OK) {
+    Serial.println("Failed to start Settings HTTP server on port 80");
+    return;
+  }
+
+  registerUri("/", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /", &SettingsModule::handleMenu);
+  });
+  registerUri("/info", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /info", &SettingsModule::handleInfo);
+  });
+  registerUri("/settings", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /settings", &SettingsModule::handleRoot);
+  });
+  registerUri("/config", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /config", &SettingsModule::handleRoot);
+  });
+  registerUri("/save", HTTP_POST, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "POST /save", &SettingsModule::handleSave);
+  });
+  registerUri("/saved", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /saved", &SettingsModule::handleSaved);
+  });
+  registerUri("/factory-reset", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
+  });
+  registerUri("/factory-reset", HTTP_POST, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "POST /factory-reset", &SettingsModule::handleFactoryReset);
+  });
+  registerUri("/restart", HTTP_POST, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "POST /restart", &SettingsModule::handleRestart);
+  });
+  registerUri("/restarted", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "GET /restarted", &SettingsModule::handleRestarted);
+  });
+  registerUri("/update", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "GET /update", &SettingsModule::handleUpdateForm);
+  });
+  registerUri("/update", HTTP_POST, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "POST /update", &SettingsModule::handleUpdateUpload);
+  });
+  registerUri("/favicon.ico", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->runLogged(req, "GET /favicon.ico", &SettingsModule::handleFavicon);
+  });
+  registerUri("/ping", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->handlePing(req);
+  });
+
+  httpd_register_err_handler(_server, HTTPD_404_NOT_FOUND, [](httpd_req_t* req, httpd_err_code_t) {
+    auto* self = static_cast<SettingsModule*>(httpd_get_global_user_ctx(req->handle));
+    return self->runLogged(req, "NOT_FOUND", &SettingsModule::handleNotFound);
+  });
+
+  Serial.println("Settings HTTP server started on port 80");
 }
 
-void SettingsModule::handleMenu() {
+void SettingsModule::loop() {}
+
+esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <div id="menuContent">
     <h2>)rawhtml");
-  _server.sendContent(Messages::deviceMenuTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::deviceMenuTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
     <a class="btn" href="/info">)rawhtml");
-  _server.sendContent(Messages::infoBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::infoBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     <a class="btn" href="/settings">)rawhtml");
-  _server.sendContent(Messages::settingsBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::settingsBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     <a class="btn" href="/update">)rawhtml");
-  _server.sendContent(Messages::otaBtn(lang));
-  _server.sendContent(R"rawhtml(</a>)rawhtml");
+  sendChunk(req, Messages::otaBtn(lang));
+  sendChunk(req, R"rawhtml(</a>)rawhtml");
 #ifdef DOCUMENTATION_URL
   char docUrl[256];
   getDocumentationUrl(docUrl, sizeof(docUrl), lang);
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
     <a class="btn" href=")rawhtml");
-  _server.sendContent(docUrl);
-  _server.sendContent(R"rawhtml(" target="_blank" rel="noopener noreferrer">)rawhtml");
-  _server.sendContent(Messages::documentationBtn(lang));
-  _server.sendContent(R"rawhtml(</a>)rawhtml");
+  sendChunk(req, docUrl);
+  sendChunk(req, R"rawhtml(" target="_blank" rel="noopener noreferrer">)rawhtml");
+  sendChunk(req, Messages::documentationBtn(lang));
+  sendChunk(req, R"rawhtml(</a>)rawhtml");
 #endif
-  _server.sendContent(R"rawhtml(<a class="btn-secondary" href="/factory-reset">)rawhtml");
-  _server.sendContent(Messages::factoryResetBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, R"rawhtml(<a class="btn-secondary" href="/factory-reset">)rawhtml");
+  sendChunk(req, Messages::factoryResetBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     <form id="restartForm" action="/restart" method="POST">
       <button type="button" class="btn-secondary" onclick="if(confirm(')rawhtml");
-  _server.sendContent(Messages::restartConfirmQuestion(lang));
-  _server.sendContent(R"rawhtml(')){document.getElementById('menuContent').style.display='none';document.getElementById('restartingMsg').style.display='block';document.getElementById('restartForm').submit();}">)rawhtml");
-  _server.sendContent(Messages::restartDeviceBtn(lang));
-  _server.sendContent(R"rawhtml(</button>
+  sendChunk(req, Messages::restartConfirmQuestion(lang));
+  sendChunk(req, R"rawhtml(')){)rawhtml"
+                 R"rawhtml(document.getElementById('menuContent').style.display='none';)rawhtml"
+                 R"rawhtml(document.getElementById('restartingMsg').style.display='block';)rawhtml"
+                 R"rawhtml(document.getElementById('restartForm').submit();}">)rawhtml");
+  sendChunk(req, Messages::restartDeviceBtn(lang));
+  sendChunk(req, R"rawhtml(</button>
     </form>
     </div>
     <div id="restartingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  _server.sendContent(Messages::restartingMsgTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  sendChunk(req, Messages::restartingMsgTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>
       <p>)rawhtml");
-  _server.sendContent(Messages::restartingMsgText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::restartingMsgText(lang));
+  sendChunk(req, R"rawhtml(</p>
     </div>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleInfo() {
+esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
 
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  _server.sendContent(Messages::infoPageTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
+  sendChunk(req, Messages::infoPageTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
 
-  auto sendRow = [this](const char* label, const char* val) {
-    _server.sendContent(R"rawhtml(<div class="info-row"><span class="info-label">)rawhtml");
-    _server.sendContent(label);
-    _server.sendContent(R"rawhtml(</span><span class="info-val">)rawhtml");
-    _server.sendContent(val);
-    _server.sendContent(R"rawhtml(</span></div>)rawhtml");
+  auto sendRow = [this, req](const char* label, const char* val) {
+    sendChunk(req, R"rawhtml(<div class="info-row"><span class="info-label">)rawhtml");
+    sendChunk(req, label);
+    sendChunk(req, R"rawhtml(</span><span class="info-val">)rawhtml");
+    sendChunk(req, val);
+    sendChunk(req, R"rawhtml(</span></div>)rawhtml");
   };
 
   char buf[128];
 
   // 1. System & CPU
-  _server.sendContent(R"rawhtml(<h3>)rawhtml");
-  _server.sendContent(Messages::systemCpuHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+  sendChunk(req, R"rawhtml(<h3>)rawhtml");
+  sendChunk(req, Messages::systemCpuHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>)rawhtml");
 
   char deviceNameInfo[65] = "";
   _preferences.begin("sys", true);
   size_t devNameReadInfo = _preferences.getBytes("name", deviceNameInfo, sizeof(deviceNameInfo) - 1);
   _preferences.end();
-  if (devNameReadInfo > 0) deviceNameInfo[devNameReadInfo] = '\0';
-  else deviceNameInfo[0] = '\0';
+  if (devNameReadInfo > 0) {
+    deviceNameInfo[devNameReadInfo] = '\0';
+  } else {
+    deviceNameInfo[0] = '\0';
+  }
 
   sendRow(Messages::deviceNameLabel(lang), deviceNameInfo[0] != '\0' ? deviceNameInfo : "N/A");
 #ifdef DEVICE_MODEL
@@ -260,9 +482,9 @@ void SettingsModule::handleInfo() {
   sendRow(Messages::cycleCountLabel(lang), buf);
 
   // 2. Memory (SRAM / Heap)
-  _server.sendContent(R"rawhtml(<h3>)rawhtml");
-  _server.sendContent(Messages::memoryHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+  sendChunk(req, R"rawhtml(<h3>)rawhtml");
+  sendChunk(req, Messages::memoryHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>)rawhtml");
 
   snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getHeapSize(), ESP.getHeapSize() / 1024.0);
   sendRow(Messages::totalHeapLabel(lang), buf);
@@ -277,9 +499,9 @@ void SettingsModule::handleInfo() {
   sendRow(Messages::maxAllocHeapLabel(lang), buf);
 
   // 3. PSRAM
-  _server.sendContent(R"rawhtml(<h3>)rawhtml");
-  _server.sendContent(Messages::psramHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+  sendChunk(req, R"rawhtml(<h3>)rawhtml");
+  sendChunk(req, Messages::psramHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>)rawhtml");
 
   if (psramFound()) {
     sendRow(Messages::psramStatusLabel(lang), Messages::presentText(lang));
@@ -300,9 +522,9 @@ void SettingsModule::handleInfo() {
   }
 
   // 4. Flash & Filesystem
-  _server.sendContent(R"rawhtml(<h3>)rawhtml");
-  _server.sendContent(Messages::flashFilesystemHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+  sendChunk(req, R"rawhtml(<h3>)rawhtml");
+  sendChunk(req, Messages::flashFilesystemHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>)rawhtml");
 
   snprintf(buf, sizeof(buf), "%.2f MB", ESP.getFlashChipSize() / (1024.0 * 1024.0));
   sendRow(Messages::flashSizeLabel(lang), buf);
@@ -339,15 +561,19 @@ void SettingsModule::handleInfo() {
   }
 
   // 5. Wi-Fi Information
-  _server.sendContent(R"rawhtml(<h3>)rawhtml");
-  _server.sendContent(Messages::wifiInfoHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>)rawhtml");
+  sendChunk(req, R"rawhtml(<h3>)rawhtml");
+  sendChunk(req, Messages::wifiInfoHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>)rawhtml");
 
   wifi_mode_t mode = WiFi.getMode();
   const char* modeText = (mode == WIFI_STA) ? "STA (Station)" :
                          (mode == WIFI_AP) ? "AP (Access Point)" :
                          (mode == WIFI_AP_STA) ? "AP + STA" : "OFF";
   sendRow(Messages::wifiModeLabel(lang), modeText);
+
+  auto formatIp = [](char* out, size_t outSize, const IPAddress& ip) {
+    snprintf(out, outSize, "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+  };
 
   if (mode == WIFI_STA || mode == WIFI_AP_STA) {
     bool connected = (WiFi.status() == WL_CONNECTED);
@@ -358,24 +584,33 @@ void SettingsModule::handleInfo() {
 
       int rssi = WiFi.RSSI();
       int quality = 0;
-      if (rssi <= -100) quality = 0;
-      else if (rssi >= -50) quality = 100;
-      else quality = 2 * (rssi + 100);
+      if (rssi <= -100) {
+        quality = 0;
+      } else if (rssi >= -50) {
+        quality = 100;
+      } else {
+        quality = 2 * (rssi + 100);
+      }
 
       snprintf(buf, sizeof(buf), "%d dBm (%d%%)", rssi, quality);
       sendRow(Messages::rssiLabel(lang), buf);
 
-      sendRow(Messages::ipAddressLabel(lang), WiFi.localIP().toString().c_str());
-      sendRow(Messages::subnetMaskLabel(lang), WiFi.subnetMask().toString().c_str());
-      sendRow(Messages::gatewayLabel(lang), WiFi.gatewayIP().toString().c_str());
+      formatIp(buf, sizeof(buf), WiFi.localIP());
+      sendRow(Messages::ipAddressLabel(lang), buf);
+      formatIp(buf, sizeof(buf), WiFi.subnetMask());
+      sendRow(Messages::subnetMaskLabel(lang), buf);
+      formatIp(buf, sizeof(buf), WiFi.gatewayIP());
+      sendRow(Messages::gatewayLabel(lang), buf);
 
       IPAddress dns1 = WiFi.dnsIP(0);
       if (dns1 != INADDR_NONE && dns1 != IPAddress(0, 0, 0, 0)) {
-        sendRow(Messages::dns1Label(lang), dns1.toString().c_str());
+        formatIp(buf, sizeof(buf), dns1);
+        sendRow(Messages::dns1Label(lang), buf);
       }
       IPAddress dns2 = WiFi.dnsIP(1);
       if (dns2 != INADDR_NONE && dns2 != IPAddress(0, 0, 0, 0)) {
-        sendRow(Messages::dns2Label(lang), dns2.toString().c_str());
+        formatIp(buf, sizeof(buf), dns2);
+        sendRow(Messages::dns2Label(lang), buf);
       }
 
       sendRow(Messages::macAddressLabel(lang), WiFi.macAddress().c_str());
@@ -390,104 +625,29 @@ void SettingsModule::handleInfo() {
 
   if (mode == WIFI_AP || mode == WIFI_AP_STA) {
     sendRow(Messages::wifiSsidLabel(lang), WiFi.softAPSSID().c_str());
-    sendRow(Messages::ipAddressLabel(lang), WiFi.softAPIP().toString().c_str());
+    formatIp(buf, sizeof(buf), WiFi.softAPIP());
+    sendRow(Messages::ipAddressLabel(lang), buf);
     sendRow(Messages::macAddressLabel(lang), WiFi.softAPmacAddress().c_str());
 
     snprintf(buf, sizeof(buf), "%u", WiFi.softAPgetStationNum());
     sendRow(Messages::connectedClientsLabel(lang), buf);
   }
 
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
     <a class="btn" href="/info">)rawhtml");
-  _server.sendContent(Messages::refreshBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::refreshBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     <a class="btn-secondary" href="/">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
 )rawhtml");
 
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::loop() {
-  unsigned long beforeHandleMs = millis();
-  _server.handleClient();
-  unsigned long now = millis();
-
-  auto client = _server.client();
-  int fd = client.fd();
-
-  if (fd >= 0) {
-    uint16_t port = client.remotePort();
-    if (_dbgClientFd != -1 && (fd != _dbgClientFd || port != _dbgClientPort)) {
-      logClientClosed(beforeHandleMs);
-    }
-    if (_dbgClientFd == -1) {
-      logClientAccepted(beforeHandleMs);
-    }
-  } else if (_dbgClientFd != -1) {
-    logClientClosed(now);
-  }
-}
-
-void SettingsModule::logClientAccepted(unsigned long now) {
-  auto client = _server.client();
-  _dbgClientFd = client.fd();
-  _dbgClientPort = client.remotePort();
-  _dbgAcceptMs = now;
-  _dbgHandlerEndMs = 0;
-  _dbgHandlerRan = false;
-  IPAddress ip = client.remoteIP();
-  Serial.printf(
-    "[HTTP %lums] ACCEPT %u.%u.%u.%u:%u (fd=%d)\n",
-    now, ip[0], ip[1], ip[2], ip[3], _dbgClientPort, _dbgClientFd);
-}
-
-void SettingsModule::logClientClosed(unsigned long now) {
-  if (!_dbgHandlerRan) {
-    Serial.printf(
-      "[HTTP %lums] CLOSE  port=%u fd=%d WITHOUT REQUEST! Held server for %lums\n",
-      now, _dbgClientPort, _dbgClientFd, now - _dbgAcceptMs);
-  } else {
-    Serial.printf(
-      "[HTTP %lums] CLOSE  port=%u fd=%d (wait_close=%lums, total=%lums)\n",
-      now, _dbgClientPort, _dbgClientFd, now - _dbgHandlerEndMs, now - _dbgAcceptMs);
-  }
-  _dbgClientFd = -1;
-  _dbgClientPort = 0;
-}
-
-void SettingsModule::runLogged(const char* label, void (SettingsModule::*handler)()) {
-  unsigned long startMs = millis();
-  auto client = _server.client();
-  int fd = client.fd();
-
-  if (fd >= 0) {
-    uint16_t port = client.remotePort();
-    if (_dbgClientFd != -1 && (fd != _dbgClientFd || port != _dbgClientPort)) {
-      logClientClosed(startMs);
-    }
-    if (_dbgClientFd == -1) {
-      logClientAccepted(startMs);
-    }
-  }
-
-  Serial.printf(
-    "[HTTP %lums] START  %s (port=%u, wait_read=%lums)\n",
-    startMs, label, _dbgClientPort, startMs - _dbgAcceptMs);
-
-  (this->*handler)();
-
-  unsigned long endMs = millis();
-  _dbgHandlerEndMs = endMs;
-  _dbgHandlerRan = true;
-  Serial.printf(
-    "[HTTP %lums] END    %s (port=%u, handler_took=%lums)\n",
-    endMs, label, _dbgClientPort, endMs - startMs);
-}
-
-void SettingsModule::handleRoot() {
+esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
   Language lang = getLanguage();
 
   char deviceName[65] = "";
@@ -591,347 +751,463 @@ void SettingsModule::handleRoot() {
     }
   }
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <div id="settingsForm">
     <h2>)rawhtml");
-  _server.sendContent(Messages::deviceSetupTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
-    <form action="/save" method="POST" onsubmit="document.getElementById('settingsForm').style.display='none';document.getElementById('savingMsg').style.display='block';">
+  sendChunk(req, Messages::deviceSetupTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+    <form action="/save" method="POST" onsubmit=")rawhtml"
+                 R"rawhtml(document.getElementById('settingsForm').style.display='none';)rawhtml"
+                 R"rawhtml(document.getElementById('savingMsg').style.display='block';">
       <label for="sys_name">)rawhtml");
-  _server.sendContent(Messages::deviceNameLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::deviceNameLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="sys_name" name="sys_name" value=")rawhtml");
-  sendValue(deviceName);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, deviceName);
+  sendChunk(req, R"rawhtml(">
 
       <label for="sys_lang">)rawhtml");
 
-  _server.sendContent(Messages::languageLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::languageLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <select id="sys_lang" name="sys_lang">
         <option value="0")rawhtml");
-  if (lang == Language::EN) _server.sendContent(" selected");
-  _server.sendContent(R"rawhtml(>English</option>
+  if (lang == Language::EN) {
+    sendChunk(req, " selected");
+  }
+  sendChunk(req, R"rawhtml(>English</option>
         <option value="1")rawhtml");
-  if (lang == Language::HU) _server.sendContent(" selected");
-  _server.sendContent(R"rawhtml(>Magyar</option>
+  if (lang == Language::HU) {
+    sendChunk(req, " selected");
+  }
+  sendChunk(req, R"rawhtml(>Magyar</option>
       </select>
 
       <h3>)rawhtml");
-  _server.sendContent(Messages::wifiHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>
+  sendChunk(req, Messages::wifiHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
       <label for="wifi_ssid">)rawhtml");
-  _server.sendContent(Messages::wifiSsidLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::wifiSsidLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="wifi_ssid" name="wifi_ssid" value=")rawhtml");
 
-  sendValue(wifiSsid);
-  _server.sendContent(R"rawhtml(" required>
+  sendValue(req, wifiSsid);
+  sendChunk(req, R"rawhtml(" required>
 
       <label for="wifi_pw">)rawhtml");
-  _server.sendContent(Messages::wifiPwLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::wifiPwLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
-  sendValue(strlen(wifiPw) > 0 ? "********" : "");
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, strlen(wifiPw) > 0 ? "********" : "");
+  sendChunk(req, R"rawhtml(">
 
       <h3>)rawhtml");
-  _server.sendContent(Messages::mqttHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>
+  sendChunk(req, Messages::mqttHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_active" value="1")rawhtml");
 
-  if (active) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> )rawhtml");
-  _server.sendContent(Messages::mqttActiveLabel(lang));
-  _server.sendContent(R"rawhtml(
+  if (active) {
+    sendChunk(req, " checked");
+  }
+  sendChunk(req, R"rawhtml(> )rawhtml");
+  sendChunk(req, Messages::mqttActiveLabel(lang));
+  sendChunk(req, R"rawhtml(
       </label>
 
       <label for="mqtt_broker">)rawhtml");
-  _server.sendContent(Messages::mqttBrokerLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttBrokerLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_broker" name="mqtt_broker" value=")rawhtml");
 
-  sendValue(mqttBroker);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, mqttBroker);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_port">)rawhtml");
-  _server.sendContent(Messages::mqttPortLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttPortLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_port" name="mqtt_port" value=")rawhtml");
 
   char numBuf[16];
   snprintf(numBuf, sizeof(numBuf), "%d", mqttPort);
-  _server.sendContent(numBuf);
+  sendChunk(req, numBuf);
 
-  _server.sendContent(R"rawhtml(">
+  sendChunk(req, R"rawhtml(">
 
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_ssl" value="1")rawhtml");
 
-  if (mqttSsl) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> )rawhtml");
-  _server.sendContent(Messages::mqttSslLabel(lang));
-  _server.sendContent(R"rawhtml(
+  if (mqttSsl) {
+    sendChunk(req, " checked");
+  }
+  sendChunk(req, R"rawhtml(> )rawhtml");
+  sendChunk(req, Messages::mqttSslLabel(lang));
+  sendChunk(req, R"rawhtml(
       </label>
 
       <label style="display:flex;align-items:center;gap:8px;">
         <input type="checkbox" name="mqtt_ssl_insecure" value="1")rawhtml");
 
-  if (mqttSslInsecure) _server.sendContent(" checked");
-  _server.sendContent(R"rawhtml(> )rawhtml");
-  _server.sendContent(Messages::mqttSslInsecureLabel(lang));
-  _server.sendContent(R"rawhtml(
+  if (mqttSslInsecure) {
+    sendChunk(req, " checked");
+  }
+  sendChunk(req, R"rawhtml(> )rawhtml");
+  sendChunk(req, Messages::mqttSslInsecureLabel(lang));
+  sendChunk(req, R"rawhtml(
       </label>
 
       <label for="mqtt_basetopic">)rawhtml");
-  _server.sendContent(Messages::mqttBaseTopicLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttBaseTopicLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_basetopic" name="mqtt_basetopic" value=")rawhtml");
 
-  sendValue(mqttBaseTopic);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, mqttBaseTopic);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_commonbasetopic">)rawhtml");
-  _server.sendContent(Messages::mqttCommonBaseTopicLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttCommonBaseTopicLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_commonbasetopic" name="mqtt_commonbasetopic" value=")rawhtml");
 
-  sendValue(mqttCommonBaseTopic);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, mqttCommonBaseTopic);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_clientid">)rawhtml");
-  _server.sendContent(Messages::mqttClientIdLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttClientIdLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_clientid" name="mqtt_clientid" value=")rawhtml");
 
-  sendValue(mqttClientId);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, mqttClientId);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_user">)rawhtml");
-  _server.sendContent(Messages::mqttUserLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttUserLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="mqtt_user" name="mqtt_user" value=")rawhtml");
 
-  sendValue(mqttUser);
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, mqttUser);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_password">)rawhtml");
-  _server.sendContent(Messages::mqttPasswordLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttPasswordLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="password" id="mqtt_password" name="mqtt_password" value="" placeholder=")rawhtml");
 
-  sendValue(strlen(mqttPassword) > 0 ? "********" : "");
-  _server.sendContent(R"rawhtml(">
+  sendValue(req, strlen(mqttPassword) > 0 ? "********" : "");
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_keepalive">)rawhtml");
-  _server.sendContent(Messages::mqttKeepAliveLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttKeepAliveLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_keepalive" name="mqtt_keepalive" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttKeepAliveSeconds);
-  _server.sendContent(numBuf);
-  _server.sendContent(R"rawhtml(">
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_buffersize">)rawhtml");
-  _server.sendContent(Messages::mqttBufferSizeLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::mqttBufferSizeLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="mqtt_buffersize" name="mqtt_buffersize" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%d", mqttBufferSize);
-  _server.sendContent(numBuf);
-  _server.sendContent(R"rawhtml(">
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">
 
       <label for="mqtt_cert">)rawhtml");
-  _server.sendContent(Messages::mqttCertLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
-      <textarea id="mqtt_cert" name="mqtt_cert" rows="6" placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;background-color:#2c2c2c;color:#fff;box-sizing:border-box;font-family:monospace;font-size:12px;">)rawhtml");
+  sendChunk(req, Messages::mqttCertLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+      <textarea id="mqtt_cert" name="mqtt_cert" rows="6" )rawhtml"
+                 R"rawhtml(placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" )rawhtml"
+                 R"rawhtml(style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;)rawhtml"
+                 R"rawhtml(background-color:#2c2c2c;color:#fff;box-sizing:border-box;)rawhtml"
+                 R"rawhtml(font-family:monospace;font-size:12px;">)rawhtml");
 
-  sendValue(_mqttCaCert);
-  _server.sendContent(R"rawhtml(</textarea>
+  sendValue(req, _mqttCaCert);
+  sendChunk(req, R"rawhtml(</textarea>
 
       <h3>)rawhtml");
-  _server.sendContent(Messages::ntpHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>
+  sendChunk(req, Messages::ntpHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
       <label for="ntp_server1">)rawhtml");
-  _server.sendContent(Messages::ntpServer1Label(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::ntpServer1Label(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server1" name="ntp_server1" value=")rawhtml");
 
-  sendValue(ntpServer1);
-  _server.sendContent(R"rawhtml(" required>
+  sendValue(req, ntpServer1);
+  sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_server2">)rawhtml");
-  _server.sendContent(Messages::ntpServer2Label(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::ntpServer2Label(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
 
-  sendValue(ntpServer2);
-  _server.sendContent(R"rawhtml(" required>
+  sendValue(req, ntpServer2);
+  sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_server3">)rawhtml");
-  _server.sendContent(Messages::ntpServer3Label(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::ntpServer3Label(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
 
-  sendValue(ntpServer3);
-  _server.sendContent(R"rawhtml(" required>
+  sendValue(req, ntpServer3);
+  sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_timezone">)rawhtml");
-  _server.sendContent(Messages::ntpTimezoneLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::ntpTimezoneLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="text" id="ntp_timezone" name="ntp_timezone" value=")rawhtml");
 
-  sendValue(ntpTimeZone);
-  _server.sendContent(R"rawhtml(" required>
+  sendValue(req, ntpTimeZone);
+  sendChunk(req, R"rawhtml(" required>
 
       <label for="ntp_sync_interval">)rawhtml");
-  _server.sendContent(Messages::ntpSyncIntervalLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::ntpSyncIntervalLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="ntp_sync_interval" name="ntp_sync_interval" min="1" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%u", ntpSyncInterval);
-  _server.sendContent(numBuf);
-  _server.sendContent(R"rawhtml(" required>)rawhtml");
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(" required>)rawhtml");
 
 #if AUDIO_SETTINGS_ENABLED == 1
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
 
       <h3>)rawhtml");
-  _server.sendContent(Messages::audioHeader(lang));
-  _server.sendContent(R"rawhtml(</h3>
+  sendChunk(req, Messages::audioHeader(lang));
+  sendChunk(req, R"rawhtml(</h3>
       <label for="audio_file_prebuffer_size">)rawhtml");
-  _server.sendContent(Messages::audioFilePrebufferSizeLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::audioFilePrebufferSizeLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferMs);
-  _server.sendContent(numBuf);
-  _server.sendContent(R"rawhtml(">
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">
 
       <label for="audio_host_prebuffer_size">)rawhtml");
-  _server.sendContent(Messages::audioHostPrebufferSizeLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
+  sendChunk(req, Messages::audioHostPrebufferSizeLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
 
   snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferMs);
-  _server.sendContent(numBuf);
-  _server.sendContent(R"rawhtml(">)rawhtml");
+  sendChunk(req, numBuf);
+  sendChunk(req, R"rawhtml(">)rawhtml");
 #endif
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
 
       <button type="submit">)rawhtml");
-  _server.sendContent(Messages::saveAndRestartBtn(lang));
-  _server.sendContent(R"rawhtml(</button>
+  sendChunk(req, Messages::saveAndRestartBtn(lang));
+  sendChunk(req, R"rawhtml(</button>
     </form>
     <a class="btn-secondary" href="/">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     </div>
     <div id="savingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  _server.sendContent(Messages::savingMsgTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>
+  sendChunk(req, Messages::savingMsgTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>
       <p>)rawhtml");
-  _server.sendContent(Messages::savingMsgText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::savingMsgText(lang));
+  sendChunk(req, R"rawhtml(</p>
     </div>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleSave() {
-  _preferences.begin("sys", false);
-  if (_server.hasArg("sys_name")) {
-    _preferences.putBytes("name", _server.arg("sys_name").c_str(), _server.arg("sys_name").length() + 1);
+bool SettingsModule::readPostBody(httpd_req_t* req, char* buf, size_t bufSize) {
+  if (req->content_len >= bufSize) {
+    return false;
   }
-  if (_server.hasArg("sys_lang")) {
-    uint8_t selectedLang = atoi(_server.arg("sys_lang").c_str());
+
+  size_t totalLen = req->content_len;
+  size_t received = 0;
+  uint8_t timeouts = 0;
+  while (received < totalLen) {
+    int ret = httpd_req_recv(req, buf + received, totalLen - received);
+    if (ret <= 0) {
+      if (ret == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= 1) {
+        continue;
+      }
+      return false;
+    }
+    timeouts = 0;
+    received += static_cast<size_t>(ret);
+  }
+  buf[received] = '\0';
+  return true;
+}
+
+size_t SettingsModule::parseUrlEncodedForm(char* body, FormField* fields, size_t maxFields) {
+  size_t count = 0;
+  char* cursor = body;
+
+  while (cursor != nullptr && *cursor != '\0' && count < maxFields) {
+    char* nextAmp = strchr(cursor, '&');
+    if (nextAmp != nullptr) {
+      *nextAmp = '\0';
+    }
+
+    char* eq = strchr(cursor, '=');
+    if (eq != nullptr) {
+      *eq = '\0';
+      urlDecodeInPlace(cursor);
+      urlDecodeInPlace(eq + 1);
+      fields[count++] = {cursor, eq + 1};
+    } else if (*cursor != '\0') {
+      urlDecodeInPlace(cursor);
+      fields[count++] = {cursor, ""};
+    }
+
+    cursor = (nextAmp != nullptr) ? (nextAmp + 1) : nullptr;
+  }
+  return count;
+}
+
+bool SettingsModule::hasFormArg(const FormField* fields, size_t count, const char* key) {
+  for (size_t i = 0; i < count; i++) {
+    if (strcmp(fields[i].key, key) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+const char* SettingsModule::getFormArg(const FormField* fields, size_t count, const char* key) {
+  for (size_t i = 0; i < count; i++) {
+    if (strcmp(fields[i].key, key) == 0) {
+      return fields[i].value;
+    }
+  }
+  return "";
+}
+
+esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
+  if (!readPostBody(req, _postBuf, sizeof(_postBuf))) {
+    httpd_resp_set_hdr(req, "Connection", "close");
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid or oversized form data");
+  }
+
+  FormField fields[MAX_FORM_FIELDS];
+  size_t fieldCount = parseUrlEncodedForm(_postBuf, fields, MAX_FORM_FIELDS);
+
+  auto hasArg = [&fields, fieldCount](const char* key) {
+    return hasFormArg(fields, fieldCount, key);
+  };
+  auto getArg = [&fields, fieldCount](const char* key) {
+    return getFormArg(fields, fieldCount, key);
+  };
+
+  _preferences.begin("sys", false);
+  if (hasArg("sys_name")) {
+    const char* sysName = getArg("sys_name");
+    _preferences.putBytes("name", sysName, strlen(sysName) + 1);
+  }
+  if (hasArg("sys_lang")) {
+    uint8_t selectedLang = static_cast<uint8_t>(atoi(getArg("sys_lang")));
     _preferences.putUChar("lang", selectedLang);
   }
   _preferences.end();
 
   _preferences.begin("wifi", false);
-  _preferences.putBytes("ssid", _server.arg("wifi_ssid").c_str(), _server.arg("wifi_ssid").length() + 1);
-  if (_server.arg("wifi_pw").length() > 0) {
-    _preferences.putBytes("pw", _server.arg("wifi_pw").c_str(), _server.arg("wifi_pw").length() + 1);
+  const char* wifiSsid = getArg("wifi_ssid");
+  _preferences.putBytes("ssid", wifiSsid, strlen(wifiSsid) + 1);
+  const char* wifiPw = getArg("wifi_pw");
+  if (wifiPw[0] != '\0') {
+    _preferences.putBytes("pw", wifiPw, strlen(wifiPw) + 1);
   }
   _preferences.end();
 
   _preferences.begin("mqtt", false);
-  _preferences.putBytes("broker", _server.arg("mqtt_broker").c_str(), _server.arg("mqtt_broker").length() + 1);
-  
-  int mqttPort = atoi(_server.arg("mqtt_port").c_str());
+  const char* mqttBroker = getArg("mqtt_broker");
+  _preferences.putBytes("broker", mqttBroker, strlen(mqttBroker) + 1);
+
+  int mqttPort = atoi(getArg("mqtt_port"));
   _preferences.putInt("port", mqttPort > 0 ? mqttPort : 1883);
-  
-  _preferences.putBytes("baseTopic", _server.arg("mqtt_basetopic").c_str(), _server.arg("mqtt_basetopic").length() + 1);
-  _preferences.putBytes("cBaseTopic", _server.arg("mqtt_commonbasetopic").c_str(), _server.arg("mqtt_commonbasetopic").length() + 1);
-  _preferences.putBytes("clientId", _server.arg("mqtt_clientid").c_str(), _server.arg("mqtt_clientid").length() + 1);
-  _preferences.putBytes("user", _server.arg("mqtt_user").c_str(), _server.arg("mqtt_user").length() + 1);
-  if (_server.arg("mqtt_password").length() > 0) {
-    _preferences.putBytes("pw", _server.arg("mqtt_password").c_str(), _server.arg("mqtt_password").length() + 1);
+
+  const char* mqttBaseTopic = getArg("mqtt_basetopic");
+  _preferences.putBytes("baseTopic", mqttBaseTopic, strlen(mqttBaseTopic) + 1);
+  const char* mqttCommonBaseTopic = getArg("mqtt_commonbasetopic");
+  _preferences.putBytes("cBaseTopic", mqttCommonBaseTopic, strlen(mqttCommonBaseTopic) + 1);
+  const char* mqttClientId = getArg("mqtt_clientid");
+  _preferences.putBytes("clientId", mqttClientId, strlen(mqttClientId) + 1);
+  const char* mqttUser = getArg("mqtt_user");
+  _preferences.putBytes("user", mqttUser, strlen(mqttUser) + 1);
+  const char* mqttPw = getArg("mqtt_password");
+  if (mqttPw[0] != '\0') {
+    _preferences.putBytes("pw", mqttPw, strlen(mqttPw) + 1);
   }
 
-  int mqttKeepAlive = atoi(_server.arg("mqtt_keepalive").c_str());
+  int mqttKeepAlive = atoi(getArg("mqtt_keepalive"));
   _preferences.putInt("keepAliveSec", mqttKeepAlive > 0 ? mqttKeepAlive : 30);
-  
-  int mqttBufferSize = atoi(_server.arg("mqtt_buffersize").c_str());
+
+  int mqttBufferSize = atoi(getArg("mqtt_buffersize"));
   _preferences.putInt("bufferSize", mqttBufferSize > 0 ? mqttBufferSize : 512);
-  
-  _preferences.putBool("active", _server.hasArg("mqtt_active"));
-  _preferences.putBool("ssl", _server.hasArg("mqtt_ssl"));
-  _preferences.putBool("sslInsecure", _server.hasArg("mqtt_ssl_insecure"));
+
+  _preferences.putBool("active", hasArg("mqtt_active"));
+  _preferences.putBool("ssl", hasArg("mqtt_ssl"));
+  _preferences.putBool("sslInsecure", hasArg("mqtt_ssl_insecure"));
   _preferences.end();
 
   _preferences.begin("ntp", false);
-  _preferences.putBytes("server1", _server.arg("ntp_server1").c_str(), _server.arg("ntp_server1").length() + 1);
-  _preferences.putBytes("server2", _server.arg("ntp_server2").c_str(), _server.arg("ntp_server2").length() + 1);
-  _preferences.putBytes("server3", _server.arg("ntp_server3").c_str(), _server.arg("ntp_server3").length() + 1);
-  _preferences.putBytes("tz", _server.arg("ntp_timezone").c_str(), _server.arg("ntp_timezone").length() + 1);
-  if (_server.hasArg("ntp_sync_interval")) {
-    int syncInt = atoi(_server.arg("ntp_sync_interval").c_str());
-    _preferences.putUInt("syncInt", syncInt > 0 ? (uint32_t)syncInt : 15);
+  const char* ntp1 = getArg("ntp_server1");
+  _preferences.putBytes("server1", ntp1, strlen(ntp1) + 1);
+  const char* ntp2 = getArg("ntp_server2");
+  _preferences.putBytes("server2", ntp2, strlen(ntp2) + 1);
+  const char* ntp3 = getArg("ntp_server3");
+  _preferences.putBytes("server3", ntp3, strlen(ntp3) + 1);
+  const char* ntpTz = getArg("ntp_timezone");
+  _preferences.putBytes("tz", ntpTz, strlen(ntpTz) + 1);
+  if (hasArg("ntp_sync_interval")) {
+    int syncInt = atoi(getArg("ntp_sync_interval"));
+    _preferences.putUInt("syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
   }
   _preferences.end();
 
 #if AUDIO_SETTINGS_ENABLED == 1
   _preferences.begin("standardaudio", false);
 
-  if (_server.hasArg("audio_file_prebuffer_size") && _server.arg("audio_file_prebuffer_size").length() > 0) {
-    long val = atol(_server.arg("audio_file_prebuffer_size").c_str());
-    if (val >= 0) {
-      _preferences.putUInt("filePrebufferMs", (uint32_t)val);
+  if (hasArg("audio_file_prebuffer_size")) {
+    const char* filePrebuf = getArg("audio_file_prebuffer_size");
+    if (filePrebuf[0] != '\0') {
+      long val = atol(filePrebuf);
+      if (val >= 0) {
+        _preferences.putUInt("filePrebufferMs", static_cast<uint32_t>(val));
+      }
+    } else {
+      _preferences.remove("filePrebufferMs");
     }
-  } else if (_server.hasArg("audio_file_prebuffer_size")) {
-    _preferences.remove("filePrebufferMs");
   }
 
-  if (_server.hasArg("audio_host_prebuffer_size") && _server.arg("audio_host_prebuffer_size").length() > 0) {
-    long val = atol(_server.arg("audio_host_prebuffer_size").c_str());
-    if (val >= 0) {
-      _preferences.putUInt("hostPrebufferMs", (uint32_t)val);
+  if (hasArg("audio_host_prebuffer_size")) {
+    const char* hostPrebuf = getArg("audio_host_prebuffer_size");
+    if (hostPrebuf[0] != '\0') {
+      long val = atol(hostPrebuf);
+      if (val >= 0) {
+        _preferences.putUInt("hostPrebufferMs", static_cast<uint32_t>(val));
+      }
+    } else {
+      _preferences.remove("hostPrebufferMs");
     }
-  } else if (_server.hasArg("audio_host_prebuffer_size")) {
-    _preferences.remove("hostPrebufferMs");
   }
 
   _preferences.end();
 #endif
 
   if (LittleFS.begin(true)) {
-    if (_server.hasArg("mqtt_cert") && _server.arg("mqtt_cert").length() > 0) {
+    const char* cert = getArg("mqtt_cert");
+    if (hasArg("mqtt_cert") && cert[0] != '\0') {
       File certFile = LittleFS.open("/mqtt_ca.crt", "w");
       if (certFile) {
-        certFile.print(_server.arg("mqtt_cert").c_str());
+        certFile.print(cert);
         certFile.close();
       }
     } else if (LittleFS.exists("/mqtt_ca.crt")) {
@@ -939,249 +1215,286 @@ void SettingsModule::handleSave() {
     }
   }
 
-  _server.sendHeader("Location", "/saved");
-  _server.send(303);
-
-  delay(1000);
-  ESP.restart();
+  Language lang = getLanguage();
+  esp_err_t res = sendRestartWaitPage(
+    req, Messages::savingMsgTitle(lang), Messages::savingMsgText(lang), "/saved");
+  scheduleRestart();
+  return res;
 }
 
-void SettingsModule::handleSaved() {
+esp_err_t SettingsModule::handleSaved(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  _server.sendContent(Messages::settingsSavedTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::settingsSavedTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  _server.sendContent(Messages::deviceRestartedText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::deviceRestartedText(lang));
+  sendChunk(req, R"rawhtml(</p>
     <a class="btn" href="/settings">)rawhtml");
-  _server.sendContent(Messages::refreshBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::refreshBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     <a class="btn-secondary" href="/">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleFactoryResetConfirm() {
+esp_err_t SettingsModule::handleFactoryResetConfirm(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  _server.sendContent(Messages::factoryResetConfirmTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::factoryResetConfirmTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  _server.sendContent(Messages::factoryResetConfirmText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::factoryResetConfirmText(lang));
+  sendChunk(req, R"rawhtml(</p>
     <form id="factoryResetForm" action="/factory-reset" method="POST">
       <button type="button" class="btn-danger" onclick="if(confirm(')rawhtml");
-  _server.sendContent(Messages::factoryResetConfirmQuestion(lang));
-  _server.sendContent(R"rawhtml(')){document.getElementById('factoryResetForm').submit();}">)rawhtml");
-  _server.sendContent(Messages::factoryResetBtn(lang));
-  _server.sendContent(R"rawhtml(</button>
+  sendChunk(req, Messages::factoryResetConfirmQuestion(lang));
+  sendChunk(req, R"rawhtml(')){document.getElementById('factoryResetForm').submit();}">)rawhtml");
+  sendChunk(req, Messages::factoryResetBtn(lang));
+  sendChunk(req, R"rawhtml(</button>
     </form>
     <a class="btn-secondary" href="/">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleFactoryReset() {
+esp_err_t SettingsModule::handleFactoryReset(httpd_req_t* req) {
   Language lang = getLanguage();
   _factoryResetModule.factoryReset();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  _server.sendContent(Messages::factoryResetCompleteTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::factoryResetCompleteTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
     <p>)rawhtml");
-  _server.sendContent(Messages::factoryResetCompleteText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::factoryResetCompleteText(lang));
+  sendChunk(req, R"rawhtml(</p>
     <p>)rawhtml");
-  _server.sendContent(Messages::factoryResetApNotice(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::factoryResetApNotice(lang));
+  sendChunk(req, R"rawhtml(</p>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
 
-  delay(1000);
-  ESP.restart();
+  scheduleRestart();
+  return ESP_OK;
 }
 
-void SettingsModule::handleRestart() {
-  _server.sendHeader("Location", "/restarted");
-  _server.send(303);
-
-  delay(1000);
-  ESP.restart();
+esp_err_t SettingsModule::handleRestart(httpd_req_t* req) {
+  Language lang = getLanguage();
+  esp_err_t res = sendRestartWaitPage(
+    req, Messages::restartingMsgTitle(lang), Messages::restartingMsgText(lang), "/restarted");
+  scheduleRestart();
+  return res;
 }
 
-void SettingsModule::handleRestarted() {
+esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
-  _server.sendContent(R"rawhtml(
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
-  _server.sendContent(Messages::deviceRestartedTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::deviceRestartedTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
     <a class="btn-secondary" href="/">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleUpdateForm() {
+esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
 
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, R"rawhtml(
     <div id="updateContent">
       <h2>)rawhtml");
-  _server.sendContent(Messages::otaPageTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
-      <form id="uploadForm" method="POST" action="/update" enctype="multipart/form-data">
+  sendChunk(req, Messages::otaPageTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+      <form id="uploadForm" onsubmit="uploadOta(event)">
         <label>)rawhtml");
-  _server.sendContent(Messages::otaSelectFileLabel(lang));
-  _server.sendContent(R"rawhtml(</label>
-        <input type="file" name="update" accept=".bin" required style="margin-bottom: 16px;">
-        <button type="submit" class="btn" onclick="if(this.form.checkValidity()){document.getElementById('updateContent').style.display='none';document.getElementById('uploadingMsg').style.display='block';}">)rawhtml");
-  _server.sendContent(Messages::otaUploadBtn(lang));
-  _server.sendContent(R"rawhtml(</button>
+  sendChunk(req, Messages::otaSelectFileLabel(lang));
+  sendChunk(req, R"rawhtml(</label>
+        <input type="file" id="otaFile" name="update" accept=".bin" required style="margin-bottom: 16px;">
+        <button type="submit" class="btn">)rawhtml");
+  sendChunk(req, Messages::otaUploadBtn(lang));
+  sendChunk(req, R"rawhtml(</button>
       </form>
       <a class="btn-secondary" href="/" style="margin-top: 12px;">)rawhtml");
-  _server.sendContent(Messages::backToMenuBtn(lang));
-  _server.sendContent(R"rawhtml(</a>
+  sendChunk(req, Messages::backToMenuBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
     </div>
     <div id="uploadingMsg" style="display:none;text-align:center;">
       <h2>)rawhtml");
-  _server.sendContent(Messages::otaUpdatingTitle(lang));
-  _server.sendContent(R"rawhtml(</h2>)rawhtml");
-  sendDeviceName();
-  _server.sendContent(R"rawhtml(
+  sendChunk(req, Messages::otaUpdatingTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
       <p>)rawhtml");
-  _server.sendContent(Messages::otaUpdatingText(lang));
-  _server.sendContent(R"rawhtml(</p>
+  sendChunk(req, Messages::otaUpdatingText(lang));
+  sendChunk(req, R"rawhtml(</p>
     </div>
+    <script>
+      async function uploadOta(e) {
+        e.preventDefault();
+        var f = document.getElementById('otaFile').files[0];
+        if (!f) return;
+        document.getElementById('updateContent').style.display = 'none';
+        document.getElementById('uploadingMsg').style.display = 'block';
+        try {
+          var r = await fetch('/update', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/octet-stream' },
+            body: f
+          });
+          var html = await r.text();
+          document.open();
+          document.write(html);
+          document.close();
+        } catch (err) {
+          document.getElementById('uploadingMsg').style.display = 'none';
+          document.getElementById('updateContent').style.display = 'block';
+          alert('OTA upload failed: ' + err);
+        }
+      }
+    </script>
 )rawhtml");
 
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleUpdateUpload() {
-  HTTPUpload& upload = _server.upload();
+esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
+  size_t totalLen = req->content_len;
+  Serial.printf("OTA Update Start: %u B\n", static_cast<unsigned int>(totalLen));
 
-  if (upload.status == UPLOAD_FILE_START) {
-    Serial.printf("OTA Update Start: %s\n", upload.filename.c_str());
-    if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
-      Update.printError(Serial);
+  bool ok = (totalLen > 0) && Update.begin(totalLen);
+  if (!ok) {
+    Update.printError(Serial);
+  }
+
+  uint8_t buf[1024];
+  size_t remaining = totalLen;
+  uint8_t timeouts = 0;
+  while (remaining > 0) {
+    size_t toRead = (remaining < sizeof(buf)) ? remaining : sizeof(buf);
+    int ret = httpd_req_recv(req, reinterpret_cast<char*>(buf), toRead);
+    if (ret <= 0) {
+      if (ret == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= 1) {
+        continue;
+      }
+      if (ok) {
+        Update.abort();
+      }
+      Serial.println("OTA Update Aborted");
+      return ESP_FAIL;
     }
-  } else if (upload.status == UPLOAD_FILE_WRITE) {
-    if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-      Update.printError(Serial);
+    timeouts = 0;
+
+    if (ok) {
+      if (Update.write(buf, static_cast<size_t>(ret)) != static_cast<size_t>(ret)) {
+        Update.printError(Serial);
+        Update.abort();
+        ok = false;
+      }
     }
-  } else if (upload.status == UPLOAD_FILE_END) {
+    remaining -= static_cast<size_t>(ret);
+  }
+
+  if (ok) {
     if (Update.end(true)) {
-      Serial.printf("OTA Update Success: %u B\n", upload.totalSize);
+      Serial.printf("OTA Update Success: %u B\n", static_cast<unsigned int>(totalLen));
     } else {
       Update.printError(Serial);
+      ok = false;
     }
-  } else if (upload.status == UPLOAD_FILE_ABORTED) {
-    Update.end();
-    Serial.println("OTA Update Aborted");
   }
+
+  return handleUpdateResponse(req, ok && !Update.hasError());
 }
 
-void SettingsModule::handleUpdateResponse() {
+esp_err_t SettingsModule::handleUpdateResponse(httpd_req_t* req, bool success) {
   Language lang = getLanguage();
-  bool success = !Update.hasError();
-
-  _server.setContentLength(CONTENT_LENGTH_UNKNOWN);
-  _server.send(200, "text/html; charset=utf-8", "");
-  _server.sendContent(PAGE_HEAD);
 
   if (success) {
-    _server.sendContent(R"rawhtml(
-      <h2>)rawhtml");
-    _server.sendContent(Messages::otaSuccessTitle(lang));
-    _server.sendContent(R"rawhtml(</h2>)rawhtml");
-    sendDeviceName();
-    _server.sendContent(R"rawhtml(
-      <p>)rawhtml");
-    _server.sendContent(Messages::otaSuccessText(lang));
-    _server.sendContent(R"rawhtml(</p>
-      <script>setTimeout(function(){ window.location.href = '/'; }, 8000);</script>
+    esp_err_t res = sendRestartWaitPage(req, Messages::otaSuccessTitle(lang), Messages::otaSuccessText(lang), "/");
+    scheduleRestart();
+    return res;
+  }
+
+  beginHtmlResponse(req);
+  sendChunk(req, PAGE_HEAD);
+  sendChunk(req, R"rawhtml(
+    <h2 style="color:#e74c3c;">)rawhtml");
+  sendChunk(req, Messages::otaFailedTitle(lang));
+  sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  sendChunk(req, R"rawhtml(
+    <p>)rawhtml");
+  sendChunk(req, Messages::otaFailedText(lang));
+  sendChunk(req, R"rawhtml(</p>
+    <a class="btn" href="/update">)rawhtml");
+  sendChunk(req, Messages::otaTryAgainBtn(lang));
+  sendChunk(req, R"rawhtml(</a>
 )rawhtml");
-  } else {
-    _server.sendContent(R"rawhtml(
-      <h2 style="color:#e74c3c;">)rawhtml");
-    _server.sendContent(Messages::otaFailedTitle(lang));
-    _server.sendContent(R"rawhtml(</h2>)rawhtml");
-    sendDeviceName();
-    _server.sendContent(R"rawhtml(
-      <p>)rawhtml");
-    _server.sendContent(Messages::otaFailedText(lang));
-    _server.sendContent(R"rawhtml(</p>
-      <a class="btn" href="/update">)rawhtml");
-    _server.sendContent(Messages::otaTryAgainBtn(lang));
-    _server.sendContent(R"rawhtml(</a>
-)rawhtml");
-  }
-
-  _server.sendContent(PAGE_FOOTER);
-  _server.sendContent("");
-
-  if (success) {
-    delay(1000);
-    ESP.restart();
-  }
+  sendChunk(req, PAGE_FOOTER);
+  endHtmlResponse(req);
+  return ESP_OK;
 }
 
-void SettingsModule::handleFavicon() {
-  _server.send(204);
+esp_err_t SettingsModule::handlePing(httpd_req_t* req) {
+  char bootIdHex[16];
+  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
+  httpd_resp_set_type(req, "text/plain");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  return httpd_resp_send(req, bootIdHex, HTTPD_RESP_USE_STRLEN);
 }
 
-void SettingsModule::handleNotFound() {
-  Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), _server.uri().c_str());
-  handleMenu();
+esp_err_t SettingsModule::handleFavicon(httpd_req_t* req) {
+  httpd_resp_set_status(req, "204 No Content");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  return httpd_resp_send(req, nullptr, 0);
 }
 
-void SettingsModule::sendValue(const char* value) {
-  if (value != nullptr && value[0] != '\0') {
-    _server.sendContent(value);
-  }
+esp_err_t SettingsModule::handleNotFound(httpd_req_t* req) {
+  Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
+  return handleMenu(req);
 }
 
 #ifdef DOCUMENTATION_URL
