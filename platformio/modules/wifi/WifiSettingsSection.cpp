@@ -2,6 +2,8 @@
 
 #include <string.h>
 
+#include "preferences/PreferencesUpdater.h"
+
 void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   char wifiSsid[33] = "";
   char wifiPw[65] = "";
@@ -35,10 +37,10 @@ void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
 void WifiSettingsSection::save(const HttpFormParser& form) {
   _preferences.begin("wifi", false);
   const char* wifiSsid = form.getArg("wifi_ssid");
-  _preferences.putBytes("ssid", wifiSsid, strlen(wifiSsid) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "ssid", wifiSsid);
   const char* wifiPw = form.getArg("wifi_pw");
   if (wifiPw[0] != '\0') {
-    _preferences.putBytes("pw", wifiPw, strlen(wifiPw) + 1);
+    PreferencesUpdater::putStringBytesIfChanged(_preferences, "pw", wifiPw);
   }
   _preferences.end();
 }

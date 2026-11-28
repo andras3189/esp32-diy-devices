@@ -3,6 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "preferences/PreferencesUpdater.h"
+
 void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   _preferences.begin("standardaudio", true);
 #ifdef BOARD_HAS_PSRAM
@@ -49,10 +51,11 @@ void AudioSettingsSection::save(const HttpFormParser& form) {
     if (filePrebuf[0] != '\0') {
       long val = atol(filePrebuf);
       if (val >= 0) {
-        _preferences.putUInt("filePrebufferMs", static_cast<uint32_t>(val));
+        PreferencesUpdater::putUIntIfChanged(
+          _preferences, "filePrebufferMs", static_cast<uint32_t>(val));
       }
     } else {
-      _preferences.remove("filePrebufferMs");
+      PreferencesUpdater::removeIfExists(_preferences, "filePrebufferMs");
     }
   }
 
@@ -61,10 +64,11 @@ void AudioSettingsSection::save(const HttpFormParser& form) {
     if (hostPrebuf[0] != '\0') {
       long val = atol(hostPrebuf);
       if (val >= 0) {
-        _preferences.putUInt("hostPrebufferMs", static_cast<uint32_t>(val));
+        PreferencesUpdater::putUIntIfChanged(
+          _preferences, "hostPrebufferMs", static_cast<uint32_t>(val));
       }
     } else {
-      _preferences.remove("hostPrebufferMs");
+      PreferencesUpdater::removeIfExists(_preferences, "hostPrebufferMs");
     }
   }
 

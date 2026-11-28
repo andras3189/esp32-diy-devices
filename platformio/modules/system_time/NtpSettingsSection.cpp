@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "preferences/PreferencesUpdater.h"
+
 void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   char ntpServer1[65] = "pool.ntp.org";
   char ntpServer2[65] = "time.nist.gov";
@@ -89,16 +91,17 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
 void NtpSettingsSection::save(const HttpFormParser& form) {
   _preferences.begin("ntp", false);
   const char* ntp1 = form.getArg("ntp_server1");
-  _preferences.putBytes("server1", ntp1, strlen(ntp1) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "server1", ntp1);
   const char* ntp2 = form.getArg("ntp_server2");
-  _preferences.putBytes("server2", ntp2, strlen(ntp2) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "server2", ntp2);
   const char* ntp3 = form.getArg("ntp_server3");
-  _preferences.putBytes("server3", ntp3, strlen(ntp3) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "server3", ntp3);
   const char* ntpTz = form.getArg("ntp_timezone");
-  _preferences.putBytes("tz", ntpTz, strlen(ntpTz) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "tz", ntpTz);
   if (form.hasArg("ntp_sync_interval")) {
     int syncInt = atoi(form.getArg("ntp_sync_interval"));
-    _preferences.putUInt("syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
+    PreferencesUpdater::putUIntIfChanged(
+      _preferences, "syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
   }
   _preferences.end();
 }

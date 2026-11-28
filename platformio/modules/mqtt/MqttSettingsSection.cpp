@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "preferences/PreferencesUpdater.h"
+
 void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   char mqttBroker[65] = "";
   char mqttBaseTopic[65] = "";
@@ -172,42 +174,58 @@ void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
 void MqttSettingsSection::save(const HttpFormParser& form) {
   _preferences.begin("mqtt", false);
   const char* mqttBroker = form.getArg("mqtt_broker");
-  _preferences.putBytes("broker", mqttBroker, strlen(mqttBroker) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "broker", mqttBroker);
 
   int mqttPort = atoi(form.getArg("mqtt_port"));
-  _preferences.putInt("port", mqttPort > 0 ? mqttPort : 1883);
+  PreferencesUpdater::putIntIfChanged(_preferences, "port", mqttPort > 0 ? mqttPort : 1883);
 
   const char* mqttBaseTopic = form.getArg("mqtt_basetopic");
-  _preferences.putBytes("baseTopic", mqttBaseTopic, strlen(mqttBaseTopic) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "baseTopic", mqttBaseTopic);
   const char* mqttCommonBaseTopic = form.getArg("mqtt_commonbasetopic");
-  _preferences.putBytes("cBaseTopic", mqttCommonBaseTopic, strlen(mqttCommonBaseTopic) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "cBaseTopic", mqttCommonBaseTopic);
   const char* mqttClientId = form.getArg("mqtt_clientid");
-  _preferences.putBytes("clientId", mqttClientId, strlen(mqttClientId) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "clientId", mqttClientId);
   const char* mqttUser = form.getArg("mqtt_user");
-  _preferences.putBytes("user", mqttUser, strlen(mqttUser) + 1);
+  PreferencesUpdater::putStringBytesIfChanged(_preferences, "user", mqttUser);
   const char* mqttPw = form.getArg("mqtt_password");
   if (mqttPw[0] != '\0') {
-    _preferences.putBytes("pw", mqttPw, strlen(mqttPw) + 1);
+    PreferencesUpdater::putStringBytesIfChanged(_preferences, "pw", mqttPw);
   }
 
   int mqttKeepAlive = atoi(form.getArg("mqtt_keepalive"));
-  _preferences.putInt("keepAliveSec", mqttKeepAlive > 0 ? mqttKeepAlive : 30);
+  PreferencesUpdater::putIntIfChanged(_preferences, "keepAliveSec", mqttKeepAlive > 0 ? mqttKeepAlive : 30);
 
   int mqttBufferSize = atoi(form.getArg("mqtt_buffersize"));
-  _preferences.putInt("bufferSize", mqttBufferSize > 0 ? mqttBufferSize : 512);
+  PreferencesUpdater::putIntIfChanged(_preferences, "bufferSize", mqttBufferSize > 0 ? mqttBufferSize : 512);
 
-  _preferences.putBool("active", form.hasArg("mqtt_active"));
-  _preferences.putBool("ssl", form.hasArg("mqtt_ssl"));
-  _preferences.putBool("sslInsecure", form.hasArg("mqtt_ssl_insecure"));
+  PreferencesUpdater::putBoolIfChanged(_preferences, "active", form.hasArg("mqtt_active"));
+  PreferencesUpdater::putBoolIfChanged(_preferences, "ssl", form.hasArg("mqtt_ssl"));
+  PreferencesUpdater::putBoolIfChanged(_preferences, "sslInsecure", form.hasArg("mqtt_ssl_insecure"));
   _preferences.end();
 
   if (LittleFS.begin(true)) {
     const char* cert = form.getArg("mqtt_cert");
     if (form.hasArg("mqtt_cert") && cert[0] != '\0') {
-      File certFile = LittleFS.open("/mqtt_ca.crt", "w");
-      if (certFile) {
-        certFile.print(cert);
-        certFile.close();
+      size_t certLen = strlen(cert);
+      bool changed = true;
+      if (LittleFS.exists("/mqtt_ca.crt")) {
+        File existingFile = LittleFS.open("/mqtt_ca.crt", "r");
+        if (existingFile) {
+          if (existingFile.size() == certLen && certLen < sizeof(_mqttCaCert)) {
+            size_t read = existingFile.readBytes(_mqttCaCert, certLen);
+            if (read == certLen && memcmp(_mqttCaCert, cert, certLen) == 0) {
+              changed = false;
+            }
+          }
+          existingFile.close();
+        }
+      }
+      if (changed) {
+        File certFile = LittleFS.open("/mqtt_ca.crt", "w");
+        if (certFile) {
+          certFile.print(cert);
+          certFile.close();
+        }
       }
     } else if (LittleFS.exists("/mqtt_ca.crt")) {
       LittleFS.remove("/mqtt_ca.crt");

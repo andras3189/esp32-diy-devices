@@ -7,6 +7,7 @@
 
 #include "DeviceInfoPage.h"
 #include "http/HttpFormParser.h"
+#include "preferences/PreferencesUpdater.h"
 
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
 <html>
@@ -510,11 +511,11 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
   _preferences.begin("sys", false);
   if (form.hasArg("sys_name")) {
     const char* sysName = form.getArg("sys_name");
-    _preferences.putBytes("name", sysName, strlen(sysName) + 1);
+    PreferencesUpdater::putStringBytesIfChanged(_preferences, "name", sysName);
   }
   if (form.hasArg("sys_lang")) {
     uint8_t selectedLang = static_cast<uint8_t>(atoi(form.getArg("sys_lang")));
-    _preferences.putUChar("lang", selectedLang);
+    PreferencesUpdater::putUCharIfChanged(_preferences, "lang", selectedLang);
   }
   _preferences.end();
 
