@@ -122,6 +122,7 @@
 #include "FactoryResetModule.h"
 #include "AudioSettingsSection.h"
 #include "AuthSettingsSection.h"
+#include "http/BasicAuthenticator.h"
 #include "MqttSettingsSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
@@ -301,10 +302,12 @@ InfoSection* infoSections[] = {
     &systemInfoSection,
     &wifiInfoSection,
 };
+BasicAuthenticator basicAuthenticator;
 SettingsModule settingsModule(
     factoryResetModule,
     settingsSections, std::size(settingsSections),
-    infoSections, std::size(infoSections));
+    infoSections, std::size(infoSections),
+    &basicAuthenticator);
 
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector;

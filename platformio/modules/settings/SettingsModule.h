@@ -8,6 +8,7 @@
 
 #include "FactoryResetModule.h"
 #include "Messages.h"
+#include "http/HttpAuthenticator.h"
 #include "http/InfoSection.h"
 #include "http/SettingsSection.h"
 
@@ -26,7 +27,8 @@ public:
     SettingsSection** sections = nullptr,
     size_t sectionCount = 0,
     InfoSection** infoSections = nullptr,
-    size_t infoSectionCount = 0);
+    size_t infoSectionCount = 0,
+    HttpAuthenticator* authenticator = nullptr);
 
   void setup();
   void loop();
@@ -44,12 +46,9 @@ private:
   size_t _sectionCount = 0;
   InfoSection** _infoSections = nullptr;
   size_t _infoSectionCount = 0;
-  bool _authEnabled = false;
-  char _expectedAuthHeader[192] = "";
+  HttpAuthenticator* _authenticator = nullptr;
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
-  void loadAuthConfig();
-  bool checkAuth(httpd_req_t* req);
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
   esp_err_t runLogged(httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*));
   void scheduleRestart();
