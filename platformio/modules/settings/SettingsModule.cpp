@@ -5,6 +5,7 @@
 
 #include "http/HtmlChunkWriter.h"
 #include "http/HttpFormParser.h"
+#include "http/HttpRequestReader.h"
 #include "preferences/PreferencesUpdater.h"
 
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
@@ -84,15 +85,6 @@ Language SettingsModule::getLanguage() {
   return static_cast<Language>(lang);
 }
 
-void SettingsModule::beginHtmlResponse(httpd_req_t* req) {
-  httpd_resp_set_type(req, "text/html; charset=utf-8");
-  httpd_resp_set_hdr(req, "Connection", "close");
-}
-
-void SettingsModule::endHtmlResponse(httpd_req_t* req) {
-  httpd_resp_send_chunk(req, nullptr, 0);
-}
-
 void SettingsModule::scheduleRestart() {
   if (_restartTimer == nullptr) {
     esp_timer_create_args_t timerArgs = {};
@@ -140,7 +132,7 @@ void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUr
 
 esp_err_t SettingsModule::sendRestartWaitPage(
   httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div style="text-align:center;">
@@ -155,7 +147,7 @@ esp_err_t SettingsModule::sendRestartWaitPage(
     </div>)rawhtml");
   sendRebootPollScript(req, targetUrl, true);
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
@@ -323,7 +315,7 @@ void SettingsModule::loop() {}
 esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div id="menuContent">
@@ -375,14 +367,14 @@ esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
     </div>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
 esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
 
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
@@ -407,7 +399,7 @@ esp_err_t SettingsModule::handleInfo(httpd_req_t* req) {
 )rawhtml");
 
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
@@ -424,7 +416,7 @@ esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
     deviceName[0] = '\0';
   }
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <div id="settingsForm">
@@ -486,35 +478,12 @@ esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
     </div>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
-bool SettingsModule::readPostBody(httpd_req_t* req, char* buf, size_t bufSize) {
-  if (req->content_len >= bufSize) {
-    return false;
-  }
-
-  size_t totalLen = req->content_len;
-  size_t received = 0;
-  uint8_t timeouts = 0;
-  while (received < totalLen) {
-    int ret = httpd_req_recv(req, buf + received, totalLen - received);
-    if (ret <= 0) {
-      if (ret == HTTPD_SOCK_ERR_TIMEOUT && ++timeouts <= 1) {
-        continue;
-      }
-      return false;
-    }
-    timeouts = 0;
-    received += static_cast<size_t>(ret);
-  }
-  buf[received] = '\0';
-  return true;
-}
-
 esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
-  if (!readPostBody(req, _postBuf, sizeof(_postBuf))) {
+  if (!HttpRequestReader::readPostBody(req, _postBuf, sizeof(_postBuf))) {
     httpd_resp_set_hdr(req, "Connection", "close");
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid or oversized form data");
   }
@@ -549,7 +518,7 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
 esp_err_t SettingsModule::handleSaved(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
@@ -568,14 +537,14 @@ esp_err_t SettingsModule::handleSaved(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
 esp_err_t SettingsModule::handleFactoryResetConfirm(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
@@ -598,7 +567,7 @@ esp_err_t SettingsModule::handleFactoryResetConfirm(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
@@ -606,7 +575,7 @@ esp_err_t SettingsModule::handleFactoryReset(httpd_req_t* req) {
   Language lang = getLanguage();
   _factoryResetModule.factoryReset();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
@@ -622,7 +591,7 @@ esp_err_t SettingsModule::handleFactoryReset(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
 
   scheduleRestart();
   return ESP_OK;
@@ -639,7 +608,7 @@ esp_err_t SettingsModule::handleRestart(httpd_req_t* req) {
 esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <h2>)rawhtml");
@@ -652,14 +621,14 @@ esp_err_t SettingsModule::handleRestarted(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 
 esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
   Language lang = getLanguage();
 
-  beginHtmlResponse(req);
+  HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
 
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
@@ -746,7 +715,7 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
 )rawhtml");
 
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  endHtmlResponse(req);
+  HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
 }
 

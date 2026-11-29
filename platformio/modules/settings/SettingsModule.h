@@ -54,13 +54,9 @@ private:
   void scheduleRestart();
 
   Language getLanguage();
-  void beginHtmlResponse(httpd_req_t* req);
-  void endHtmlResponse(httpd_req_t* req);
   void sendDeviceName(httpd_req_t* req);
   void sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart);
   esp_err_t sendRestartWaitPage(httpd_req_t* req, const char* title, const char* text, const char* targetUrl);
-
-  bool readPostBody(httpd_req_t* req, char* buf, size_t bufSize);
 
   esp_err_t handleMenu(httpd_req_t* req);
   esp_err_t handleInfo(httpd_req_t* req);

@@ -1,5 +1,14 @@
 #include "http/HtmlChunkWriter.h"
 
+void HtmlChunkWriter::beginHtmlResponse(httpd_req_t* req) {
+  httpd_resp_set_type(req, "text/html; charset=utf-8");
+  httpd_resp_set_hdr(req, "Connection", "close");
+}
+
+void HtmlChunkWriter::endHtmlResponse(httpd_req_t* req) {
+  httpd_resp_send_chunk(req, nullptr, 0);
+}
+
 void HtmlChunkWriter::sendChunk(httpd_req_t* req, const char* str) {
   if (str != nullptr && str[0] != '\0') {
     httpd_resp_sendstr_chunk(req, str);
