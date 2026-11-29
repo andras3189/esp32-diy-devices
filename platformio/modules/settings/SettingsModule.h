@@ -50,7 +50,7 @@ private:
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
-  esp_err_t runLogged(httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*));
+  esp_err_t handleRequest(httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*));
   void scheduleRestart();
 
   Language getLanguage();

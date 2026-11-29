@@ -203,7 +203,7 @@ void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err
   httpd_register_uri_handler(_server, &route);
 }
 
-esp_err_t SettingsModule::runLogged(
+esp_err_t SettingsModule::handleRequest(
   httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
 #if DEBUG_HTTP_SERVER == 1
   unsigned long startMs = millis();
@@ -259,50 +259,52 @@ void SettingsModule::setup() {
   }
 
   registerUri("/", HTTP_GET, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /", &SettingsModule::handleMenu);
+    return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "GET /", &SettingsModule::handleMenu);
   });
   registerUri("/info", HTTP_GET, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /info", &SettingsModule::handleInfo);
+    return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "GET /info", &SettingsModule::handleInfo);
   });
   registerUri("/settings", HTTP_GET, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /settings", &SettingsModule::handleRoot);
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->handleRequest(req, "GET /settings", &SettingsModule::handleRoot);
   });
   registerUri("/config", HTTP_GET, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /config", &SettingsModule::handleRoot);
+    return static_cast<SettingsModule*>(req->user_ctx)
+      ->handleRequest(req, "GET /config", &SettingsModule::handleRoot);
   });
   registerUri("/save", HTTP_POST, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "POST /save", &SettingsModule::handleSave);
+    return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "POST /save", &SettingsModule::handleSave);
   });
   registerUri("/saved", HTTP_GET, [](httpd_req_t* req) {
-    return static_cast<SettingsModule*>(req->user_ctx)->runLogged(req, "GET /saved", &SettingsModule::handleSaved);
+    return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "GET /saved", &SettingsModule::handleSaved);
   });
   registerUri("/factory-reset", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
+      ->handleRequest(req, "GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
   });
   registerUri("/factory-reset", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "POST /factory-reset", &SettingsModule::handleFactoryReset);
+      ->handleRequest(req, "POST /factory-reset", &SettingsModule::handleFactoryReset);
   });
   registerUri("/restart", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "POST /restart", &SettingsModule::handleRestart);
+      ->handleRequest(req, "POST /restart", &SettingsModule::handleRestart);
   });
   registerUri("/restarted", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "GET /restarted", &SettingsModule::handleRestarted);
+      ->handleRequest(req, "GET /restarted", &SettingsModule::handleRestarted);
   });
   registerUri("/update", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "GET /update", &SettingsModule::handleUpdateForm);
+      ->handleRequest(req, "GET /update", &SettingsModule::handleUpdateForm);
   });
   registerUri("/update", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "POST /update", &SettingsModule::handleUpdateUpload);
+      ->handleRequest(req, "POST /update", &SettingsModule::handleUpdateUpload);
   });
   registerUri("/favicon.ico", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->runLogged(req, "GET /favicon.ico", &SettingsModule::handleFavicon);
+      ->handleRequest(req, "GET /favicon.ico", &SettingsModule::handleFavicon);
   });
   registerUri("/ping", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)->handlePing(req);
@@ -310,7 +312,7 @@ void SettingsModule::setup() {
 
   httpd_register_err_handler(_server, HTTPD_404_NOT_FOUND, [](httpd_req_t* req, httpd_err_code_t) {
     auto* self = static_cast<SettingsModule*>(httpd_get_global_user_ctx(req->handle));
-    return self->runLogged(req, "NOT_FOUND", &SettingsModule::handleNotFound);
+    return self->handleRequest(req, "NOT_FOUND", &SettingsModule::handleNotFound);
   });
 
   Serial.println("Settings HTTP server started on port 80");
