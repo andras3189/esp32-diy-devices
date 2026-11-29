@@ -475,9 +475,6 @@ void loop() {
   // wifi connection check
   wifiModule.loop();
 
-  // settings server
-  settingsModule.loop();
-
   // system time
   systemTimeModule.loop(wifiModule.isAPMode());
 

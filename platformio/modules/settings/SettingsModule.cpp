@@ -78,150 +78,6 @@ SettingsModule::SettingsModule(
     _infoSectionCount(infoSectionCount),
     _authenticator(authenticator) {}
 
-Language SettingsModule::getLanguage() {
-  _preferences.begin("sys", true);
-  uint8_t lang = _preferences.getUChar("lang", static_cast<uint8_t>(DEFAULT_LANGUAGE));
-  _preferences.end();
-  return static_cast<Language>(lang);
-}
-
-void SettingsModule::scheduleRestart() {
-  if (_restartTimer == nullptr) {
-    esp_timer_create_args_t timerArgs = {};
-    timerArgs.callback = [](void*) { ESP.restart(); };
-    timerArgs.name = "settings_restart";
-    esp_timer_create(&timerArgs, &_restartTimer);
-  }
-  if (_restartTimer != nullptr) {
-    esp_timer_stop(_restartTimer);
-    esp_timer_start_once(_restartTimer, RESTART_DELAY_US);
-  }
-}
-
-void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart) {
-  char bootIdHex[16];
-  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
-
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(
-    <script>
-      var prevBoot = ')rawhtml");
-  HtmlChunkWriter::sendChunk(req, bootIdHex);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(';
-      function waitReboot() {
-        var xhr = new XMLHttpRequest();
-        xhr.open('GET', '/ping?t=' + Date.now(), true);
-        xhr.timeout = 1000;
-        xhr.onload = function() {
-          if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
-            window.location.replace(')rawhtml");
-  HtmlChunkWriter::sendChunk(req, targetUrl);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(');
-            return;
-          }
-          setTimeout(waitReboot, 1000);
-        };
-        xhr.onerror = function() { setTimeout(waitReboot, 1000); };
-        xhr.ontimeout = function() { setTimeout(waitReboot, 1000); };
-        xhr.send();
-      })rawhtml");
-  if (autoStart) {
-    HtmlChunkWriter::sendChunk(req, "\n      setTimeout(waitReboot, 1500);");
-  }
-  HtmlChunkWriter::sendChunk(req, "\n    </script>\n");
-}
-
-esp_err_t SettingsModule::sendRestartWaitPage(
-  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
-  HtmlChunkWriter::beginHtmlResponse(req);
-  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(
-    <div style="text-align:center;">
-      <h2>)rawhtml");
-  HtmlChunkWriter::sendChunk(req, title);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
-  sendDeviceName(req);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(
-      <p>)rawhtml");
-  HtmlChunkWriter::sendChunk(req, text);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
-    </div>)rawhtml");
-  sendRebootPollScript(req, targetUrl, true);
-  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
-  HtmlChunkWriter::endHtmlResponse(req);
-  return ESP_OK;
-}
-
-void SettingsModule::sendDeviceName(httpd_req_t* req) {
-  char deviceName[65] = "";
-  _preferences.begin("sys", true);
-  size_t read = _preferences.getBytes("name", deviceName, sizeof(deviceName) - 1);
-  _preferences.end();
-
-  if (read > 0) {
-    deviceName[read] = '\0';
-  } else {
-    deviceName[0] = '\0';
-  }
-
-  if (deviceName[0] == '\0') {
-    const char* hostname = WiFi.getHostname();
-    if (hostname != nullptr) {
-      strncpy(deviceName, hostname, sizeof(deviceName) - 1);
-      deviceName[sizeof(deviceName) - 1] = '\0';
-    }
-  }
-
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(<div class="device-name">)rawhtml");
-  if (deviceName[0] != '\0') {
-    HtmlChunkWriter::sendEscaped(req, deviceName);
-#ifdef DEVICE_MODEL
-    HtmlChunkWriter::sendChunk(req, " | ");
-    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
-#endif
-  } else {
-#ifdef DEVICE_MODEL
-    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
-#endif
-  }
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</div>)rawhtml");
-}
-
-void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
-  httpd_uri_t route = {};
-  route.uri = uri;
-  route.method = method;
-  route.handler = handler;
-  route.user_ctx = this;
-  httpd_register_uri_handler(_server, &route);
-}
-
-esp_err_t SettingsModule::handleRequest(
-  httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
-#if DEBUG_HTTP_SERVER == 1
-  unsigned long startMs = millis();
-  int fd = httpd_req_to_sockfd(req);
-  Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
-
-  if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
-    unsigned long endMs = millis();
-    Serial.printf("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
-    return ESP_OK;
-  }
-
-  esp_err_t res = (this->*handler)(req);
-
-  unsigned long endMs = millis();
-  Serial.printf("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
-  return res;
-#else
-  (void)label;
-  if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
-    return ESP_OK;
-  }
-  return (this->*handler)(req);
-#endif
-}
-
 void SettingsModule::setup() {
   _bootId = esp_random();
   if (_authenticator != nullptr) {
@@ -310,7 +166,41 @@ void SettingsModule::setup() {
   Serial.println("Settings HTTP server started on port 80");
 }
 
-void SettingsModule::loop() {}
+void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
+  httpd_uri_t route = {};
+  route.uri = uri;
+  route.method = method;
+  route.handler = handler;
+  route.user_ctx = this;
+  httpd_register_uri_handler(_server, &route);
+}
+
+esp_err_t SettingsModule::handleRequest(
+  httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
+#if DEBUG_HTTP_SERVER == 1
+  unsigned long startMs = millis();
+  int fd = httpd_req_to_sockfd(req);
+  Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
+
+  if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
+    unsigned long endMs = millis();
+    Serial.printf("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
+    return ESP_OK;
+  }
+
+  esp_err_t res = (this->*handler)(req);
+
+  unsigned long endMs = millis();
+  Serial.printf("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
+  return res;
+#else
+  (void)label;
+  if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
+    return ESP_OK;
+  }
+  return (this->*handler)(req);
+#endif
+}
 
 esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   Language lang = getLanguage();
@@ -798,6 +688,114 @@ esp_err_t SettingsModule::handleNotFound(httpd_req_t* req) {
   Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
 #endif
   return handleMenu(req);
+}
+
+Language SettingsModule::getLanguage() {
+  _preferences.begin("sys", true);
+  uint8_t lang = _preferences.getUChar("lang", static_cast<uint8_t>(DEFAULT_LANGUAGE));
+  _preferences.end();
+  return static_cast<Language>(lang);
+}
+
+void SettingsModule::sendDeviceName(httpd_req_t* req) {
+  char deviceName[65] = "";
+  _preferences.begin("sys", true);
+  size_t read = _preferences.getBytes("name", deviceName, sizeof(deviceName) - 1);
+  _preferences.end();
+
+  if (read > 0) {
+    deviceName[read] = '\0';
+  } else {
+    deviceName[0] = '\0';
+  }
+
+  if (deviceName[0] == '\0') {
+    const char* hostname = WiFi.getHostname();
+    if (hostname != nullptr) {
+      strncpy(deviceName, hostname, sizeof(deviceName) - 1);
+      deviceName[sizeof(deviceName) - 1] = '\0';
+    }
+  }
+
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(<div class="device-name">)rawhtml");
+  if (deviceName[0] != '\0') {
+    HtmlChunkWriter::sendEscaped(req, deviceName);
+#ifdef DEVICE_MODEL
+    HtmlChunkWriter::sendChunk(req, " | ");
+    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
+#endif
+  } else {
+#ifdef DEVICE_MODEL
+    HtmlChunkWriter::sendEscaped(req, DEVICE_MODEL);
+#endif
+  }
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</div>)rawhtml");
+}
+
+void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart) {
+  char bootIdHex[16];
+  snprintf(bootIdHex, sizeof(bootIdHex), "%08lx", static_cast<unsigned long>(_bootId));
+
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+    <script>
+      var prevBoot = ')rawhtml");
+  HtmlChunkWriter::sendChunk(req, bootIdHex);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(';
+      function waitReboot() {
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', '/ping?t=' + Date.now(), true);
+        xhr.timeout = 1000;
+        xhr.onload = function() {
+          if (xhr.status === 200 && xhr.responseText && xhr.responseText !== prevBoot) {
+            window.location.replace(')rawhtml");
+  HtmlChunkWriter::sendChunk(req, targetUrl);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(');
+            return;
+          }
+          setTimeout(waitReboot, 1000);
+        };
+        xhr.onerror = function() { setTimeout(waitReboot, 1000); };
+        xhr.ontimeout = function() { setTimeout(waitReboot, 1000); };
+        xhr.send();
+      })rawhtml");
+  if (autoStart) {
+    HtmlChunkWriter::sendChunk(req, "\n      setTimeout(waitReboot, 1500);");
+  }
+  HtmlChunkWriter::sendChunk(req, "\n    </script>\n");
+}
+
+esp_err_t SettingsModule::sendRestartWaitPage(
+  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
+  HtmlChunkWriter::beginHtmlResponse(req);
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+    <div style="text-align:center;">
+      <h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, title);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+      <p>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, text);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</p>
+    </div>)rawhtml");
+  sendRebootPollScript(req, targetUrl, true);
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::endHtmlResponse(req);
+  return ESP_OK;
+}
+
+void SettingsModule::scheduleRestart() {
+  if (_restartTimer == nullptr) {
+    esp_timer_create_args_t timerArgs = {};
+    timerArgs.callback = [](void*) { ESP.restart(); };
+    timerArgs.name = "settings_restart";
+    esp_timer_create(&timerArgs, &_restartTimer);
+  }
+  if (_restartTimer != nullptr) {
+    esp_timer_stop(_restartTimer);
+    esp_timer_start_once(_restartTimer, RESTART_DELAY_US);
+  }
 }
 
 #ifdef DOCUMENTATION_URL

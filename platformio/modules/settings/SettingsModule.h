@@ -31,7 +31,6 @@ public:
     HttpAuthenticator* authenticator = nullptr);
 
   void setup();
-  void loop();
 
 private:
   static constexpr size_t POST_BUF_SIZE = MQTT_MAX_CERT_SIZE + 2560;
@@ -51,12 +50,6 @@ private:
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
   esp_err_t handleRequest(httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*));
-  void scheduleRestart();
-
-  Language getLanguage();
-  void sendDeviceName(httpd_req_t* req);
-  void sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart);
-  esp_err_t sendRestartWaitPage(httpd_req_t* req, const char* title, const char* text, const char* targetUrl);
 
   esp_err_t handleMenu(httpd_req_t* req);
   esp_err_t handleInfo(httpd_req_t* req);
@@ -72,6 +65,12 @@ private:
   esp_err_t handlePing(httpd_req_t* req);
   esp_err_t handleFavicon(httpd_req_t* req);
   esp_err_t handleNotFound(httpd_req_t* req);
+
+  Language getLanguage();
+  void sendDeviceName(httpd_req_t* req);
+  void sendRebootPollScript(httpd_req_t* req, const char* targetUrl, bool autoStart);
+  esp_err_t sendRestartWaitPage(httpd_req_t* req, const char* title, const char* text, const char* targetUrl);
+  void scheduleRestart();
 
 #ifdef DOCUMENTATION_URL
   void getDocumentationUrl(char* outBuf, size_t bufSize, Language lang);
