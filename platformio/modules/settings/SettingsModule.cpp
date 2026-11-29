@@ -1,10 +1,10 @@
 #include "SettingsModule.h"
-#include <LittleFS.h>
 #include <WiFi.h>
 #include <esp_random.h>
 #include <esp_system.h>
-#include <nvs_flash.h>
+#include <mbedtls/base64.h>
 
+#include "AuthSettingsSection.h"
 #include "http/HtmlChunkWriter.h"
 #include "http/HttpFormParser.h"
 #include "preferences/PreferencesUpdater.h"
@@ -210,6 +210,12 @@ esp_err_t SettingsModule::runLogged(
   int fd = httpd_req_to_sockfd(req);
   Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
 
+  if (!checkAuth(req)) {
+    unsigned long endMs = millis();
+    Serial.printf("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
+    return ESP_OK;
+  }
+
   esp_err_t res = (this->*handler)(req);
 
   unsigned long endMs = millis();
@@ -217,12 +223,16 @@ esp_err_t SettingsModule::runLogged(
   return res;
 #else
   (void)label;
+  if (!checkAuth(req)) {
+    return ESP_OK;
+  }
   return (this->*handler)(req);
 #endif
 }
 
 void SettingsModule::setup() {
   _bootId = esp_random();
+  loadAuthConfig();
 
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.server_port = 80;
@@ -305,6 +315,59 @@ void SettingsModule::setup() {
 }
 
 void SettingsModule::loop() {}
+
+void SettingsModule::loadAuthConfig() {
+  char user[65] = "";
+  char pw[65] = "";
+  _preferences.begin(AuthSettingsSection::NVS_NAMESPACE, true);
+  bool active = _preferences.getBool("active", false);
+  _preferences.getBytes("user", user, sizeof(user) - 1);
+  _preferences.getBytes("pw", pw, sizeof(pw) - 1);
+  _preferences.end();
+
+  if (active && user[0] != '\0' && pw[0] != '\0') {
+    char credentials[132];
+    int credLen = snprintf(credentials, sizeof(credentials), "%s:%s", user, pw);
+    if (credLen > 0 && static_cast<size_t>(credLen) < sizeof(credentials)) {
+      strcpy(_expectedAuthHeader, "Basic ");
+      size_t outLen = 0;
+      int rc = mbedtls_base64_encode(
+        reinterpret_cast<unsigned char*>(_expectedAuthHeader + 6),
+        sizeof(_expectedAuthHeader) - 6,
+        &outLen,
+        reinterpret_cast<const unsigned char*>(credentials),
+        static_cast<size_t>(credLen));
+      if (rc == 0) {
+        _expectedAuthHeader[6 + outLen] = '\0';
+        _authEnabled = true;
+        return;
+      }
+    }
+  }
+  _authEnabled = false;
+  _expectedAuthHeader[0] = '\0';
+}
+
+bool SettingsModule::checkAuth(httpd_req_t* req) {
+  if (!_authEnabled) {
+    return true;
+  }
+  char authBuf[192];
+  size_t hdrLen = httpd_req_get_hdr_value_len(req, "Authorization");
+  if (hdrLen > 0 && hdrLen < sizeof(authBuf)) {
+    if (httpd_req_get_hdr_value_str(req, "Authorization", authBuf, sizeof(authBuf)) == ESP_OK) {
+      if (strcmp(authBuf, _expectedAuthHeader) == 0) {
+        return true;
+      }
+    }
+  }
+  httpd_resp_set_status(req, "401 Unauthorized");
+  httpd_resp_set_type(req, "text/plain");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  httpd_resp_set_hdr(req, "WWW-Authenticate", "Basic realm=\"Device Settings\"");
+  httpd_resp_send(req, "Unauthorized", HTTPD_RESP_USE_STRLEN);
+  return false;
+}
 
 esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   Language lang = getLanguage();

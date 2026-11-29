@@ -53,6 +53,11 @@ public:
   static const char* audioHeader(Language lang);
   static const char* audioHostPrebufferSizeLabel(Language lang);
   static const char* audioFilePrebufferSizeLabel(Language lang);
+
+  static const char* authHeader(Language lang);
+  static const char* authActiveLabel(Language lang);
+  static const char* authUserLabel(Language lang);
+  static const char* authPasswordLabel(Language lang);
   
   static const char* languageLabel(Language lang);
   static const char* saveAndRestartBtn(Language lang);

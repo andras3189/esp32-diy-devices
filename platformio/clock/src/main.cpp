@@ -121,6 +121,7 @@
 #include "MqttTelemetryCollector.h"
 #include "FactoryResetModule.h"
 #include "AudioSettingsSection.h"
+#include "AuthSettingsSection.h"
 #include "MqttSettingsSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
@@ -286,11 +287,13 @@ WifiSettingsSection wifiSettingsSection;
 MqttSettingsSection mqttSettingsSection;
 NtpSettingsSection ntpSettingsSection;
 AudioSettingsSection audioSettingsSection;
+AuthSettingsSection authSettingsSection;
 SettingsSection* settingsSections[] = {
     &wifiSettingsSection,
     &mqttSettingsSection,
     &ntpSettingsSection,
     &audioSettingsSection,
+    &authSettingsSection,
 };
 SystemInfoSection systemInfoSection;
 WifiInfoSection wifiInfoSection;

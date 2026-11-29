@@ -13,6 +13,7 @@
 #include "WifiModule.h"
 #include "WifiTelemetryCollector.h"
 #include "FactoryResetModule.h"
+#include "AuthSettingsSection.h"
 #include "MqttSettingsSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
@@ -124,10 +125,12 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 WifiSettingsSection wifiSettingsSection;
 MqttSettingsSection mqttSettingsSection;
 NtpSettingsSection ntpSettingsSection;
+AuthSettingsSection authSettingsSection;
 SettingsSection* settingsSections[] = {
     &wifiSettingsSection,
     &mqttSettingsSection,
     &ntpSettingsSection,
+    &authSettingsSection,
 };
 SystemInfoSection systemInfoSection;
 WifiInfoSection wifiInfoSection;
