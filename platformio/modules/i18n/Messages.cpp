@@ -40,10 +40,10 @@ static const char* const STR_AUDIO_HEADER[]           = { "Audio Settings", "Aud
 static const char* const STR_AUDIO_HOST_PREBUFFER_SIZE[] = { "URL stream prebuffer (ms)", "Hálózati indító puffer (ms)" };
 static const char* const STR_AUDIO_FILE_PREBUFFER_SIZE[] = { "File prebuffer (ms)", "Fájl indító puffer (ms)" };
 
-static const char* const STR_AUTH_HEADER[]            = { "Authentication", "Hitelesítés" };
-static const char* const STR_AUTH_ACTIVE_LABEL[]      = { "Require Authentication", "Hitelesítés Kötelező" };
-static const char* const STR_AUTH_USER[]              = { "Username", "Felhasználónév" };
-static const char* const STR_AUTH_PASSWORD[]          = { "Password", "Jelszó" };
+static const char* const STR_AUTH_HEADER[]            = { "Web Admin Interface", "Web Adminisztrációs Felület" };
+static const char* const STR_AUTH_ACTIVE_LABEL[]      = { "Authentication Enabled", "Hitelesítés bekapcsolva" };
+static const char* const STR_AUTH_USER[]              = { "Administrator Username", "Adminisztrátor név" };
+static const char* const STR_AUTH_PASSWORD[]          = { "Administrator Password", "Adminisztrátor jelszó" };
 
 static const char* const STR_LANGUAGE_LABEL[]        = { "Language", "Nyelv / Language" };
 static const char* const STR_SAVE_RESTART_BTN[]       = { "Save & Restart", "Mentés és Újraindítás" };
