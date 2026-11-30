@@ -201,11 +201,11 @@ private:
 
   void setBufferReadError() {
     _bufferReadState = BufferState::ERROR;
-    _bufReadErrorCount++;
+    _bufReadErrorCount = _bufReadErrorCount + 1;
   }
   void setBufferWriteError() {
     _bufferWriteState = BufferState::ERROR;
-    _bufWriteErrorCount++;
+    _bufWriteErrorCount = _bufWriteErrorCount + 1;
   }
 
   void downloadFromStream(DataStream& dataStream);

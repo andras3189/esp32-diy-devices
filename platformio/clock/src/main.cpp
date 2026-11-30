@@ -120,7 +120,15 @@
 #include "WifiTelemetryCollector.h"
 #include "MqttTelemetryCollector.h"
 #include "FactoryResetModule.h"
+#include "AudioSettingsSection.h"
+#include "AuthSettingsSection.h"
+#include "http/BasicAuthenticator.h"
+#include "MqttSettingsSection.h"
+#include "NtpSettingsSection.h"
 #include "SettingsModule.h"
+#include "SystemInfoSection.h"
+#include "WifiInfoSection.h"
+#include "WifiSettingsSection.h"
 
 #include "sdkconfig.h"
 
@@ -276,7 +284,30 @@ MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStat
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
 // settings module
-SettingsModule settingsModule(factoryResetModule);
+WifiSettingsSection wifiSettingsSection;
+MqttSettingsSection mqttSettingsSection;
+NtpSettingsSection ntpSettingsSection;
+AudioSettingsSection audioSettingsSection;
+AuthSettingsSection authSettingsSection;
+SettingsSection* settingsSections[] = {
+    &wifiSettingsSection,
+    &mqttSettingsSection,
+    &ntpSettingsSection,
+    &audioSettingsSection,
+    &authSettingsSection,
+};
+SystemInfoSection systemInfoSection;
+WifiInfoSection wifiInfoSection;
+InfoSection* infoSections[] = {
+    &systemInfoSection,
+    &wifiInfoSection,
+};
+BasicAuthenticator basicAuthenticator;
+SettingsModule settingsModule(
+    factoryResetModule,
+    settingsSections, std::size(settingsSections),
+    infoSections, std::size(infoSections),
+    &basicAuthenticator);
 
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector;
@@ -443,9 +474,6 @@ void setup() {
 void loop() {
   // wifi connection check
   wifiModule.loop();
-
-  // settings server
-  settingsModule.loop();
 
   // system time
   systemTimeModule.loop(wifiModule.isAPMode());

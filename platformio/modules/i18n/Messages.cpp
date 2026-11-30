@@ -40,6 +40,11 @@ static const char* const STR_AUDIO_HEADER[]           = { "Audio Settings", "Aud
 static const char* const STR_AUDIO_HOST_PREBUFFER_SIZE[] = { "URL stream prebuffer (ms)", "Hálózati indító puffer (ms)" };
 static const char* const STR_AUDIO_FILE_PREBUFFER_SIZE[] = { "File prebuffer (ms)", "Fájl indító puffer (ms)" };
 
+static const char* const STR_AUTH_HEADER[]            = { "Web Admin Interface", "Web Adminisztrációs Felület" };
+static const char* const STR_AUTH_ACTIVE_LABEL[]      = { "Authentication Enabled", "Hitelesítés bekapcsolva" };
+static const char* const STR_AUTH_USER[]              = { "Administrator Username", "Adminisztrátor név" };
+static const char* const STR_AUTH_PASSWORD[]          = { "Administrator Password", "Adminisztrátor jelszó" };
+
 static const char* const STR_LANGUAGE_LABEL[]        = { "Language", "Nyelv / Language" };
 static const char* const STR_SAVE_RESTART_BTN[]       = { "Save & Restart", "Mentés és Újraindítás" };
 static const char* const STR_BACK_TO_MENU_BTN[]       = { "Back to Menu", "Vissza a menübe" };
@@ -182,6 +187,11 @@ const char* Messages::ntpSyncIntervalLabel(Language lang) { return STR_NTP_SYNC_
 const char* Messages::audioHeader(Language lang) { return STR_AUDIO_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::audioHostPrebufferSizeLabel(Language lang) { return STR_AUDIO_HOST_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
 const char* Messages::audioFilePrebufferSizeLabel(Language lang) { return STR_AUDIO_FILE_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::authHeader(Language lang) { return STR_AUTH_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::authActiveLabel(Language lang) { return STR_AUTH_ACTIVE_LABEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::authUserLabel(Language lang) { return STR_AUTH_USER[static_cast<uint8_t>(lang)]; }
+const char* Messages::authPasswordLabel(Language lang) { return STR_AUTH_PASSWORD[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::languageLabel(Language lang) { return STR_LANGUAGE_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::saveAndRestartBtn(Language lang) { return STR_SAVE_RESTART_BTN[static_cast<uint8_t>(lang)]; }

@@ -13,7 +13,14 @@
 #include "WifiModule.h"
 #include "WifiTelemetryCollector.h"
 #include "FactoryResetModule.h"
+#include "AuthSettingsSection.h"
+#include "http/BasicAuthenticator.h"
+#include "MqttSettingsSection.h"
+#include "NtpSettingsSection.h"
 #include "SettingsModule.h"
+#include "SystemInfoSection.h"
+#include "WifiInfoSection.h"
+#include "WifiSettingsSection.h"
 #include "GeneralStatusCollector.h"
 #include "GeneralTelemetryCollector.h"
 #include "GeneralModule.h"
@@ -57,13 +64,13 @@ bool buttonStates[4][4] = {
   {false, false, false, false},
   {false, false, false, false}
 };
-unsigned long nextButtonOffTime[4][4] = {
+unsigned long buttonOffStartTime[4][4] = {
   {0, 0, 0, 0},
   {0, 0, 0, 0},
   {0, 0, 0, 0},
   {0, 0, 0, 0}
 };
-bool nextButtonOffTimeSet[4][4] = {
+bool buttonOffTimeSet[4][4] = {
   {false, false, false, false},
   {false, false, false, false},
   {false, false, false, false},
@@ -116,7 +123,28 @@ MqttTelemetryCollector mqttTelemetryCollector(mqttModule);
 FactoryResetModule factoryResetModule(greenLedPin, 10000);
 
 // settings module
-SettingsModule settingsModule(factoryResetModule);
+WifiSettingsSection wifiSettingsSection;
+MqttSettingsSection mqttSettingsSection;
+NtpSettingsSection ntpSettingsSection;
+AuthSettingsSection authSettingsSection;
+SettingsSection* settingsSections[] = {
+    &wifiSettingsSection,
+    &mqttSettingsSection,
+    &ntpSettingsSection,
+    &authSettingsSection,
+};
+SystemInfoSection systemInfoSection;
+WifiInfoSection wifiInfoSection;
+InfoSection* infoSections[] = {
+    &systemInfoSection,
+    &wifiInfoSection,
+};
+BasicAuthenticator basicAuthenticator;
+SettingsModule settingsModule(
+    factoryResetModule,
+    settingsSections, std::size(settingsSections),
+    infoSections, std::size(infoSections),
+    &basicAuthenticator);
 
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector;
@@ -240,9 +268,6 @@ void loop() {
   // wifi connection check
   wifiModule.loop();
 
-  // settings server
-  settingsModule.loop();
-
   // system time
   systemTimeModule.loop(wifiModule.isAPMode());
 
@@ -305,23 +330,24 @@ void loopButtons() {
       bool buttonPressed = !digitalRead(cols[column]);
 
       if (buttonPressed) {
-        if (!nextButtonOffTimeSet[row][column]) {
+        if (!buttonOffTimeSet[row][column]) {
           if (!buttonStates[row][column]) {
             buttonStateChanged(row, column, true);
           }
         }
       } else {
-        if (!nextButtonOffTimeSet[row][column]) {
+        if (!buttonOffTimeSet[row][column]) {
           if (buttonStates[row][column]) {
-            nextButtonOffTime[row][column] = now + buttonDebounceMillis;
-            nextButtonOffTimeSet[row][column] = true;
+            buttonOffStartTime[row][column] = now;
+            buttonOffTimeSet[row][column] = true;
           }
         }
       }
 
-      if (nextButtonOffTimeSet[row][column] && now > nextButtonOffTime[row][column]) {
-        nextButtonOffTimeSet[row][column] = false;
-        nextButtonOffTime[row][column] = 0;
+      if (buttonOffTimeSet[row][column] &&
+          now - buttonOffStartTime[row][column] > buttonDebounceMillis) {
+        buttonOffTimeSet[row][column] = false;
+        buttonOffStartTime[row][column] = 0;
         if (!buttonPressed) {
           buttonStateChanged(row, column, false);
         }

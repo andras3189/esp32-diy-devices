@@ -8,7 +8,8 @@ MqttAudioEventListener::MqttAudioEventListener(MqttPublisher& mqttPublisher, Aud
     : _mqttPublisher(mqttPublisher), _audioStatusCollector(audioStatusCollector), _timeProvider(timeProvider) {}
 
 void MqttAudioEventListener::loop() {
-  if (sendStatusUpdateScheduled && nextStatusUpdateMillis < _timeProvider.millis()) {
+  if (sendStatusUpdateScheduled &&
+      _timeProvider.millis() - lastStatusUpdateScheduleMillis > statusUpdateDebounceMs) {
     sendStatusUpdateScheduled = false;
     sendStatusUpdate();
   }
@@ -26,7 +27,7 @@ void MqttAudioEventListener::onVolumeChanged(uint8_t volume, int sinkIndex) {
 }
 
 void MqttAudioEventListener::scheduleSendStatusUpdate() {
-  nextStatusUpdateMillis = _timeProvider.millis() + statusUpdateDebounceMs;
+  lastStatusUpdateScheduleMillis = _timeProvider.millis();
   sendStatusUpdateScheduled = true;
 }
 
