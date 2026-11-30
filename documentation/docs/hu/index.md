@@ -12,6 +12,7 @@ Ez a dokumentáció az eszközök üzembe helyezéséhez, használatához, valam
 * [**Eszközök**](devices/index.md): A támogatott hardverek (Audio player, Button box) technikai specifikációja, tápellátási adatai és tartalmazott moduljai.
 * [**Beállítások**](settings/index.md): Eszközszintű konfigurációs lehetőségek (folyamatban).
 * [**Modulok**](modules/index.md): Az eszközök szoftveres építőelemei és részletes MQTT API specifikációjuk (parancsok, állapotok, telemetria).
+* [**Képességek és korlátok**](capabilities.md): A webes beállítások, valamint a fogadott és küldött MQTT üzenetek hossz- és értékkorlátainak összefoglalója.
 
 ---
 

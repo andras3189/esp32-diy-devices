@@ -12,6 +12,7 @@ This documentation provides setup guides, hardware specifications, and detailed 
 * [**Devices**](devices/index.md): Hardware specifications, power requirements, and module listings for all supported hardware models (Audio Player, Button Box).
 * [**Settings**](settings/index.md): Device configuration settings (work in progress).
 * [**Modules**](modules/index.md): Firmware modular components with detailed MQTT commands, status payloads, and telemetry specifications.
+* [**Capabilities & Limits**](capabilities.md): Summary of character length limits, allowed value ranges, and defaults for Web UI settings and MQTT messages.
 
 ---
 

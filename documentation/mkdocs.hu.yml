@@ -54,3 +54,4 @@ nav:
       - Rotary encoder: modules/rotary-encoder.md
       - RYG status LED: modules/ryg-status-led.md
       - Factory reset: modules/factory-reset.md
+  - Képességek és korlátok: capabilities.md
