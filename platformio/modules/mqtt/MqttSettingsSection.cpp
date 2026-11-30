@@ -27,7 +27,7 @@ void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   int mqttKeepAliveSeconds = _preferences.getInt("keepAliveSec", 30);
   int mqttBufferSize = _preferences.getInt("bufferSize", 512);
   bool active = _preferences.getBool("active", false);
-  bool mqttSsl = _preferences.getBool("ssl", true);
+  bool mqttSsl = _preferences.getBool("ssl", false);
   bool mqttSslInsecure = _preferences.getBool("sslInsecure", false);
   _preferences.end();
 
