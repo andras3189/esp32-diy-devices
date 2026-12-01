@@ -4,6 +4,8 @@
 #include <Preferences.h>
 #include <DNSServer.h>
 
+#include "WifiConfig.h"
+
 class WifiModule {
 public:
   enum class ConnectionResult {
@@ -33,6 +35,7 @@ private:
   ConnectionCallback _connectionCallback = nullptr;
   bool _connected = false;
   bool _apMode = false;
+  bool _sleep = WIFI_SLEEP_DEFAULT;
   Preferences _preferences;
   DNSServer _dnsServer; 
 

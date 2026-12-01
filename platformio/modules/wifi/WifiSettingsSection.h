@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 
+#include "WifiConfig.h"
 #include "http/SettingsSection.h"
 
 class WifiSettingsSection : public SettingsSection {

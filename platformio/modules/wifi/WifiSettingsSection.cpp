@@ -12,6 +12,7 @@ void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   _preferences.begin("wifi", true);
   _preferences.getBytes("ssid", wifiSsid, sizeof(wifiSsid) - 1);
   _preferences.getBytes("pw", wifiPw, sizeof(wifiPw) - 1);
+  bool wifiSleep = _preferences.getBool("sleep", WIFI_SLEEP_DEFAULT);
   _preferences.end();
 
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
@@ -32,7 +33,18 @@ void WifiSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
       <input type="password" id="wifi_pw" name="wifi_pw" value="" placeholder=")rawhtml");
 
   HtmlChunkWriter::sendEscaped(req, strlen(wifiPw) > 0 ? "********" : "");
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
+
+      <label style="display:flex;align-items:center;gap:8px;">
+        <input type="checkbox" name="wifi_sleep" value="1")rawhtml");
+
+  if (wifiSleep) {
+    HtmlChunkWriter::sendChunk(req, " checked");
+  }
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(> )rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::wifiSleepLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+      </label>)rawhtml");
 }
 
 void WifiSettingsSection::save(const HttpFormParser& form) {
@@ -43,5 +55,6 @@ void WifiSettingsSection::save(const HttpFormParser& form) {
   if (wifiPw[0] != '\0') {
     PreferencesUpdater::putStringBytesIfChanged(_preferences, "pw", wifiPw);
   }
+  PreferencesUpdater::putBoolIfChanged(_preferences, "sleep", form.hasArg("wifi_sleep"));
   _preferences.end();
 }

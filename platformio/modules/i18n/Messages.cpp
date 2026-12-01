@@ -13,6 +13,8 @@ static const char* const STR_DEVICE_NAME_LABEL[]      = { "Device Name", "Eszkö
 static const char* const STR_WIFI_HEADER[]            = { "Wi-Fi Settings", "Wi-Fi Beállítások" };
 static const char* const STR_WIFI_SSID_LABEL[]        = { "SSID", "Hálózati név (SSID)" };
 static const char* const STR_WIFI_PW_LABEL[]          = { "Password", "Jelszó" };
+static const char* const STR_WIFI_SLEEP_LABEL[]       = {
+    "Wi-Fi Power Saving (Modem Sleep)", "Wi-Fi Energiatakarékosság (Modem Sleep)" };
 
 static const char* const STR_MQTT_HEADER[]            = { "MQTT Settings", "MQTT Beállítások" };
 static const char* const STR_MQTT_ACTIVE_LABEL[]      = { "MQTT Active", "MQTT Aktív" };
@@ -161,6 +163,7 @@ const char* Messages::deviceNameLabel(Language lang) { return STR_DEVICE_NAME_LA
 const char* Messages::wifiHeader(Language lang) { return STR_WIFI_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiSsidLabel(Language lang) { return STR_WIFI_SSID_LABEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiPwLabel(Language lang) { return STR_WIFI_PW_LABEL[static_cast<uint8_t>(lang)]; }
+const char* Messages::wifiSleepLabel(Language lang) { return STR_WIFI_SLEEP_LABEL[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::mqttHeader(Language lang) { return STR_MQTT_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::mqttActiveLabel(Language lang) { return STR_MQTT_ACTIVE_LABEL[static_cast<uint8_t>(lang)]; }

@@ -8,6 +8,7 @@ void WifiModule::setup(bool forceAPMode) {
   memset(_password, 0, sizeof(_password));
   size_t bytesRead = _preferences.getBytes("ssid", _ssid, sizeof(_ssid) - 1);
   _preferences.getBytes("pw", _password, sizeof(_password) - 1);
+  _sleep = _preferences.getBool("sleep", WIFI_SLEEP_DEFAULT);
   _preferences.end();
 
   _apMode = bytesRead <= 0 || forceAPMode;
@@ -36,7 +37,8 @@ void WifiModule::connectToWifi() {
 
   Serial.println("Connecting to WiFi");
   WiFi.mode(WIFI_MODE_STA);
-  // WiFi.setSleep(false);
+  WiFi.setSleep(_sleep);
+  Serial.printf("WiFi sleep: %s\n", _sleep ? "enabled" : "disabled");
   if (scanForBestBssid()) {
     WiFi.begin(_ssid, _password, 0, _bestBssid);
   } else {

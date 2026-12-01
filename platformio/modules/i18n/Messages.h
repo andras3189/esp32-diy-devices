@@ -27,6 +27,7 @@ public:
   static const char* wifiHeader(Language lang);
   static const char* wifiSsidLabel(Language lang);
   static const char* wifiPwLabel(Language lang);
+  static const char* wifiSleepLabel(Language lang);
   
   static const char* mqttHeader(Language lang);
   static const char* mqttActiveLabel(Language lang);
