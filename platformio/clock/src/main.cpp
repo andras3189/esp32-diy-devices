@@ -198,7 +198,7 @@ WifiModule wifiModule(wifiLoopInterval);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
-SystemTimeModule systemTimeModule;
+SystemTimeModule systemTimeModule(timeProvider);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module

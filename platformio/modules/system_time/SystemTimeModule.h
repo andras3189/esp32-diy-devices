@@ -3,10 +3,11 @@
 #include <Preferences.h>
 
 #include "SystemTimeConfig.h"
+#include "time/TimeProvider.h"
 
 class SystemTimeModule {
 public:
-  SystemTimeModule();
+  explicit SystemTimeModule(TimeProvider& timeProvider);
 
   void setup(bool isAPMode);
 
@@ -14,11 +15,12 @@ public:
 
   bool isTimeValid() const;
 
-  time_t now() const;
+  uint64_t now();
 
   int getTimeZoneOffset() const;
 
 private:
+  TimeProvider& _timeProvider;
   SystemTimeConfig _config;
   Preferences _preferences;
   int _timeZone = 0;

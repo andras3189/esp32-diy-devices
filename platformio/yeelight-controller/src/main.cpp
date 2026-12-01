@@ -5,6 +5,7 @@
 
 #include <esp_system.h>
 
+#include "time/EspTimeProvider.h"
 #include "SystemTimeConfig.h"
 #include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
@@ -109,8 +110,11 @@ void IRAM_ATTR checkEncoder3Position() {
 WifiModule wifiModule(wifiLoopInterval);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
+// esp32-hal
+EspTimeProvider timeProvider;
+
 // system time module
-SystemTimeModule systemTimeModule;
+SystemTimeModule systemTimeModule(timeProvider);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module

@@ -5,7 +5,7 @@
 
 static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 
-SystemTimeModule::SystemTimeModule() {}
+SystemTimeModule::SystemTimeModule(TimeProvider& timeProvider) : _timeProvider(timeProvider) {}
 
 void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
@@ -89,8 +89,8 @@ bool SystemTimeModule::isTimeValid() const {
   return time(nullptr) >= MIN_VALID_UNIX_TIMESTAMP;
 }
 
-time_t SystemTimeModule::now() const {
-  return time(nullptr);
+uint64_t SystemTimeModule::now() {
+  return _timeProvider.getCurrentMs();
 }
 
 int SystemTimeModule::getTimeZoneOffset() const {
