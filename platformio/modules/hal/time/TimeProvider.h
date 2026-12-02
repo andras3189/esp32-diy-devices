@@ -9,5 +9,11 @@ public:
   virtual uint64_t getCurrentMs() {
     return static_cast<uint64_t>(millis());
   }
+  virtual int64_t getCurrentUs() {
+    return static_cast<int64_t>(getCurrentMs()) * 1000LL;
+  }
+  virtual void setCurrentUs(int64_t unixUs) {
+    (void)unixUs;
+  }
   virtual void delay(uint32_t ms) {}
 };

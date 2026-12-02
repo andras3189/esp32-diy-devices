@@ -1,27 +1,27 @@
 #include "SystemTimeModule.h"
 
-#include <WiFi.h>
-#include <esp_sntp.h>
+#include <stdlib.h>
 #include <string.h>
-#include <sys/time.h>
 #include <time.h>
 
 static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 static constexpr int64_t MIN_VALID_UNIX_US = static_cast<int64_t>(MIN_VALID_UNIX_TIMESTAMP) * 1000000LL;
 static constexpr uint64_t NTP_UNIX_EPOCH_DIFF = 2208988800ULL;
 
-SystemTimeModule::SystemTimeModule(TimeProvider& timeProvider) : _timeProvider(timeProvider) {}
+SystemTimeModule::SystemTimeModule(
+    PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger)
+    : _preferences(preferences), _timeProvider(timeProvider), _logger(logger) {}
 
 void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
 
   if (!isAPMode) {
     if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
-      Serial.printf("NTP mode=High Precision, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
-                    static_cast<unsigned int>(_config.syncIntervalMin),
-                    _config.ntpServer1,
-                    _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
-                    _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
+      _logger.printf("NTP mode=High Precision, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+                     static_cast<unsigned int>(_config.syncIntervalMin),
+                     _config.ntpServer1,
+                     _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
+                     _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
       _initialSyncPending = true;
     } else {
       setupBuiltinSync();
@@ -33,8 +33,7 @@ void SystemTimeModule::setup(bool isAPMode) {
 }
 
 void SystemTimeModule::setupBuiltinSync() {
-  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);
-  sntp_set_sync_interval(static_cast<uint32_t>(_config.syncIntervalMin * 60UL * 1000UL));
+  uint32_t syncIntervalMs = static_cast<uint32_t>(_config.syncIntervalMin * 60UL * 1000UL);
 
   const char* s2 = _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : nullptr;
   const char* s3 = _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : nullptr;
@@ -43,12 +42,12 @@ void SystemTimeModule::setupBuiltinSync() {
     s3 = nullptr;
   }
 
-  Serial.printf("NTP mode=Built-in, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
-                static_cast<unsigned int>(_config.syncIntervalMin),
-                _config.ntpServer1,
-                s2 != nullptr ? s2 : "(none)",
-                s3 != nullptr ? s3 : "(none)");
-  configTime(0, 0, _config.ntpServer1, s2, s3);
+  _logger.printf("NTP mode=Built-in, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+                 static_cast<unsigned int>(_config.syncIntervalMin),
+                 _config.ntpServer1,
+                 s2 != nullptr ? s2 : "(none)",
+                 s3 != nullptr ? s3 : "(none)");
+  startBuiltinNtp(syncIntervalMs, _config.ntpServer1, s2, s3);
 }
 
 void SystemTimeModule::loop(bool isAPMode) {
@@ -70,13 +69,13 @@ void SystemTimeModule::loopBuiltinSync() {
 
   unsigned long nowMs = _timeProvider.millis();
   if (nowMs - _lastBuiltinCheckMs > BUILTIN_CHECK_INTERVAL_MS) {
-    time_t nowSec = time(nullptr);
-    if (nowSec >= MIN_VALID_UNIX_TIMESTAMP) {
-      Serial.println("Time set from built-in NTP");
+    int64_t nowUs = _timeProvider.getCurrentUs();
+    if (nowUs >= MIN_VALID_UNIX_US) {
+      _logger.println("Time set from built-in NTP");
+      time_t nowSec = static_cast<time_t>(nowUs / 1000000LL);
       struct tm timeinfo;
       localtime_r(&nowSec, &timeinfo);
-      Serial.print("Current time: ");
-      Serial.print(asctime(&timeinfo));
+      _logger.printf("Current time: %s", asctime(&timeinfo));
       _hasValidTime = true;
     }
     _lastBuiltinCheckMs = nowMs;
@@ -84,7 +83,7 @@ void SystemTimeModule::loopBuiltinSync() {
 }
 
 void SystemTimeModule::loopHighPrecisionSync() {
-  if (WiFi.status() != WL_CONNECTED) {
+  if (!isNetworkConnected()) {
     if (_state != SyncState::IDLE) {
       abortSync();
     }
@@ -94,27 +93,27 @@ void SystemTimeModule::loopHighPrecisionSync() {
   unsigned long nowMs = _timeProvider.millis();
 
   switch (_state) {
-    case SyncState::IDLE:
-      if (_initialSyncPending || (nowMs - _lastSyncMillis >= _nextSyncIntervalMs)) {
-        _initialSyncPending = false;
-        _bestRttUs = INT64_MAX;
-        _bestOffsetUs = 0;
-        if (!tryStartServerSlot(0)) {
-          _lastSyncMillis = nowMs;
-          _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-        }
+  case SyncState::IDLE:
+    if (_initialSyncPending || (nowMs - _lastSyncMillis >= _nextSyncIntervalMs)) {
+      _initialSyncPending = false;
+      _bestRttUs = INT64_MAX;
+      _bestOffsetUs = 0;
+      if (!tryStartServerSlot(0)) {
+        _lastSyncMillis = nowMs;
+        _nextSyncIntervalMs = RETRY_INTERVAL_MS;
       }
-      break;
+    }
+    break;
 
-    case SyncState::SEND_PACKET:
-      if (_sampleIndex == 0 || (nowMs - _stateTimestampMs >= SAMPLE_GAP_MS)) {
-        sendNtpRequest();
-      }
-      break;
+  case SyncState::SEND_PACKET:
+    if (_sampleIndex == 0 || (nowMs - _stateTimestampMs >= SAMPLE_GAP_MS)) {
+      sendNtpRequest();
+    }
+    break;
 
-    case SyncState::WAIT_REPLY:
-      checkNtpReply();
-      break;
+  case SyncState::WAIT_REPLY:
+    checkNtpReply();
+    break;
   }
 }
 
@@ -125,9 +124,9 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
       continue;
     }
 
-    IPAddress resolvedIp;
-    if (!resolvedIp.fromString(host) && WiFi.hostByName(host, resolvedIp) != 1) {
-      Serial.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
+    uint32_t resolvedIp = 0;
+    if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
+      _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
       continue;
     }
 
@@ -136,11 +135,15 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
       _minRttPerSlotUs[slot] = INT64_MAX;
     }
 
+    stopUdp();
+    if (!beginUdp(NTP_LOCAL_PORT)) {
+      _logger.printf("NTP UDP begin failed on port %u\n", static_cast<unsigned int>(NTP_LOCAL_PORT));
+      continue;
+    }
+
     _serverSlot = slot;
     _targetIp = resolvedIp;
     _sampleIndex = 0;
-    _udp.stop();
-    _udp.begin(NTP_LOCAL_PORT);
     _stateTimestampMs = _timeProvider.millis();
     _state = SyncState::SEND_PACKET;
     return true;
@@ -150,36 +153,30 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
 }
 
 void SystemTimeModule::sendNtpRequest() {
-  while (_udp.parsePacket() > 0) {
-    _udp.flush();
+  while (readUdpPacket(nullptr, 0) > 0) {
   }
 
-  uint8_t packet[48];
+  uint8_t packet[NTP_PACKET_SIZE];
   memset(packet, 0, sizeof(packet));
   packet[0] = 0x23; // LI=0, Version=4, Mode=3 (Client)
 
-  _t1Us = getSystemTimeUs();
+  _t1Us = _timeProvider.getCurrentUs();
   unixUsToNtpBytes(_t1Us, ++_requestSeq, _sentOriginToken);
   memcpy(&packet[40], _sentOriginToken, sizeof(_sentOriginToken));
 
-  _udp.beginPacket(_targetIp, NTP_PORT);
-  _udp.write(packet, sizeof(packet));
-  _udp.endPacket();
+  sendUdpPacket(_targetIp, NTP_PORT, packet, sizeof(packet));
 
   _stateTimestampMs = _timeProvider.millis();
   _state = SyncState::WAIT_REPLY;
 }
 
 void SystemTimeModule::checkNtpReply() {
-  int packetSize = _udp.parsePacket();
+  uint8_t packet[NTP_PACKET_SIZE];
+  int packetSize = readUdpPacket(packet, sizeof(packet));
   if (packetSize > 0) {
-    int64_t t4Us = getSystemTimeUs();
-    uint8_t packet[48];
+    int64_t t4Us = _timeProvider.getCurrentUs();
 
     if (packetSize >= static_cast<int>(sizeof(packet))) {
-      _udp.read(packet, sizeof(packet));
-      _udp.flush();
-
       uint8_t mode = packet[0] & 0x07;
       uint8_t stratum = packet[1];
       bool originMatches = (memcmp(&packet[24], _sentOriginToken, sizeof(_sentOriginToken)) == 0);
@@ -200,9 +197,7 @@ void SystemTimeModule::checkNtpReply() {
           return;
         }
       }
-      // Érvénytelen vagy korábbi megkésett csomag -> várunk tovább a saját válaszunkra
-    } else {
-      _udp.flush();
+      // Invalid or delayed packet from an earlier sample -> keep waiting for our reply
     }
   }
 
@@ -223,11 +218,10 @@ void SystemTimeModule::advanceSampleOrFinish() {
 }
 
 void SystemTimeModule::finishServerBurst() {
-  _udp.stop();
+  stopUdp();
 
-  // Ha erről a szerverről egyetlen válasz sem jött, próbáljuk a következő slotot
   if (_bestRttUs == INT64_MAX) {
-    Serial.printf("NTP no reply from [%u], trying fallback\n", static_cast<unsigned int>(_serverSlot + 1));
+    _logger.printf("NTP no reply from [%u], trying fallback\n", static_cast<unsigned int>(_serverSlot + 1));
     if (tryStartServerSlot(_serverSlot + 1)) {
       return;
     }
@@ -247,54 +241,50 @@ void SystemTimeModule::finishServerBurst() {
   }
   int64_t jitterUs = _bestRttUs - slotMinRttUs;
 
-  // Ha már van érvényes óránk, és a szerver alap RTT-jéhez képest nagy a jitter, nem rontjuk el az órát
   if (_hasValidTime && jitterUs > MAX_ACCEPTABLE_JITTER_US) {
-    Serial.printf("NTP sync skipped: RTT=%.2f ms, minRTT=%.2f ms, jitter=%.2f ms, retrying in 60s\n",
-                  _bestRttUs / 1000.0, slotMinRttUs / 1000.0, jitterUs / 1000.0);
+    _logger.printf("NTP sync skipped: RTT=%.2f ms, minRTT=%.2f ms, jitter=%.2f ms, retrying in 60s\n",
+                   _bestRttUs / 1000.0,
+                   slotMinRttUs / 1000.0,
+                   jitterUs / 1000.0);
     slotMinRttUs += MIN_RTT_RELAX_ON_SKIP_US;
     _nextSyncIntervalMs = RETRY_INTERVAL_MS;
     return;
   }
 
-  int64_t correctedUs = getSystemTimeUs() + _bestOffsetUs;
+  int64_t correctedUs = _timeProvider.getCurrentUs() + _bestOffsetUs;
   if (correctedUs < MIN_VALID_UNIX_US) {
     _nextSyncIntervalMs = RETRY_INTERVAL_MS;
     return;
   }
 
-  struct timeval tv;
-  tv.tv_sec = static_cast<time_t>(correctedUs / 1000000LL);
-  tv.tv_usec = static_cast<suseconds_t>(correctedUs % 1000000LL);
-  settimeofday(&tv, nullptr);
+  _timeProvider.setCurrentUs(correctedUs);
 
   bool wasFirstSync = !_hasValidTime;
   _hasValidTime = true;
 
-  // Első szinkron után 60 mp-cel kérünk egy megerősítő mérést, utána normál intervallum
   if (wasFirstSync) {
     _nextSyncIntervalMs = RETRY_INTERVAL_MS;
   } else {
     _nextSyncIntervalMs = static_cast<unsigned long>(_config.syncIntervalMin) * 60UL * 1000UL;
   }
 
-  Serial.printf("NTP synced from [%u]: best RTT=%.2f ms (min=%.2f ms, jitter=%.2f ms), offset=%.2f ms\n",
-                static_cast<unsigned int>(_serverSlot + 1),
-                _bestRttUs / 1000.0,
-                slotMinRttUs / 1000.0,
-                jitterUs / 1000.0,
-                _bestOffsetUs / 1000.0);
+  _logger.printf("NTP synced from [%u]: best RTT=%.2f ms (min=%.2f ms, jitter=%.2f ms), offset=%.2f ms\n",
+                 static_cast<unsigned int>(_serverSlot + 1),
+                 _bestRttUs / 1000.0,
+                 slotMinRttUs / 1000.0,
+                 jitterUs / 1000.0,
+                 _bestOffsetUs / 1000.0);
 
   if (wasFirstSync) {
-    time_t currentSec = tv.tv_sec;
+    time_t currentSec = static_cast<time_t>(correctedUs / 1000000LL);
     struct tm timeinfo;
     localtime_r(&currentSec, &timeinfo);
-    Serial.print("Current time: ");
-    Serial.print(asctime(&timeinfo));
+    _logger.printf("Current time: %s", asctime(&timeinfo));
   }
 }
 
 void SystemTimeModule::abortSync() {
-  _udp.stop();
+  stopUdp();
   _state = SyncState::IDLE;
   if (!_hasValidTime) {
     _initialSyncPending = true;
@@ -303,14 +293,14 @@ void SystemTimeModule::abortSync() {
 
 const char* SystemTimeModule::getConfiguredServer(uint8_t slot) const {
   switch (slot) {
-    case 0:
-      return _config.ntpServer1;
-    case 1:
-      return _config.ntpServer2;
-    case 2:
-      return _config.ntpServer3;
-    default:
-      return nullptr;
+  case 0:
+    return _config.ntpServer1;
+  case 1:
+    return _config.ntpServer2;
+  case 2:
+    return _config.ntpServer3;
+  default:
+    return nullptr;
   }
 }
 
@@ -353,7 +343,7 @@ void SystemTimeModule::loadFromPreferences() {
 }
 
 bool SystemTimeModule::isTimeValid() const {
-  return _hasValidTime || (time(nullptr) >= MIN_VALID_UNIX_TIMESTAMP);
+  return _hasValidTime || (_timeProvider.getCurrentUs() >= MIN_VALID_UNIX_US);
 }
 
 uint64_t SystemTimeModule::now() {
@@ -361,17 +351,17 @@ uint64_t SystemTimeModule::now() {
 }
 
 int SystemTimeModule::getTimeZoneOffset() const {
+  int64_t nowUs = _timeProvider.getCurrentUs();
+  if (nowUs < MIN_VALID_UNIX_US) {
+    return 0;
+  }
+
+  time_t nowSec = static_cast<time_t>(nowUs / 1000000LL);
   struct tm localTime;
-  if (getLocalTime(&localTime, 0)) {
+  if (localtime_r(&nowSec, &localTime) != nullptr) {
     return localTime.tm_isdst == 1 ? 7200 : 3600;
   }
   return 0;
-}
-
-int64_t SystemTimeModule::getSystemTimeUs() {
-  struct timeval tv;
-  gettimeofday(&tv, nullptr);
-  return static_cast<int64_t>(tv.tv_sec) * 1000000LL + tv.tv_usec;
 }
 
 int64_t SystemTimeModule::ntpBytesToUnixUs(const uint8_t* b) {

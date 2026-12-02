@@ -14,12 +14,24 @@ public:
     _preferences.end();
   }
 
+  uint8_t getUChar(const char* key, uint8_t defaultValue = 0) override {
+    return _preferences.getUChar(key, defaultValue);
+  }
+
+  size_t putUChar(const char* key, uint8_t value) override {
+    return _preferences.putUChar(key, value);
+  }
+
   uint32_t getUInt(const char* key, uint32_t defaultValue = 0) override {
     return _preferences.getUInt(key, defaultValue);
   }
 
   size_t putUInt(const char* key, uint32_t value) override {
     return _preferences.putUInt(key, value);
+  }
+
+  size_t getBytes(const char* key, void* buf, size_t maxLen) override {
+    return _preferences.getBytes(key, buf, maxLen);
   }
 
 private:

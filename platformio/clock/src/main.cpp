@@ -113,8 +113,8 @@
 #include "Sht40TelemetryCollector.h"
 #endif
 
+#include "Esp32SystemTimeModule.h"
 #include "SystemTimeConfig.h"
-#include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "WifiModule.h"
 #include "WifiTelemetryCollector.h"
@@ -198,7 +198,7 @@ WifiModule wifiModule(wifiLoopInterval);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
-SystemTimeModule systemTimeModule(timeProvider);
+Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module

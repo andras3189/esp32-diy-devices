@@ -5,9 +5,11 @@
 
 #include <esp_system.h>
 
+#include "log/EspSerialLogger.h"
+#include "preferences/EspPreferencesStorage.h"
 #include "time/EspTimeProvider.h"
+#include "Esp32SystemTimeModule.h"
 #include "SystemTimeConfig.h"
-#include "SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
 #include "MqttModule.h"
 #include "MqttTelemetryCollector.h"
@@ -112,9 +114,11 @@ WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // esp32-hal
 EspTimeProvider timeProvider;
+EspSerialLogger logger;
+EspPreferencesStorage preferencesStorage;
 
 // system time module
-SystemTimeModule systemTimeModule(timeProvider);
+Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module

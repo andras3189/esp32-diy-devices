@@ -1,17 +1,30 @@
 #pragma once
 
-#include <Arduino.h>
-#include <Preferences.h>
-#include <WiFiUdp.h>
 #include <limits.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "SystemTimeConfig.h"
+#include "log/Logger.h"
+#include "preferences/PreferencesStorage.h"
 #include "time/TimeProvider.h"
 
 class SystemTimeModule {
 public:
-  explicit SystemTimeModule(TimeProvider& timeProvider);
+  static constexpr uint8_t MAX_SERVERS = 3;
+  static constexpr uint8_t SAMPLES_PER_SYNC = 5;
+  static constexpr size_t NTP_PACKET_SIZE = 48;
+  static constexpr uint16_t NTP_PORT = 123;
+  static constexpr uint16_t NTP_LOCAL_PORT = 2390;
+  static constexpr unsigned long BUILTIN_CHECK_INTERVAL_MS = 200;
+  static constexpr unsigned long PACKET_TIMEOUT_MS = 400;
+  static constexpr unsigned long SAMPLE_GAP_MS = 80;
+  static constexpr unsigned long RETRY_INTERVAL_MS = 60000;
+  static constexpr int64_t MAX_ACCEPTABLE_JITTER_US = 35000; // 35 ms above min RTT
+  static constexpr int64_t MIN_RTT_RELAX_ON_SKIP_US = 10000; // +10 ms relax per skipped sync
+
+  SystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger);
+  virtual ~SystemTimeModule() = default;
 
   void setup(bool isAPMode);
 
@@ -23,35 +36,50 @@ public:
 
   int getTimeZoneOffset() const;
 
-private:
+protected:
   enum class SyncState : uint8_t {
     IDLE,
     SEND_PACKET,
     WAIT_REPLY
   };
 
-  static constexpr uint8_t MAX_SERVERS = 3;
-  static constexpr uint8_t SAMPLES_PER_SYNC = 5;
-  static constexpr uint16_t NTP_PORT = 123;
-  static constexpr uint16_t NTP_LOCAL_PORT = 2390;
-  static constexpr unsigned long BUILTIN_CHECK_INTERVAL_MS = 200;
-  static constexpr unsigned long PACKET_TIMEOUT_MS = 400;
-  static constexpr unsigned long SAMPLE_GAP_MS = 80;
-  static constexpr unsigned long RETRY_INTERVAL_MS = 60000;
-  static constexpr int64_t MAX_ACCEPTABLE_JITTER_US = 35000; // 35 ms above min RTT
-  static constexpr int64_t MIN_RTT_RELAX_ON_SKIP_US = 10000; // +10 ms relax per skipped sync
+  virtual void startBuiltinNtp(
+      uint32_t syncIntervalMs, const char* server1, const char* server2, const char* server3) = 0;
+  virtual bool isNetworkConnected() const = 0;
+  virtual bool resolveHost(const char* host, uint32_t& outIp) = 0;
+  virtual bool beginUdp(uint16_t localPort) = 0;
+  virtual void stopUdp() = 0;
+  virtual bool sendUdpPacket(uint32_t targetIp, uint16_t port, const uint8_t* data, size_t len) = 0;
+  virtual int readUdpPacket(uint8_t* buf, size_t maxLen) = 0;
 
+  static int64_t ntpBytesToUnixUs(const uint8_t* buf);
+  static void unixUsToNtpBytes(int64_t unixUs, uint32_t seq, uint8_t* out);
+
+  SyncState getSyncState() const {
+    return _state;
+  }
+  uint8_t getCurrentServerSlot() const {
+    return _serverSlot;
+  }
+  uint8_t getSampleIndex() const {
+    return _sampleIndex;
+  }
+  int64_t getMinRttForSlotUs(uint8_t slot) const {
+    return slot < MAX_SERVERS ? _minRttPerSlotUs[slot] : INT64_MAX;
+  }
+
+private:
+  PreferencesStorage& _preferences;
   TimeProvider& _timeProvider;
+  Logger& _logger;
   SystemTimeConfig _config;
-  Preferences _preferences;
-  WiFiUDP _udp;
 
   SyncState _state = SyncState::IDLE;
   bool _hasValidTime = false;
   bool _initialSyncPending = true;
 
-  IPAddress _targetIp;
-  IPAddress _slotIp[MAX_SERVERS];
+  uint32_t _targetIp = 0;
+  uint32_t _slotIp[MAX_SERVERS] = {0, 0, 0};
   int64_t _minRttPerSlotUs[MAX_SERVERS] = {INT64_MAX, INT64_MAX, INT64_MAX};
   uint8_t _serverSlot = 0;
   uint8_t _sampleIndex = 0;
@@ -78,8 +106,4 @@ private:
   void advanceSampleOrFinish();
   void finishServerBurst();
   void abortSync();
-
-  static int64_t getSystemTimeUs();
-  static int64_t ntpBytesToUnixUs(const uint8_t* buf);
-  static void unixUsToNtpBytes(int64_t unixUs, uint32_t seq, uint8_t* out);
 };
