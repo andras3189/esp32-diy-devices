@@ -9,8 +9,8 @@
 
 void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   char ntpServer1[65] = "pool.ntp.org";
-  char ntpServer2[65] = "time.nist.gov";
-  char ntpServer3[65] = "time.cloudflare.com";
+  char ntpServer2[65] = "";
+  char ntpServer3[65] = "";
   char ntpTimeZone[65] = "CET-1CEST,M3.5.0/2,M10.5.0/3";
 
   _preferences.begin("ntp", true);
@@ -60,7 +60,7 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
       <input type="text" id="ntp_server2" name="ntp_server2" value=")rawhtml");
 
   HtmlChunkWriter::sendEscaped(req, ntpServer2);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="ntp_server3">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::ntpServer3Label(lang));
@@ -68,7 +68,7 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
       <input type="text" id="ntp_server3" name="ntp_server3" value=")rawhtml");
 
   HtmlChunkWriter::sendEscaped(req, ntpServer3);
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
       <label for="ntp_timezone">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::ntpTimezoneLabel(lang));
@@ -94,9 +94,17 @@ void NtpSettingsSection::save(const HttpFormParser& form) {
   const char* ntp1 = form.getArg("ntp_server1");
   PreferencesUpdater::putStringBytesIfChanged(_preferences, "server1", ntp1);
   const char* ntp2 = form.getArg("ntp_server2");
-  PreferencesUpdater::putStringBytesIfChanged(_preferences, "server2", ntp2);
+  if (ntp2[0] != '\0') {
+    PreferencesUpdater::putStringBytesIfChanged(_preferences, "server2", ntp2);
+  } else {
+    PreferencesUpdater::removeIfExists(_preferences, "server2");
+  }
   const char* ntp3 = form.getArg("ntp_server3");
-  PreferencesUpdater::putStringBytesIfChanged(_preferences, "server3", ntp3);
+  if (ntp3[0] != '\0') {
+    PreferencesUpdater::putStringBytesIfChanged(_preferences, "server3", ntp3);
+  } else {
+    PreferencesUpdater::removeIfExists(_preferences, "server3");
+  }
   const char* ntpTz = form.getArg("ntp_timezone");
   PreferencesUpdater::putStringBytesIfChanged(_preferences, "tz", ntpTz);
   if (form.hasArg("ntp_sync_interval")) {

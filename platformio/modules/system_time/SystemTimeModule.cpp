@@ -17,7 +17,18 @@ void SystemTimeModule::setup(bool isAPMode) {
     Serial.printf("Default sync interval: %u ms, configuring: %u min (%u ms)\n", (unsigned int)si, (unsigned int)_config.syncIntervalMin, (unsigned int)(_config.syncIntervalMin * 60 * 1000));
     sntp_set_sync_interval(_config.syncIntervalMin * 60 * 1000);
 
-    configTime(0, 0, _config.ntpServer1, _config.ntpServer2, _config.ntpServer3);
+    const char* s2 = _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : nullptr;
+    const char* s3 = _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : nullptr;
+    if (s2 == nullptr && s3 != nullptr) {
+      s2 = s3;
+      s3 = nullptr;
+    }
+
+    Serial.printf("NTP servers: [1]=%s, [2]=%s, [3]=%s\n",
+                  _config.ntpServer1,
+                  s2 != nullptr ? s2 : "(none)",
+                  s3 != nullptr ? s3 : "(none)");
+    configTime(0, 0, _config.ntpServer1, s2, s3);
   }
   setenv("TZ", _config.timeZone, 1);
   tzset();
