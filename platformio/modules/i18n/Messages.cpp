@@ -32,6 +32,9 @@ static const char* const STR_MQTT_BUFFER_SIZE[]       = { "Buffer Size (bytes)",
 static const char* const STR_MQTT_CERT[]              = { "CA Certificate (PEM)", "CA Tanúsítvány (PEM)" };
 
 static const char* const STR_NTP_HEADER[]             = { "NTP Settings", "NTP Beállítások" };
+static const char* const STR_NTP_SYNC_MODE[]          = { "Synchronization Mode", "Szinkronizáció módja" };
+static const char* const STR_NTP_MODE_BUILTIN[]       = { "Built-in", "Beépített" };
+static const char* const STR_NTP_MODE_HIGH_PREC[]     = { "High Precision", "Nagy pontosságú" };
 static const char* const STR_NTP_SERVER1[]            = { "NTP Server 1", "NTP Szerver 1" };
 static const char* const STR_NTP_SERVER2[]            = { "NTP Server 2", "NTP Szerver 2" };
 static const char* const STR_NTP_SERVER3[]            = { "NTP Server 3", "NTP Szerver 3" };
@@ -181,6 +184,9 @@ const char* Messages::mqttBufferSizeLabel(Language lang) { return STR_MQTT_BUFFE
 const char* Messages::mqttCertLabel(Language lang) { return STR_MQTT_CERT[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::ntpHeader(Language lang) { return STR_NTP_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpSyncModeLabel(Language lang) { return STR_NTP_SYNC_MODE[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpSyncModeBuiltin(Language lang) { return STR_NTP_MODE_BUILTIN[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpSyncModeHighPrecision(Language lang) { return STR_NTP_MODE_HIGH_PREC[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer1Label(Language lang) { return STR_NTP_SERVER1[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer2Label(Language lang) { return STR_NTP_SERVER2[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer3Label(Language lang) { return STR_NTP_SERVER3[static_cast<uint8_t>(lang)]; }

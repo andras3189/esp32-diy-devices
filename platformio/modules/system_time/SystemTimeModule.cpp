@@ -1,6 +1,7 @@
 #include "SystemTimeModule.h"
 
 #include <WiFi.h>
+#include <esp_sntp.h>
 #include <string.h>
 #include <sys/time.h>
 #include <time.h>
@@ -13,17 +14,41 @@ SystemTimeModule::SystemTimeModule(TimeProvider& timeProvider) : _timeProvider(t
 
 void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
-  setenv("TZ", _config.timeZone, 1);
-  tzset();
 
   if (!isAPMode) {
-    Serial.printf("NTP burst config: interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
-                  static_cast<unsigned int>(_config.syncIntervalMin),
-                  _config.ntpServer1,
-                  _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
-                  _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
-    _initialSyncPending = true;
+    if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+      Serial.printf("NTP mode=High Precision, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+                    static_cast<unsigned int>(_config.syncIntervalMin),
+                    _config.ntpServer1,
+                    _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
+                    _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
+      _initialSyncPending = true;
+    } else {
+      setupBuiltinSync();
+    }
   }
+
+  setenv("TZ", _config.timeZone, 1);
+  tzset();
+}
+
+void SystemTimeModule::setupBuiltinSync() {
+  sntp_set_sync_mode(SNTP_SYNC_MODE_IMMED);
+  sntp_set_sync_interval(static_cast<uint32_t>(_config.syncIntervalMin * 60UL * 1000UL));
+
+  const char* s2 = _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : nullptr;
+  const char* s3 = _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : nullptr;
+  if (s2 == nullptr && s3 != nullptr) {
+    s2 = s3;
+    s3 = nullptr;
+  }
+
+  Serial.printf("NTP mode=Built-in, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+                static_cast<unsigned int>(_config.syncIntervalMin),
+                _config.ntpServer1,
+                s2 != nullptr ? s2 : "(none)",
+                s3 != nullptr ? s3 : "(none)");
+  configTime(0, 0, _config.ntpServer1, s2, s3);
 }
 
 void SystemTimeModule::loop(bool isAPMode) {
@@ -31,6 +56,34 @@ void SystemTimeModule::loop(bool isAPMode) {
     return;
   }
 
+  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+    loopHighPrecisionSync();
+  } else {
+    loopBuiltinSync();
+  }
+}
+
+void SystemTimeModule::loopBuiltinSync() {
+  if (_hasValidTime) {
+    return;
+  }
+
+  unsigned long nowMs = _timeProvider.millis();
+  if (nowMs - _lastBuiltinCheckMs > BUILTIN_CHECK_INTERVAL_MS) {
+    time_t nowSec = time(nullptr);
+    if (nowSec >= MIN_VALID_UNIX_TIMESTAMP) {
+      Serial.println("Time set from built-in NTP");
+      struct tm timeinfo;
+      localtime_r(&nowSec, &timeinfo);
+      Serial.print("Current time: ");
+      Serial.print(asctime(&timeinfo));
+      _hasValidTime = true;
+    }
+    _lastBuiltinCheckMs = nowMs;
+  }
+}
+
+void SystemTimeModule::loopHighPrecisionSync() {
   if (WiFi.status() != WL_CONNECTED) {
     if (_state != SyncState::IDLE) {
       abortSync();
@@ -274,6 +327,10 @@ void SystemTimeModule::loadFromPreferences() {
   size_t server3Read = _preferences.getBytes("server3", server3, sizeof(server3) - 1);
   size_t timeZoneRead = _preferences.getBytes("tz", timeZone, sizeof(timeZone) - 1);
   _config.syncIntervalMin = _preferences.getUInt("syncInt", 15);
+  uint8_t syncModeVal = _preferences.getUChar("syncMode", static_cast<uint8_t>(NTP_SYNC_MODE_DEFAULT));
+  _config.syncMode = (syncModeVal == static_cast<uint8_t>(NtpSyncMode::HIGH_PRECISION))
+                         ? NtpSyncMode::HIGH_PRECISION
+                         : NtpSyncMode::BUILTIN;
 
   _preferences.end();
 

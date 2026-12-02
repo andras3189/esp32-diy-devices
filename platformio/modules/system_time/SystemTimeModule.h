@@ -34,6 +34,7 @@ private:
   static constexpr uint8_t SAMPLES_PER_SYNC = 5;
   static constexpr uint16_t NTP_PORT = 123;
   static constexpr uint16_t NTP_LOCAL_PORT = 2390;
+  static constexpr unsigned long BUILTIN_CHECK_INTERVAL_MS = 200;
   static constexpr unsigned long PACKET_TIMEOUT_MS = 400;
   static constexpr unsigned long SAMPLE_GAP_MS = 80;
   static constexpr unsigned long RETRY_INTERVAL_MS = 60000;
@@ -57,6 +58,7 @@ private:
   uint32_t _requestSeq = 0;
   uint8_t _sentOriginToken[8] = {0};
 
+  unsigned long _lastBuiltinCheckMs = 0;
   unsigned long _stateTimestampMs = 0;
   unsigned long _lastSyncMillis = 0;
   unsigned long _nextSyncIntervalMs = 0;
@@ -66,6 +68,9 @@ private:
   int64_t _bestOffsetUs = 0;
 
   void loadFromPreferences();
+  void setupBuiltinSync();
+  void loopBuiltinSync();
+  void loopHighPrecisionSync();
   const char* getConfiguredServer(uint8_t slot) const;
   bool tryStartServerSlot(uint8_t startSlot);
   void sendNtpRequest();

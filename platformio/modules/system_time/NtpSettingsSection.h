@@ -2,6 +2,7 @@
 
 #include <Preferences.h>
 
+#include "SystemTimeConfig.h"
 #include "http/SettingsSection.h"
 
 class NtpSettingsSection : public SettingsSection {

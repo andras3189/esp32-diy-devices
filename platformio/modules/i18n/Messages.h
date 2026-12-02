@@ -45,6 +45,9 @@ public:
   static const char* mqttCertLabel(Language lang);
   
   static const char* ntpHeader(Language lang);
+  static const char* ntpSyncModeLabel(Language lang);
+  static const char* ntpSyncModeBuiltin(Language lang);
+  static const char* ntpSyncModeHighPrecision(Language lang);
   static const char* ntpServer1Label(Language lang);
   static const char* ntpServer2Label(Language lang);
   static const char* ntpServer3Label(Language lang);
