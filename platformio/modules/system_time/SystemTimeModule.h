@@ -21,6 +21,7 @@ public:
   static constexpr unsigned long SAMPLE_GAP_MS = 80;
   static constexpr unsigned long RETRY_INTERVAL_MS = 60000;
   static constexpr int64_t MAX_ACCEPTABLE_JITTER_US = 35000; // 35 ms above min RTT
+  static constexpr unsigned long DNS_REFRESH_INTERVAL_MS = 24UL * 60UL * 60UL * 1000UL; // re-resolve pinned IPs daily
   static constexpr int64_t MIN_RTT_RELAX_ON_SKIP_US = 10000; // +10 ms relax per skipped sync
 
   SystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger);
@@ -80,6 +81,7 @@ private:
 
   uint32_t _targetIp = 0;
   uint32_t _slotIp[MAX_SERVERS] = {0, 0, 0};
+  unsigned long _slotResolvedMs[MAX_SERVERS] = {0, 0, 0};
   int64_t _minRttPerSlotUs[MAX_SERVERS] = {INT64_MAX, INT64_MAX, INT64_MAX};
   uint8_t _serverSlot = 0;
   uint8_t _sampleIndex = 0;
@@ -101,6 +103,8 @@ private:
   void loopHighPrecisionSync();
   const char* getConfiguredServer(uint8_t slot) const;
   bool tryStartServerSlot(uint8_t startSlot);
+  bool resolveSlotIp(uint8_t slot, const char* host, uint32_t& outIp);
+  void invalidateSlot(uint8_t slot);
   void sendNtpRequest();
   void checkNtpReply();
   void advanceSampleOrFinish();

@@ -87,6 +87,10 @@ public:
     return _beginUdpCalls;
   }
 
+  int getResolveCallCount() const {
+    return _resolveCalls;
+  }
+
   int getStopUdpCallCount() const {
     return _stopUdpCalls;
   }
@@ -151,6 +155,7 @@ protected:
   }
 
   bool resolveHost(const char* host, uint32_t& outIp) override {
+    _resolveCalls++;
     if (host == nullptr) {
       return false;
     }
@@ -208,6 +213,7 @@ private:
   bool _udpOpen = false;
   int _beginUdpCalls = 0;
   int _stopUdpCalls = 0;
+  int _resolveCalls = 0;
   std::map<std::string, uint32_t> _dnsTable;
   std::vector<BuiltinNtpCall> _builtinNtpCalls;
   std::vector<SentPacket> _sentPackets;

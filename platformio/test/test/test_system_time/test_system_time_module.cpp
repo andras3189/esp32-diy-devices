@@ -577,26 +577,99 @@ TEST_F(SystemTimeModuleTest, JitterFilter_AcceptsDistantHighRttServerWithLowJitt
   EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - wallOffsetBeforeSpike), 2500.0, 5.0);
 }
 
-TEST_F(SystemTimeModuleTest, JitterFilter_ResetsSlotMinRttWhenDnsResolvesToDifferentIp) {
+TEST_F(SystemTimeModuleTest, PinnedIp_DnsRotationIsIgnoredWhileServerKeepsResponding) {
   configureHighPrecisionPrefs(15);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
   module.setDnsMapping("pool.ntp.org", kServer1Ip);
   module.setup(false);
 
-  // Sync 1 against local/fast pool server (10ms RTT)
+  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
+  EXPECT_NEAR(static_cast<double>(module.getMinRttForSlotUs(0)), 10000.0, 2.0);
+  EXPECT_EQ(module.getResolveCallCount(), 1);
+
+  // The pool now returns another server, but the pinned IP must keep being used
+  module.setDnsMapping("pool.ntp.org", kServer2Ip);
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  module.clearSentPackets();
+  runSimulatedBurst(module, 0, fastHalfRtt, fastHalfRtt);
+
+  ASSERT_FALSE(module.getSentPackets().empty());
+  for (const auto& sent : module.getSentPackets()) {
+    EXPECT_EQ(sent.targetIp, kServer1Ip);
+  }
+  EXPECT_EQ(module.getResolveCallCount(), 1);
+  EXPECT_NEAR(static_cast<double>(module.getMinRttForSlotUs(0)), 10000.0, 2.0);
+}
+
+TEST_F(SystemTimeModuleTest, PinnedIp_ReResolvesAndResetsMinRttAfterBurstWithoutReply) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
   const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
   runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
   EXPECT_NEAR(static_cast<double>(module.getMinRttForSlotUs(0)), 10000.0, 2.0);
 
-  // DNS pool rotates to a distant server (120ms RTT). Because IP changed, minRTT resets instead of rejecting!
+  // Pinned server dies and the pool hands out a new one; all 5 samples of the next burst time out
   module.setDnsMapping("pool.ntp.org", kServer2Ip);
   fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  const int64_t distantHalfRtt[5] = {60000, 60000, 60000, 60000, 60000};
-  int64_t offsetBefore = fakeTime._wallOffsetUs;
-  runSimulatedBurst(module, 3000, distantHalfRtt, distantHalfRtt);
+  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
+    if (i == 0) {
+      module.loop(false);
+      module.loop(false);
+    } else {
+      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
+      module.loop(false);
+    }
+    fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
+    module.loop(false);
+  }
+  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
+  EXPECT_EQ(module.getMinRttForSlotUs(0), INT64_MAX);
 
-  EXPECT_NEAR(static_cast<double>(module.getMinRttForSlotUs(0)), 120000.0, 2.0);
-  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - offsetBefore), 3000.0, 5.0);
+  // Next attempt re-resolves and targets the new server
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  module.loop(false);
+  module.loop(false);
+  EXPECT_EQ(module.getSentPackets().back().targetIp, kServer2Ip);
+  EXPECT_EQ(module.getResolveCallCount(), 2);
+}
+
+TEST_F(SystemTimeModuleTest, PinnedIp_RefreshesDailyAndKeepsPinnedIpWhenRefreshFails) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
+
+  // Daily refresh fails -> keep using the pinned IP
+  module.removeDnsMapping("pool.ntp.org");
+  fakeTime.advanceTime(SystemTimeModule::DNS_REFRESH_INTERVAL_MS);
+  module.loop(false);
+  module.loop(false);
+  EXPECT_EQ(module.getSentPackets().back().targetIp, kServer1Ip);
+  EXPECT_EQ(module.getResolveCallCount(), 2);
+}
+
+TEST_F(SystemTimeModuleTest, PinnedIp_DailyRefreshAdoptsNewIpAndResetsMinRtt) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
+
+  module.setDnsMapping("pool.ntp.org", kServer2Ip);
+  fakeTime.advanceTime(SystemTimeModule::DNS_REFRESH_INTERVAL_MS);
+  module.loop(false);
+  module.loop(false);
+  EXPECT_EQ(module.getSentPackets().back().targetIp, kServer2Ip);
+  EXPECT_EQ(module.getMinRttForSlotUs(0), INT64_MAX);
 }
 
 // ============================================================================

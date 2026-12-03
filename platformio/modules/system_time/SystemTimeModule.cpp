@@ -125,14 +125,8 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
     }
 
     uint32_t resolvedIp = 0;
-    if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
-      _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
+    if (!resolveSlotIp(slot, host, resolvedIp)) {
       continue;
-    }
-
-    if (_slotIp[slot] != resolvedIp) {
-      _slotIp[slot] = resolvedIp;
-      _minRttPerSlotUs[slot] = INT64_MAX;
     }
 
     stopUdp();
@@ -150,6 +144,43 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
   }
 
   return false;
+}
+
+// The server IP is pinned per slot so that the per-server min RTT stays meaningful (e.g. pool.ntp.org returns a different
+// server on every lookup). It is re-resolved only on first use, after a burst without any reply, or daily.
+bool SystemTimeModule::resolveSlotIp(uint8_t slot, const char* host, uint32_t& outIp) {
+  unsigned long nowMs = _timeProvider.millis();
+  bool hasPinnedIp = _slotIp[slot] != 0;
+  if (hasPinnedIp && (nowMs - _slotResolvedMs[slot] < DNS_REFRESH_INTERVAL_MS)) {
+    outIp = _slotIp[slot];
+    return true;
+  }
+
+  uint32_t resolvedIp = 0;
+  if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
+    _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
+    if (hasPinnedIp) {
+      // Keep using the previously pinned IP; retry the refresh on the next sync
+      outIp = _slotIp[slot];
+      return true;
+    }
+    return false;
+  }
+
+  if (_slotIp[slot] != resolvedIp) {
+    _slotIp[slot] = resolvedIp;
+    _minRttPerSlotUs[slot] = INT64_MAX;
+  }
+  _slotResolvedMs[slot] = nowMs;
+  outIp = resolvedIp;
+  return true;
+}
+
+void SystemTimeModule::invalidateSlot(uint8_t slot) {
+  if (slot < MAX_SERVERS) {
+    _slotIp[slot] = 0;
+    _minRttPerSlotUs[slot] = INT64_MAX;
+  }
 }
 
 void SystemTimeModule::sendNtpRequest() {
@@ -222,6 +253,7 @@ void SystemTimeModule::finishServerBurst() {
 
   if (_bestRttUs == INT64_MAX) {
     _logger.printf("NTP no reply from [%u], trying fallback\n", static_cast<unsigned int>(_serverSlot + 1));
+    invalidateSlot(_serverSlot);
     if (tryStartServerSlot(_serverSlot + 1)) {
       return;
     }
