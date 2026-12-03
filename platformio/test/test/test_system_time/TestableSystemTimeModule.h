@@ -32,8 +32,8 @@ public:
 
   using SendHook = std::function<void(const SentPacket&)>;
 
+  using SystemTimeModule::getBestRttUs;
   using SystemTimeModule::getCurrentServerSlot;
-  using SystemTimeModule::getMinRttForSlotUs;
   using SystemTimeModule::getSampleIndex;
   using SystemTimeModule::getSyncState;
   using SystemTimeModule::ntpBytesToUnixUs;

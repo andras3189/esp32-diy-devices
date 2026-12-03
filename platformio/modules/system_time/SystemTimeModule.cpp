@@ -125,7 +125,8 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
     }
 
     uint32_t resolvedIp = 0;
-    if (!resolveSlotIp(slot, host, resolvedIp)) {
+    if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
+      _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
       continue;
     }
 
@@ -144,43 +145,6 @@ bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
   }
 
   return false;
-}
-
-// The server IP is pinned per slot so that the per-server min RTT stays meaningful (e.g. pool.ntp.org returns a different
-// server on every lookup). It is re-resolved only on first use, after a burst without any reply, or daily.
-bool SystemTimeModule::resolveSlotIp(uint8_t slot, const char* host, uint32_t& outIp) {
-  unsigned long nowMs = _timeProvider.millis();
-  bool hasPinnedIp = _slotIp[slot] != 0;
-  if (hasPinnedIp && (nowMs - _slotResolvedMs[slot] < DNS_REFRESH_INTERVAL_MS)) {
-    outIp = _slotIp[slot];
-    return true;
-  }
-
-  uint32_t resolvedIp = 0;
-  if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
-    _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
-    if (hasPinnedIp) {
-      // Keep using the previously pinned IP; retry the refresh on the next sync
-      outIp = _slotIp[slot];
-      return true;
-    }
-    return false;
-  }
-
-  if (_slotIp[slot] != resolvedIp) {
-    _slotIp[slot] = resolvedIp;
-    _minRttPerSlotUs[slot] = INT64_MAX;
-  }
-  _slotResolvedMs[slot] = nowMs;
-  outIp = resolvedIp;
-  return true;
-}
-
-void SystemTimeModule::invalidateSlot(uint8_t slot) {
-  if (slot < MAX_SERVERS) {
-    _slotIp[slot] = 0;
-    _minRttPerSlotUs[slot] = INT64_MAX;
-  }
 }
 
 void SystemTimeModule::sendNtpRequest() {
@@ -253,7 +217,6 @@ void SystemTimeModule::finishServerBurst() {
 
   if (_bestRttUs == INT64_MAX) {
     _logger.printf("NTP no reply from [%u], trying fallback\n", static_cast<unsigned int>(_serverSlot + 1));
-    invalidateSlot(_serverSlot);
     if (tryStartServerSlot(_serverSlot + 1)) {
       return;
     }
@@ -266,22 +229,6 @@ void SystemTimeModule::finishServerBurst() {
 
   _state = SyncState::IDLE;
   _lastSyncMillis = _timeProvider.millis();
-
-  int64_t& slotMinRttUs = _minRttPerSlotUs[_serverSlot];
-  if (_bestRttUs < slotMinRttUs) {
-    slotMinRttUs = _bestRttUs;
-  }
-  int64_t jitterUs = _bestRttUs - slotMinRttUs;
-
-  if (_hasValidTime && jitterUs > MAX_ACCEPTABLE_JITTER_US) {
-    _logger.printf("NTP sync skipped: RTT=%.2f ms, minRTT=%.2f ms, jitter=%.2f ms, retrying in 60s\n",
-                   _bestRttUs / 1000.0,
-                   slotMinRttUs / 1000.0,
-                   jitterUs / 1000.0);
-    slotMinRttUs += MIN_RTT_RELAX_ON_SKIP_US;
-    _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-    return;
-  }
 
   int64_t correctedUs = _timeProvider.getCurrentUs() + _bestOffsetUs;
   if (correctedUs < MIN_VALID_UNIX_US) {
@@ -300,11 +247,9 @@ void SystemTimeModule::finishServerBurst() {
     _nextSyncIntervalMs = static_cast<unsigned long>(_config.syncIntervalMin) * 60UL * 1000UL;
   }
 
-  _logger.printf("NTP synced from [%u]: best RTT=%.2f ms (min=%.2f ms, jitter=%.2f ms), offset=%.2f ms\n",
+  _logger.printf("NTP synced from [%u]: best RTT=%.2f ms, offset=%.2f ms\n",
                  static_cast<unsigned int>(_serverSlot + 1),
                  _bestRttUs / 1000.0,
-                 slotMinRttUs / 1000.0,
-                 jitterUs / 1000.0,
                  _bestOffsetUs / 1000.0);
 
   if (wasFirstSync) {
