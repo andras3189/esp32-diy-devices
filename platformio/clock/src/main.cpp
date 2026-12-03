@@ -116,6 +116,7 @@
 #include "Esp32SystemTimeModule.h"
 #include "SystemTimeConfig.h"
 #include "SystemTimeStatusCollector.h"
+#include "SystemTimeTelemetryCollector.h"
 #include "WifiModule.h"
 #include "WifiTelemetryCollector.h"
 #include "MqttTelemetryCollector.h"
@@ -200,6 +201,7 @@ WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 // system time module
 Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
+SystemTimeTelemetryCollector systemTimeTelemetryCollector(systemTimeModule);
 
 // mqtt module
 WiFiClient espClient; // mqtt - no ssl
@@ -335,6 +337,7 @@ TelemetryCollector* telemetryCollectors[] = {
     &generalTelemetryCollector,
     &mqttTelemetryCollector,
     &wifiTelemetryCollector,
+    &systemTimeTelemetryCollector,
     &audioTelemetryCollector,
 #if SHT40_ENABLED == 1
     &sht40TelemetryCollector,

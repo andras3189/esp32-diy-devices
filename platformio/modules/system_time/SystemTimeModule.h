@@ -34,6 +34,11 @@ public:
 
   int getTimeZoneOffset() const;
 
+  bool hasLastSyncRtt() const;
+  int64_t getLastSyncRttUs() const;
+  bool hasLastSyncOffset() const;
+  int64_t getLastSyncOffsetUs() const;
+
 protected:
   enum class SyncState : uint8_t {
     IDLE,
@@ -90,6 +95,11 @@ private:
   int64_t _t1Us = 0;
   int64_t _bestRttUs = INT64_MAX;
   int64_t _bestOffsetUs = 0;
+
+  bool _hasLastSyncRtt = false;
+  int64_t _lastSyncRttUs = 0;
+  bool _hasLastSyncOffset = false;
+  int64_t _lastSyncOffsetUs = 0;
 
   void loadFromPreferences();
   void setupBuiltinSync();

@@ -11,6 +11,7 @@
 #include "MockLogger.h"
 #include "MockPreferencesStorage.h"
 #include "SystemTimeStatusCollector.h"
+#include "SystemTimeTelemetryCollector.h"
 #include "TestableSystemTimeModule.h"
 
 using ::testing::_;
@@ -612,4 +613,108 @@ TEST_F(SystemTimeModuleTest, StatusCollectorAndTimezone_ReportsUnixMsAndWinterSu
   JsonDocument summerDoc;
   collector.getStatus(summerDoc);
   EXPECT_EQ(summerDoc["system"]["timeZoneOffset"].as<int>(), 7200);
+}
+
+TEST_F(SystemTimeModuleTest, TelemetryCollector_OmitsRttAndTdBeforeSyncAndInBuiltinMode) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule hpModule(mockPreferences, fakeTime, mockLogger);
+  SystemTimeTelemetryCollector hpCollector(hpModule);
+  hpModule.setup(false);
+
+  JsonDocument hpDoc;
+  hpCollector.getTelemetry(hpDoc);
+  std::string hpJson;
+  serializeJson(hpDoc, hpJson);
+  EXPECT_EQ(hpJson, "null");
+  EXPECT_FALSE(hpModule.hasLastSyncRtt());
+  EXPECT_FALSE(hpModule.hasLastSyncOffset());
+
+  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
+      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  TestableSystemTimeModule builtinModule(mockPreferences, fakeTime, mockLogger);
+  SystemTimeTelemetryCollector builtinCollector(builtinModule);
+  builtinModule.setup(false);
+  fakeTime.setCurrentUs(kWinter2026Us);
+  fakeTime.advanceTime(SystemTimeModule::BUILTIN_CHECK_INTERVAL_MS + 10);
+  builtinModule.loop(false);
+  ASSERT_TRUE(builtinModule.isTimeValid());
+
+  JsonDocument builtinDoc;
+  builtinCollector.getTelemetry(builtinDoc);
+  std::string builtinJson;
+  serializeJson(builtinDoc, builtinJson);
+  EXPECT_EQ(builtinJson, "null");
+}
+
+TEST_F(SystemTimeModuleTest, TelemetryCollector_ColdBootReportsRttFirstThenRttAndTdWithTwoDecimals) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  SystemTimeTelemetryCollector collector(module);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // Sync 1 from cold boot (clock at 1970): RTT = 16.50 ms, offset is ~56 years -> report rtt, omit td
+  const int64_t sync1HalfRtt[5] = {8250, 8250, 8250, 8250, 8250};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), sync1HalfRtt, sync1HalfRtt);
+
+  JsonDocument doc1;
+  collector.getTelemetry(doc1);
+  std::string json1;
+  serializeJson(doc1, json1);
+  EXPECT_EQ(json1, "{\"rtt\":16.50}");
+  EXPECT_TRUE(module.hasLastSyncRtt());
+  EXPECT_FALSE(module.hasLastSyncOffset());
+
+  // Sync 2 (60s refinement, clock already valid): RTT = 21.50 ms, offset = -23.05 ms -> both reported
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  const int64_t sync2HalfRtt[5] = {10750, 10750, 10750, 10750, 10750};
+  runSimulatedBurst(module, -23050, sync2HalfRtt, sync2HalfRtt);
+
+  JsonDocument doc2;
+  collector.getTelemetry(doc2);
+  std::string json2;
+  serializeJson(doc2, json2);
+  EXPECT_EQ(json2, "{\"rtt\":21.50,\"td\":-23.05}");
+
+  // Mid-burst (next sync started, no reply yet): telemetry keeps the last completed sync values
+  fakeTime.advanceTime(15UL * 60UL * 1000UL);
+  module.loop(false);
+  module.loop(false);
+  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
+
+  JsonDocument docMidBurst;
+  collector.getTelemetry(docMidBurst);
+  std::string jsonMidBurst;
+  serializeJson(docMidBurst, jsonMidBurst);
+  EXPECT_EQ(jsonMidBurst, "{\"rtt\":21.50,\"td\":-23.05}");
+}
+
+TEST_F(SystemTimeModuleTest, TelemetryCollector_WarmRebootReportsBothRttAndTdImmediatelyAndNormalizesNegativeZero) {
+  configureHighPrecisionPrefs(15);
+  fakeTime.setCurrentUs(kWinter2026Us);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  SystemTimeTelemetryCollector collector(module);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // Sync 1 on warm reboot (clock already valid): RTT = 18.64 ms, offset = -6.89 ms
+  const int64_t sync1HalfRtt[5] = {9320, 9320, 9320, 9320, 9320};
+  runSimulatedBurst(module, -6890, sync1HalfRtt, sync1HalfRtt);
+
+  JsonDocument doc1;
+  collector.getTelemetry(doc1);
+  std::string json1;
+  serializeJson(doc1, json1);
+  EXPECT_EQ(json1, "{\"rtt\":18.64,\"td\":-6.89}");
+
+  // Sync 2 with tiny negative offset (-2 us = -0.002 ms): must format as 0.00, not -0.00
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  const int64_t sync2HalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, -2, sync2HalfRtt, sync2HalfRtt);
+
+  JsonDocument doc2;
+  collector.getTelemetry(doc2);
+  std::string json2;
+  serializeJson(doc2, json2);
+  EXPECT_EQ(json2, "{\"rtt\":10.00,\"td\":0.00}");
 }

@@ -230,13 +230,22 @@ void SystemTimeModule::finishServerBurst() {
   _state = SyncState::IDLE;
   _lastSyncMillis = _timeProvider.millis();
 
-  int64_t correctedUs = _timeProvider.getCurrentUs() + _bestOffsetUs;
+  int64_t currentUsBeforeSync = _timeProvider.getCurrentUs();
+  int64_t correctedUs = currentUsBeforeSync + _bestOffsetUs;
   if (correctedUs < MIN_VALID_UNIX_US) {
     _nextSyncIntervalMs = RETRY_INTERVAL_MS;
     return;
   }
 
+  bool hadValidClockBeforeSync = currentUsBeforeSync >= MIN_VALID_UNIX_US;
   _timeProvider.setCurrentUs(correctedUs);
+
+  _lastSyncRttUs = _bestRttUs;
+  _hasLastSyncRtt = true;
+  if (hadValidClockBeforeSync) {
+    _lastSyncOffsetUs = _bestOffsetUs;
+    _hasLastSyncOffset = true;
+  }
 
   bool wasFirstSync = !_hasValidTime;
   _hasValidTime = true;
@@ -339,6 +348,22 @@ int SystemTimeModule::getTimeZoneOffset() const {
     return localTime.tm_isdst == 1 ? 7200 : 3600;
   }
   return 0;
+}
+
+bool SystemTimeModule::hasLastSyncRtt() const {
+  return _hasLastSyncRtt;
+}
+
+int64_t SystemTimeModule::getLastSyncRttUs() const {
+  return _lastSyncRttUs;
+}
+
+bool SystemTimeModule::hasLastSyncOffset() const {
+  return _hasLastSyncOffset;
+}
+
+int64_t SystemTimeModule::getLastSyncOffsetUs() const {
+  return _lastSyncOffsetUs;
 }
 
 int64_t SystemTimeModule::ntpBytesToUnixUs(const uint8_t* b) {

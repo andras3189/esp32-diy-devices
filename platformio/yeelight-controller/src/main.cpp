@@ -11,6 +11,7 @@
 #include "Esp32SystemTimeModule.h"
 #include "SystemTimeConfig.h"
 #include "SystemTimeStatusCollector.h"
+#include "SystemTimeTelemetryCollector.h"
 #include "MqttModule.h"
 #include "MqttTelemetryCollector.h"
 #include "WifiModule.h"
@@ -120,6 +121,7 @@ EspPreferencesStorage preferencesStorage;
 // system time module
 Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
+SystemTimeTelemetryCollector systemTimeTelemetryCollector(systemTimeModule);
 
 // mqtt module
 WiFiClient espClient; // mqtt - no ssl
@@ -167,6 +169,7 @@ TelemetryCollector* telemetryCollectors[] = {
     &generalTelemetryCollector,
     &mqttTelemetryCollector,
     &wifiTelemetryCollector,
+    &systemTimeTelemetryCollector,
 };
 
 // general module
