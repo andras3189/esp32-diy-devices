@@ -799,3 +799,15 @@ TEST_F(SystemTimeModuleTest, SyncInfo_BuiltinModeTracksLastAndNextSyncFromCallba
   EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
   EXPECT_EQ(nextSyncMs, 10UL * 60UL * 1000UL);
 }
+
+TEST_F(SystemTimeModuleTest, Setup_ZeroSyncIntervalInPreferences_FallsBackToDefault15Minutes) {
+  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
+      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(0));
+
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setup(false);
+
+  ASSERT_EQ(module.getBuiltinNtpCalls().size(), 1u);
+  EXPECT_EQ(module.getBuiltinNtpCalls()[0].syncIntervalMs, 15U * 60U * 1000U);
+}

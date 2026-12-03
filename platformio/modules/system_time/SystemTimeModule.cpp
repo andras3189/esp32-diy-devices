@@ -309,7 +309,8 @@ void SystemTimeModule::loadFromPreferences() {
   size_t server2Read = _preferences.getBytes("server2", server2, sizeof(server2) - 1);
   size_t server3Read = _preferences.getBytes("server3", server3, sizeof(server3) - 1);
   size_t timeZoneRead = _preferences.getBytes("tz", timeZone, sizeof(timeZone) - 1);
-  _config.syncIntervalMin = _preferences.getUInt("syncInt", 15);
+  uint32_t syncIntervalMin = _preferences.getUInt("syncInt", 15);
+  _config.syncIntervalMin = syncIntervalMin > 0 ? syncIntervalMin : 15;
   uint8_t syncModeVal = _preferences.getUChar("syncMode", static_cast<uint8_t>(NTP_SYNC_MODE_DEFAULT));
   _config.syncMode = (syncModeVal == static_cast<uint8_t>(NtpSyncMode::HIGH_PRECISION))
                          ? NtpSyncMode::HIGH_PRECISION
