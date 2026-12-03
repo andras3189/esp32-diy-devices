@@ -20,5 +20,5 @@ Detailed descriptions of specific configuration options can be found in each res
 * [**General Settings**](general.md#settings): Friendly device name, UI language.
 * [**Audio Settings**](audio.md#settings): Local file and network streaming prebuffer threshold sizes.
 * [**MQTT Settings**](mqtt.md#settings): Broker connectivity, SSL certificates, base and common topics, buffer sizes.
-* [**Time Settings**](time.md#settings): NTP servers, POSIX timezone string, synchronization intervals.
-* [**WiFi Settings**](wifi.md#settings): Wi-Fi network credentials (SSID, password).
+* [**Time Settings**](time.md#settings): Sync mode, NTP servers, POSIX timezone string, synchronization intervals.
+* [**WiFi Settings**](wifi.md#settings): Wi-Fi network credentials (SSID, password, Wi-Fi sleep).

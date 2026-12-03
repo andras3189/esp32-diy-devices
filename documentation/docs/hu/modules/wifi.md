@@ -22,3 +22,4 @@ A WiFi modul konfigurációja a webes felületen vagy az induló AP portálon ke
 
 * **SSID:** A helyi vezeték nélküli hálózat neve.
 * **Jelszó:** A csatlakozáshoz szükséges WPA2/WPA3 hálózati jelszó.
+* **Wi-Fi alvó mód (Wi-Fi Sleep):** A Wi-Fi modem energiatakarékos módjának ki-/bekapcsolása (alapértelmezett: bekapcsolva). Kikapcsolása alacsonyabb hálózati késleltetést eredményezhet magasabb fogyasztás mellett.
