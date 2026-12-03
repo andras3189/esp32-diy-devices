@@ -91,6 +91,7 @@ public:
   static const char* psramHeader(Language lang);
   static const char* flashFilesystemHeader(Language lang);
   static const char* wifiInfoHeader(Language lang);
+  static const char* ntpInfoHeader(Language lang);
 
   static const char* chipModelLabel(Language lang);
   static const char* deviceModelLabel(Language lang);
@@ -139,6 +140,13 @@ public:
   static const char* channelLabel(Language lang);
   static const char* hostnameLabel(Language lang);
   static const char* connectedClientsLabel(Language lang);
+
+  static const char* ntpLastSyncLabel(Language lang);
+  static const char* ntpNextSyncLabel(Language lang);
+  static const char* ntpSyncInProgressText(Language lang);
+  static const char* ntpServerLabel(Language lang);
+  static const char* ntpRttLabel(Language lang);
+  static const char* ntpOffsetLabel(Language lang);
 
   // OTA Update Strings
   static const char* otaBtn(Language lang);

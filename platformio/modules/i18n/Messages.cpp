@@ -79,6 +79,7 @@ static const char* const STR_MEMORY_HEADER[]          = { "Memory (SRAM)", "Bels
 static const char* const STR_PSRAM_HEADER[]           = { "PSRAM (External RAM)", "PSRAM (Külső RAM)" };
 static const char* const STR_FLASH_FS_HEADER[]        = { "Flash & Filesystem", "Flash & Fájlrendszer" };
 static const char* const STR_WIFI_INFO_HEADER[]       = { "Wi-Fi Information", "Wi-Fi Információk" };
+static const char* const STR_NTP_INFO_HEADER[]        = { "NTP Information", "NTP Információk" };
 
 static const char* const STR_CHIP_MODEL[]             = { "Chip Model & Rev", "Chip modell & revízió" };
 static const char* const STR_DEVICE_MODEL[]           = { "Device Model", "Eszköz Modell" };
@@ -127,6 +128,13 @@ static const char* const STR_RSSI[]                   = { "Signal Strength (RSSI
 static const char* const STR_CHANNEL[]                = { "Channel", "Csatorna" };
 static const char* const STR_HOSTNAME[]               = { "Hostname", "Gépnév (Hostname)" };
 static const char* const STR_CONNECTED_CLIENTS[]      = { "Connected Stations", "Csatlakozott Kliensek" };
+
+static const char* const STR_NTP_LAST_SYNC[]          = { "Last Sync", "Utolsó szinkron" };
+static const char* const STR_NTP_NEXT_SYNC[]          = { "Next Sync", "Következő szinkron" };
+static const char* const STR_NTP_SYNC_IN_PROGRESS[]   = { "In progress", "Folyamatban" };
+static const char* const STR_NTP_SERVER[]             = { "Server", "Szerver" };
+static const char* const STR_NTP_RTT[]                = { "RTT", "RTT" };
+static const char* const STR_NTP_OFFSET[]             = { "Time Offset (td)", "Időeltérés (td)" };
 
 static const char* const STR_OTA_BTN[]               = { "Firmware Update", "Firmware Frissítés" };
 static const char* const STR_DOCUMENTATION_BTN[]      = { "Documentation", "Dokumentáció" };
@@ -229,6 +237,7 @@ const char* Messages::memoryHeader(Language lang) { return STR_MEMORY_HEADER[sta
 const char* Messages::psramHeader(Language lang) { return STR_PSRAM_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::flashFilesystemHeader(Language lang) { return STR_FLASH_FS_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiInfoHeader(Language lang) { return STR_WIFI_INFO_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpInfoHeader(Language lang) { return STR_NTP_INFO_HEADER[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::chipModelLabel(Language lang) { return STR_CHIP_MODEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::deviceModelLabel(Language lang) { return STR_DEVICE_MODEL[static_cast<uint8_t>(lang)]; }
@@ -277,6 +286,13 @@ const char* Messages::rssiLabel(Language lang) { return STR_RSSI[static_cast<uin
 const char* Messages::channelLabel(Language lang) { return STR_CHANNEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::hostnameLabel(Language lang) { return STR_HOSTNAME[static_cast<uint8_t>(lang)]; }
 const char* Messages::connectedClientsLabel(Language lang) { return STR_CONNECTED_CLIENTS[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::ntpLastSyncLabel(Language lang) { return STR_NTP_LAST_SYNC[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpNextSyncLabel(Language lang) { return STR_NTP_NEXT_SYNC[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpSyncInProgressText(Language lang) { return STR_NTP_SYNC_IN_PROGRESS[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpServerLabel(Language lang) { return STR_NTP_SERVER[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpRttLabel(Language lang) { return STR_NTP_RTT[static_cast<uint8_t>(lang)]; }
+const char* Messages::ntpOffsetLabel(Language lang) { return STR_NTP_OFFSET[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::otaBtn(Language lang) { return STR_OTA_BTN[static_cast<uint8_t>(lang)]; }
 const char* Messages::documentationBtn(Language lang) { return STR_DOCUMENTATION_BTN[static_cast<uint8_t>(lang)]; }

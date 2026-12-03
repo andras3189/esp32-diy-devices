@@ -718,3 +718,84 @@ TEST_F(SystemTimeModuleTest, TelemetryCollector_WarmRebootReportsBothRttAndTdImm
   serializeJson(doc2, json2);
   EXPECT_EQ(json2, "{\"rtt\":10.00,\"td\":0.00}");
 }
+
+TEST_F(SystemTimeModuleTest, SyncInfo_HighPrecisionTracksLastSuccessServerAndNextSyncCountdown) {
+  configureHighPrecisionPrefs(15);
+  setPrefString("server1", "dead.ntp.local");
+  setPrefString("server2", "backup.ntp.local");
+
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("backup.ntp.local", kServer2Ip);
+  module.setup(false);
+
+  EXPECT_EQ(module.getSyncMode(), NtpSyncMode::HIGH_PRECISION);
+  EXPECT_FALSE(module.hasLastSuccessSync());
+  EXPECT_FALSE(module.hasLastSyncServer());
+  EXPECT_FALSE(module.isSyncInProgress());
+
+  // Before initial sync, next sync countdown is 0 ms
+  unsigned long nextSyncMs = 12345;
+  EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
+  EXPECT_EQ(nextSyncMs, 0UL);
+
+  // Start burst -> sync in progress, getNextSyncInMs returns false
+  module.loop(false);
+  module.loop(false);
+  EXPECT_TRUE(module.isSyncInProgress());
+  EXPECT_FALSE(module.getNextSyncInMs(nextSyncMs));
+
+  // Complete remaining 4 samples on fallback slot 1 (backup.ntp.local)
+  const int64_t trueOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
+  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
+    if (i > 0) {
+      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
+      module.loop(false);
+    }
+    const auto& sent = module.getSentPackets().back();
+    int64_t t2Us = fakeTime.getCurrentUs() + trueOffsetUs + 5000;
+    fakeTime.advanceTimeUs(11000);
+    module.enqueueIncomingPacket(TestableSystemTimeModule::buildServerReply(sent.data, t2Us, t2Us + 1000));
+    module.loop(false);
+  }
+
+  EXPECT_FALSE(module.isSyncInProgress());
+  EXPECT_TRUE(module.hasLastSuccessSync());
+  EXPECT_NEAR(static_cast<double>(module.getLastSuccessSyncUs()), static_cast<double>(fakeTime.getCurrentUs()), 5.0);
+  EXPECT_TRUE(module.hasLastSyncServer());
+  EXPECT_EQ(module.getLastSyncServerIp(), kServer2Ip);
+  ASSERT_NE(module.getLastSyncServerHost(), nullptr);
+  EXPECT_STREQ(module.getLastSyncServerHost(), "backup.ntp.local");
+
+  // 20s after first sync (60s refinement interval) -> 40s remaining
+  fakeTime.advanceTime(20000);
+  EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
+  EXPECT_EQ(nextSyncMs, 40000UL);
+}
+
+TEST_F(SystemTimeModuleTest, SyncInfo_BuiltinModeTracksLastAndNextSyncFromCallbackAndDisablesInApMode) {
+  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
+      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(15));
+
+  TestableSystemTimeModule apModule(mockPreferences, fakeTime, mockLogger);
+  apModule.setup(true);
+  unsigned long nextSyncMs = 0;
+  EXPECT_FALSE(apModule.getNextSyncInMs(nextSyncMs));
+
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setup(false);
+  EXPECT_EQ(module.getSyncMode(), NtpSyncMode::BUILTIN);
+  EXPECT_FALSE(module.hasLastSuccessSync());
+  EXPECT_FALSE(module.getNextSyncInMs(nextSyncMs));
+
+  // Simulate ESP-IDF SNTP sync notification callback
+  module.notifyBuiltinSync(kWinter2026Us);
+  EXPECT_TRUE(module.hasLastSuccessSync());
+  EXPECT_EQ(module.getLastSuccessSyncUs(), kWinter2026Us);
+  EXPECT_FALSE(module.hasLastSyncServer());
+
+  // 5 minutes later -> 10 minutes remaining until next 15-minute sync
+  fakeTime.advanceTime(5UL * 60UL * 1000UL);
+  EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
+  EXPECT_EQ(nextSyncMs, 10UL * 60UL * 1000UL);
+}

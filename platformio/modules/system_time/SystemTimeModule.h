@@ -34,6 +34,15 @@ public:
 
   int getTimeZoneOffset() const;
 
+  NtpSyncMode getSyncMode() const;
+  bool hasLastSuccessSync() const;
+  int64_t getLastSuccessSyncUs() const;
+  bool isSyncInProgress() const;
+  bool getNextSyncInMs(unsigned long& outMs) const;
+  bool hasLastSyncServer() const;
+  uint32_t getLastSyncServerIp() const;
+  const char* getLastSyncServerHost() const;
+
   bool hasLastSyncRtt() const;
   int64_t getLastSyncRttUs() const;
   bool hasLastSyncOffset() const;
@@ -71,6 +80,8 @@ protected:
     return _bestRttUs;
   }
 
+  void notifyBuiltinSync(int64_t syncTimeUs);
+
 private:
   PreferencesStorage& _preferences;
   TimeProvider& _timeProvider;
@@ -78,6 +89,7 @@ private:
   SystemTimeConfig _config;
 
   SyncState _state = SyncState::IDLE;
+  bool _isSyncEnabled = false;
   bool _hasValidTime = false;
   bool _initialSyncPending = true;
 
@@ -95,6 +107,12 @@ private:
   int64_t _t1Us = 0;
   int64_t _bestRttUs = INT64_MAX;
   int64_t _bestOffsetUs = 0;
+
+  bool _hasLastSuccessSync = false;
+  int64_t _lastSuccessSyncUs = 0;
+  unsigned long _lastSuccessSyncMillis = 0;
+  uint32_t _lastSyncServerIp = 0;
+  uint8_t _lastSyncServerSlot = 0;
 
   bool _hasLastSyncRtt = false;
   int64_t _lastSyncRttUs = 0;

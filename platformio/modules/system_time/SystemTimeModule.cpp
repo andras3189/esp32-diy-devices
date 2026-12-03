@@ -14,6 +14,7 @@ SystemTimeModule::SystemTimeModule(
 
 void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
+  _isSyncEnabled = !isAPMode;
 
   if (!isAPMode) {
     if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
@@ -240,6 +241,12 @@ void SystemTimeModule::finishServerBurst() {
   bool hadValidClockBeforeSync = currentUsBeforeSync >= MIN_VALID_UNIX_US;
   _timeProvider.setCurrentUs(correctedUs);
 
+  _lastSuccessSyncUs = correctedUs;
+  _lastSuccessSyncMillis = _lastSyncMillis;
+  _hasLastSuccessSync = true;
+  _lastSyncServerIp = _targetIp;
+  _lastSyncServerSlot = _serverSlot;
+
   _lastSyncRttUs = _bestRttUs;
   _hasLastSyncRtt = true;
   if (hadValidClockBeforeSync) {
@@ -348,6 +355,70 @@ int SystemTimeModule::getTimeZoneOffset() const {
     return localTime.tm_isdst == 1 ? 7200 : 3600;
   }
   return 0;
+}
+
+void SystemTimeModule::notifyBuiltinSync(int64_t syncTimeUs) {
+  _lastSuccessSyncUs = syncTimeUs;
+  _lastSuccessSyncMillis = _timeProvider.millis();
+  _hasLastSuccessSync = true;
+}
+
+NtpSyncMode SystemTimeModule::getSyncMode() const {
+  return _config.syncMode;
+}
+
+bool SystemTimeModule::hasLastSuccessSync() const {
+  return _hasLastSuccessSync;
+}
+
+int64_t SystemTimeModule::getLastSuccessSyncUs() const {
+  return _lastSuccessSyncUs;
+}
+
+bool SystemTimeModule::isSyncInProgress() const {
+  return _config.syncMode == NtpSyncMode::HIGH_PRECISION && _state != SyncState::IDLE;
+}
+
+bool SystemTimeModule::getNextSyncInMs(unsigned long& outMs) const {
+  if (!_isSyncEnabled) {
+    return false;
+  }
+
+  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+    if (_state != SyncState::IDLE) {
+      return false;
+    }
+    if (_initialSyncPending) {
+      outMs = 0;
+      return true;
+    }
+    unsigned long elapsed = _timeProvider.millis() - _lastSyncMillis;
+    outMs = (elapsed >= _nextSyncIntervalMs) ? 0 : (_nextSyncIntervalMs - elapsed);
+    return true;
+  }
+
+  if (!_hasLastSuccessSync) {
+    return false;
+  }
+  unsigned long intervalMs = static_cast<unsigned long>(_config.syncIntervalMin) * 60UL * 1000UL;
+  unsigned long elapsed = _timeProvider.millis() - _lastSuccessSyncMillis;
+  outMs = (elapsed >= intervalMs) ? 0 : (intervalMs - elapsed);
+  return true;
+}
+
+bool SystemTimeModule::hasLastSyncServer() const {
+  return _lastSyncServerIp != 0;
+}
+
+uint32_t SystemTimeModule::getLastSyncServerIp() const {
+  return _lastSyncServerIp;
+}
+
+const char* SystemTimeModule::getLastSyncServerHost() const {
+  if (_lastSyncServerIp == 0) {
+    return nullptr;
+  }
+  return getConfiguredServer(_lastSyncServerSlot);
 }
 
 bool SystemTimeModule::hasLastSyncRtt() const {

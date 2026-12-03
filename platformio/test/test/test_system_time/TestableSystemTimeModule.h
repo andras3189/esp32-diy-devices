@@ -36,6 +36,7 @@ public:
   using SystemTimeModule::getCurrentServerSlot;
   using SystemTimeModule::getSampleIndex;
   using SystemTimeModule::getSyncState;
+  using SystemTimeModule::notifyBuiltinSync;
   using SystemTimeModule::ntpBytesToUnixUs;
   using SystemTimeModule::SyncState;
   using SystemTimeModule::unixUsToNtpBytes;

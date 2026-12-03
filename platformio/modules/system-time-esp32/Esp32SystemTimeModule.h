@@ -1,6 +1,7 @@
 #pragma once
 
 #include <WiFiUdp.h>
+#include <sys/time.h>
 
 #include "SystemTimeModule.h"
 
@@ -8,6 +9,7 @@ class Esp32SystemTimeModule : public SystemTimeModule {
 public:
   Esp32SystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger)
       : SystemTimeModule(preferences, timeProvider, logger) {}
+  ~Esp32SystemTimeModule() override;
 
 protected:
   void startBuiltinNtp(
@@ -20,5 +22,7 @@ protected:
   int readUdpPacket(uint8_t* buf, size_t maxLen) override;
 
 private:
+  static void onBuiltinTimeSync(struct timeval* tv);
+
   WiFiUDP _udp;
 };

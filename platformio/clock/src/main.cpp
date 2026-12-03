@@ -125,6 +125,7 @@
 #include "AuthSettingsSection.h"
 #include "http/BasicAuthenticator.h"
 #include "MqttSettingsSection.h"
+#include "NtpInfoSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
 #include "SystemInfoSection.h"
@@ -300,9 +301,11 @@ SettingsSection* settingsSections[] = {
 };
 SystemInfoSection systemInfoSection;
 WifiInfoSection wifiInfoSection;
+NtpInfoSection ntpInfoSection(systemTimeModule);
 InfoSection* infoSections[] = {
     &systemInfoSection,
     &wifiInfoSection,
+    &ntpInfoSection,
 };
 BasicAuthenticator basicAuthenticator;
 SettingsModule settingsModule(
