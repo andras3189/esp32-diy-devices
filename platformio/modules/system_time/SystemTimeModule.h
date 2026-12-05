@@ -20,6 +20,8 @@ public:
   static constexpr unsigned long PACKET_TIMEOUT_MS = 400;
   static constexpr unsigned long SAMPLE_GAP_MS = 80;
   static constexpr unsigned long RETRY_INTERVAL_MS = 60000;
+  static constexpr int64_t RTT_OUTLIER_MARGIN_US = 20000;
+  static constexpr uint8_t MAX_CONSECUTIVE_RTT_SKIPS = 3;
 
   SystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger);
   virtual ~SystemTimeModule() = default;
@@ -79,6 +81,12 @@ protected:
   int64_t getBestRttUs() const {
     return _bestRttUs;
   }
+  int64_t getBaselineRttUs() const {
+    return _baselineRttUs;
+  }
+  uint8_t getConsecutiveRttSkips() const {
+    return _consecutiveRttSkips;
+  }
 
   void notifyBuiltinSync(int64_t syncTimeUs);
 
@@ -107,6 +115,10 @@ private:
   int64_t _t1Us = 0;
   int64_t _bestRttUs = INT64_MAX;
   int64_t _bestOffsetUs = 0;
+
+  bool _hasBaselineRtt = false;
+  int64_t _baselineRttUs = 0;
+  uint8_t _consecutiveRttSkips = 0;
 
   bool _hasLastSuccessSync = false;
   int64_t _lastSuccessSyncUs = 0;

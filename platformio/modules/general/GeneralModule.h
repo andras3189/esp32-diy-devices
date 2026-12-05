@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <stdint.h>
 
 #include "GeneralConfig.h"
 #include "GeneralEventListener.h"
@@ -19,10 +20,16 @@ public:
   void triggerTelemetryUpdate();
   void restart();
 
+  uint32_t getSlowLoopCount() const;
+
 private:
   GeneralConfig _config;
   GeneralEventListener* _eventListener = nullptr;
 
   unsigned long _lastTelemetrySendMillis = 0;
   bool _initialStatusSent = false;
+
+  bool _hasLastLoopMicros = false;
+  int64_t _lastLoopMicros = 0;
+  uint32_t _slowLoopCount = 0;
 };

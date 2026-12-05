@@ -410,12 +410,58 @@ TEST_F(SystemTimeModuleTest, PacketValidation_IgnoresShortStaleAndMalformedPacke
   module.loop(false);
   EXPECT_EQ(module.getSampleIndex(), 1u);
 
-  // 6) Genuine sample 1 reply arrives before the 400 ms timeout -> accepted!
+  // 6) Unsynchronized leap indicator (LI = 3) and backward server timestamp (t3 < t2)
+  module.enqueueIncomingPacket(
+      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 2, 3));
+  module.loop(false);
+  EXPECT_EQ(module.getSampleIndex(), 1u);
+
+  module.enqueueIncomingPacket(
+      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us + 5000, kWinter2026Us + 1000, 4, 2));
+  module.loop(false);
+  EXPECT_EQ(module.getSampleIndex(), 1u);
+
+  // 7) Genuine sample 1 reply arrives before the 400 ms timeout -> accepted!
   fakeTime.advanceTimeUs(15000);
   module.enqueueIncomingPacket(
       TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 2));
   module.loop(false);
   EXPECT_EQ(module.getSampleIndex(), 2u);
+}
+
+TEST_F(SystemTimeModuleTest, PacketValidation_DrainsQueuedStalePacketsAndProcessesValidReplyInSingleLoop) {
+  configureHighPrecisionPrefs();
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // Sample 0 times out
+  module.loop(false);
+  module.loop(false);
+  std::vector<uint8_t> sample0Req = module.getSentPackets()[0].data;
+  fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
+  module.loop(false);
+  ASSERT_EQ(module.getSampleIndex(), 1u);
+
+  // Send sample 1
+  fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
+  module.loop(false);
+  std::vector<uint8_t> sample1Req = module.getSentPackets()[1].data;
+  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
+
+  // Queue a truncated packet, a stale sample 0 reply, AND the genuine sample 1 reply together
+  fakeTime.advanceTimeUs(12000);
+  module.enqueueIncomingPacket(std::vector<uint8_t>(16, 0x24));
+  module.enqueueIncomingPacket(
+      TestableSystemTimeModule::buildServerReply(sample0Req, kWinter2026Us, kWinter2026Us + 1000));
+  module.enqueueIncomingPacket(
+      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000));
+
+  // A single loop() call must drain the invalid/stale packets and accept sample 1 immediately
+  module.loop(false);
+  EXPECT_EQ(module.getSampleIndex(), 2u);
+  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
+  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 11000.0, 2.0);
 }
 
 // ============================================================================
@@ -541,21 +587,126 @@ TEST_F(SystemTimeModuleTest, DnsResolution_ReResolvesHostOnEachSyncCycleAndFollo
   runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
   EXPECT_EQ(module.getResolveCallCount(), 1);
 
-  // DNS pool rotates to a distant server (120ms RTT) on the next sync cycle
+  // DNS pool rotates to another server within normal RTT range (30ms RTT <= 2*10ms + 20ms)
   module.setDnsMapping("pool.ntp.org", kServer2Ip);
   fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
   module.clearSentPackets();
-  const int64_t distantHalfRtt[5] = {60000, 60000, 60000, 60000, 60000};
+  const int64_t nextHalfRtt[5] = {15000, 15000, 15000, 15000, 15000};
   int64_t offsetBefore = fakeTime._wallOffsetUs;
-  runSimulatedBurst(module, 3000, distantHalfRtt, distantHalfRtt);
+  runSimulatedBurst(module, 3000, nextHalfRtt, nextHalfRtt);
 
   EXPECT_EQ(module.getResolveCallCount(), 2);
   ASSERT_EQ(module.getSentPackets().size(), 5u);
   for (const auto& sent : module.getSentPackets()) {
     EXPECT_EQ(sent.targetIp, kServer2Ip);
   }
-  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 120000.0, 2.0);
+  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 30000.0, 2.0);
   EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - offsetBefore), 3000.0, 5.0);
+}
+
+TEST_F(SystemTimeModuleTest, OutlierFilter_SkipsTransientHighRttSpikeAndRetriesIn60Seconds) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // 1st sync (cold boot): 10 ms RTT -> establishes baseline = 10 ms
+  const int64_t cleanHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), cleanHalfRtt, cleanHalfRtt);
+  ASSERT_TRUE(module.isTimeValid());
+  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 10000.0, 2.0);
+  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
+
+  // 2nd sync (60s refinement): 10 ms RTT, offset = -2 ms -> updates telemetry rtt & td
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  runSimulatedBurst(module, -2000, cleanHalfRtt, cleanHalfRtt);
+  ASSERT_TRUE(module.hasLastSyncRtt());
+  ASSERT_TRUE(module.hasLastSyncOffset());
+  int64_t lastRttBefore = module.getLastSyncRttUs();
+  int64_t lastOffsetBefore = module.getLastSyncOffsetUs();
+  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
+
+  // 3rd sync (15 min later): asymmetric 100 ms RTT spike (10ms up, 90ms down -> ~40ms bogus offset)
+  // Threshold is 2 * 10ms + 20ms = 40ms -> must be skipped without touching the clock!
+  fakeTime.advanceTime(15UL * 60UL * 1000UL);
+  const int64_t spikeUp[5] = {10000, 10000, 10000, 10000, 10000};
+  const int64_t spikeDown[5] = {90000, 90000, 90000, 90000, 90000};
+  runSimulatedBurst(module, 0, spikeUp, spikeDown);
+
+  EXPECT_EQ(module.getConsecutiveRttSkips(), 1u);
+  EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
+  EXPECT_EQ(module.getLastSyncRttUs(), lastRttBefore);
+  EXPECT_EQ(module.getLastSyncOffsetUs(), lastOffsetBefore);
+
+  // Next sync must be scheduled in 60s (RETRY_INTERVAL_MS), not 15 minutes
+  unsigned long nextSyncMs = 0;
+  ASSERT_TRUE(module.getNextSyncInMs(nextSyncMs));
+  EXPECT_EQ(nextSyncMs, SystemTimeModule::RETRY_INTERVAL_MS);
+
+  // 60s later: clean 10 ms RTT with real +4 ms drift -> accepted, skips reset to 0
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  runSimulatedBurst(module, 4000, cleanHalfRtt, cleanHalfRtt);
+
+  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
+  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - wallOffsetBefore), 4000.0, 5.0);
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncOffsetUs()), 4000.0, 5.0);
+}
+
+TEST_F(SystemTimeModuleTest, OutlierFilter_AdaptsToPermanentlyHigherRttAfterMaxConsecutiveSkips) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // Initial sync with 10 ms RTT
+  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
+  ASSERT_TRUE(module.isTimeValid());
+
+  // Network permanently moves to 120 ms RTT (> 2 * 10ms + 20ms = 40ms)
+  const int64_t slowHalfRtt[5] = {60000, 60000, 60000, 60000, 60000};
+  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
+
+  for (uint8_t skip = 1; skip <= SystemTimeModule::MAX_CONSECUTIVE_RTT_SKIPS; ++skip) {
+    fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+    runSimulatedBurst(module, 5000, slowHalfRtt, slowHalfRtt);
+    EXPECT_EQ(module.getConsecutiveRttSkips(), skip);
+    EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
+  }
+
+  // On the attempt after MAX_CONSECUTIVE_RTT_SKIPS, it must accept and adapt the baseline
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  runSimulatedBurst(module, 5000, slowHalfRtt, slowHalfRtt);
+
+  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
+  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - wallOffsetBefore), 5000.0, 5.0);
+  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 120000.0, 2.0);
+}
+
+TEST_F(SystemTimeModuleTest, OutlierFilter_ColdBootAcceptsHighRttAndRefinementQuicklyLowersBaseline) {
+  configureHighPrecisionPrefs(15);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setup(false);
+
+  // Cold boot happens during a noisy 100 ms RTT burst -> must still accept to leave 1970
+  const int64_t noisyHalfRtt[5] = {50000, 50000, 50000, 50000, 50000};
+  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), noisyHalfRtt, noisyHalfRtt);
+  ASSERT_TRUE(module.isTimeValid());
+  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 100000.0, 2.0);
+
+  // 60s refinement has clean 10 ms RTT -> baseline drops quickly to (100 + 3*10)/4 = 32.5 ms
+  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
+  const int64_t cleanHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
+  runSimulatedBurst(module, 0, cleanHalfRtt, cleanHalfRtt);
+  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 32500.0, 5.0);
+
+  // Next 15-min sync with a 100 ms spike (> 2*32.5 + 20 = 85 ms) is now caught and skipped!
+  fakeTime.advanceTime(15UL * 60UL * 1000UL);
+  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
+  runSimulatedBurst(module, 25000, noisyHalfRtt, noisyHalfRtt);
+  EXPECT_EQ(module.getConsecutiveRttSkips(), 1u);
+  EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
 }
 
 // ============================================================================

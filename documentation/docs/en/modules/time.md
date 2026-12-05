@@ -48,7 +48,7 @@ Configurable parameters in the web portal:
 
 * **Sync Mode:**
   * `Built-in`: Uses the ESP-IDF built-in SNTP client. Default on simple devices (e.g. buttons, controllers).
-  * `High Precision`: Custom NTPv4 client that sends a 5-packet burst per sync and applies the offset from the lowest-RTT reply to filter out asymmetric Wi-Fi queuing delays. Default on audio player devices.
+  * `High Precision`: Custom NTPv4 client that sends a 5-packet burst per sync and applies the offset from the lowest-RTT reply to filter out asymmetric Wi-Fi queuing delays. Once the clock is valid, bursts with an outlier RTT (`> 2 × baseline + 20 ms`) are skipped and retried after 60 seconds (adapting after 3 consecutive skips if latency permanently changes). Default on audio player devices.
 * **NTP Servers:** Up to **3 NTP servers** can be configured (by IP address or domain name).
   * **Server 1:** Required (default: `pool.ntp.org`).
   * **Server 2 & 3:** Optional fallback servers (default: empty).

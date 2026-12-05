@@ -168,20 +168,21 @@ void SystemTimeModule::sendNtpRequest() {
 
 void SystemTimeModule::checkNtpReply() {
   uint8_t packet[NTP_PACKET_SIZE];
-  int packetSize = readUdpPacket(packet, sizeof(packet));
-  if (packetSize > 0) {
+  int packetSize = 0;
+  while ((packetSize = readUdpPacket(packet, sizeof(packet))) > 0) {
     int64_t t4Us = _timeProvider.getCurrentUs();
 
     if (packetSize >= static_cast<int>(sizeof(packet))) {
+      uint8_t li = (packet[0] >> 6) & 0x03;
       uint8_t mode = packet[0] & 0x07;
       uint8_t stratum = packet[1];
       bool originMatches = (memcmp(&packet[24], _sentOriginToken, sizeof(_sentOriginToken)) == 0);
 
-      if (originMatches && (mode == 4 || mode == 5) && stratum > 0 && stratum < 16) {
+      if (originMatches && li != 3 && (mode == 4 || mode == 5) && stratum > 0 && stratum < 16) {
         int64_t t2Us = ntpBytesToUnixUs(&packet[32]);
         int64_t t3Us = ntpBytesToUnixUs(&packet[40]);
 
-        if (t3Us >= MIN_VALID_UNIX_US) {
+        if (t2Us >= MIN_VALID_UNIX_US && t3Us >= t2Us) {
           int64_t rttUs = (t4Us - _t1Us) - (t3Us - t2Us);
           int64_t offsetUs = ((t2Us - _t1Us) + (t3Us - t4Us)) / 2;
 
@@ -193,7 +194,7 @@ void SystemTimeModule::checkNtpReply() {
           return;
         }
       }
-      // Invalid or delayed packet from an earlier sample -> keep waiting for our reply
+      // Invalid or delayed packet from an earlier sample -> keep draining queued packets
     }
   }
 
@@ -236,6 +237,33 @@ void SystemTimeModule::finishServerBurst() {
   if (correctedUs < MIN_VALID_UNIX_US) {
     _nextSyncIntervalMs = RETRY_INTERVAL_MS;
     return;
+  }
+
+  if (_hasValidTime && _hasBaselineRtt) {
+    int64_t outlierThresholdUs = _baselineRttUs * 2 + RTT_OUTLIER_MARGIN_US;
+    if (_bestRttUs > outlierThresholdUs && _consecutiveRttSkips < MAX_CONSECUTIVE_RTT_SKIPS) {
+      _consecutiveRttSkips++;
+      _logger.printf(
+          "NTP sync skipped (%u/%u): RTT=%.2f ms > threshold=%.2f ms (baseline=%.2f ms), retrying in 60s\n",
+          static_cast<unsigned int>(_consecutiveRttSkips),
+          static_cast<unsigned int>(MAX_CONSECUTIVE_RTT_SKIPS),
+          _bestRttUs / 1000.0,
+          outlierThresholdUs / 1000.0,
+          _baselineRttUs / 1000.0);
+      _nextSyncIntervalMs = RETRY_INTERVAL_MS;
+      return;
+    }
+  }
+
+  bool forcedAfterMaxSkips = (_consecutiveRttSkips >= MAX_CONSECUTIVE_RTT_SKIPS);
+  _consecutiveRttSkips = 0;
+  if (!_hasBaselineRtt || forcedAfterMaxSkips) {
+    _baselineRttUs = _bestRttUs;
+    _hasBaselineRtt = true;
+  } else if (_bestRttUs < _baselineRttUs) {
+    _baselineRttUs = (_baselineRttUs + _bestRttUs * 3) / 4;
+  } else {
+    _baselineRttUs = (_baselineRttUs * 3 + _bestRttUs) / 4;
   }
 
   bool hadValidClockBeforeSync = currentUsBeforeSync >= MIN_VALID_UNIX_US;

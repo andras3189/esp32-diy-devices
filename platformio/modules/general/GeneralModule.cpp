@@ -1,14 +1,29 @@
 #include "GeneralModule.h"
 
+#include <esp_timer.h>
+
 GeneralModule::GeneralModule() : _config{} {}
 
 GeneralModule::GeneralModule(const GeneralConfig& config) : _config(config) {}
 
 void GeneralModule::setup() {
   _lastTelemetrySendMillis = millis();
+  _hasLastLoopMicros = false;
+  _lastLoopMicros = 0;
+  _slowLoopCount = 0;
 }
 
 void GeneralModule::loop(bool isMqttConnected) {
+  int64_t nowUs = esp_timer_get_time();
+  if (_hasLastLoopMicros) {
+    if (nowUs >= _lastLoopMicros && static_cast<uint64_t>(nowUs - _lastLoopMicros) >= _config.slowLoopThresholdUs) {
+      _slowLoopCount++;
+    }
+  } else {
+    _hasLastLoopMicros = true;
+  }
+  _lastLoopMicros = nowUs;
+
   if (!_initialStatusSent && isMqttConnected) {
     triggerStatusUpdate();
     triggerTelemetryUpdate();
@@ -44,4 +59,8 @@ void GeneralModule::restart() {
     _eventListener->onRestartRequested();
   }
   ESP.restart();
+}
+
+uint32_t GeneralModule::getSlowLoopCount() const {
+  return _slowLoopCount;
 }

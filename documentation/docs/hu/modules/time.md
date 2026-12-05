@@ -48,7 +48,7 @@ A Time modul konfigurációja a webes felületen érhető el:
 
 * **Szinkronizálási mód (Sync Mode):**
   * `Built-in`: Az ESP-IDF beépített SNTP kliense. Egyszerű eszközökhöz (pl. gombok, vezérlők) alapértelmezett.
-  * `High Precision`: Saját NTPv4 kliens, amely szinkrononként 5 mintát kér le és a legkisebb RTT-jű válaszból állítja be az órát, minimalizálva a zajos Wi-Fi okozta aszimmetrikus késleltetési hibákat. Audio lejátszó eszközökön ez az alapértelmezett mód.
+  * `High Precision`: Saját NTPv4 kliens, amely szinkrononként 5 mintát kér le és a legkisebb RTT-jű válaszból állítja be az órát, minimalizálva a zajos Wi-Fi okozta aszimmetrikus késleltetési hibákat. Érvényes óra mellett a kiugróan magas RTT-jű (`> 2 × baseline + 20 ms`) méréseket eldobja és 60 másodperc múlva újrapróbálja (3 egymást követő eldobás után alkalmazkodik az új késleltetési szinthez). Audio lejátszó eszközökön ez az alapértelmezett mód.
 * **NTP szerverek:** Legfeljebb **3 NTP szerver** adható meg (IP-cím vagy domain név).
   * **1. szerver:** kötelező (alapértelmezett: `pool.ntp.org`).
   * **2. és 3. szerver:** opcionális tartalék szerverek (alapértelmezett: üres).

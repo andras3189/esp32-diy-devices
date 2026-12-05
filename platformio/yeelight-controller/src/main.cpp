@@ -159,8 +159,12 @@ SettingsModule settingsModule(
     infoSections, std::size(infoSections),
     &basicAuthenticator);
 
+GeneralConfig generalConfig{
+    .telemetrySendFrequency = 120000 // ms
+};
+GeneralModule generalModule(generalConfig);
 GeneralStatusCollector generalStatusCollector;
-GeneralTelemetryCollector generalTelemetryCollector;
+GeneralTelemetryCollector generalTelemetryCollector(generalModule);
 
 // collector lists
 StatusCollector* statusCollectors[] = {
@@ -180,10 +184,6 @@ MqttGeneralEventListener mqttGeneralEventListener(
     mqttModule,
     statusCollectors, std::size(statusCollectors),
     telemetryCollectors, std::size(telemetryCollectors));
-GeneralConfig generalConfig{
-    .telemetrySendFrequency = 120000 // ms
-};
-GeneralModule generalModule(generalConfig);
 GeneralMqttSubscriber generalMqttSubscriber(mqttModule, generalModule);
 
 // function definitions

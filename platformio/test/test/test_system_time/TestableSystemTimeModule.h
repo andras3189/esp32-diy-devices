@@ -32,7 +32,9 @@ public:
 
   using SendHook = std::function<void(const SentPacket&)>;
 
+  using SystemTimeModule::getBaselineRttUs;
   using SystemTimeModule::getBestRttUs;
+  using SystemTimeModule::getConsecutiveRttSkips;
   using SystemTimeModule::getCurrentServerSlot;
   using SystemTimeModule::getSampleIndex;
   using SystemTimeModule::getSyncState;
@@ -119,9 +121,10 @@ public:
       int64_t t2Us,
       int64_t t3Us,
       uint8_t mode = 4,
-      uint8_t stratum = 2) {
+      uint8_t stratum = 2,
+      uint8_t li = 0) {
     std::vector<uint8_t> reply(NTP_PACKET_SIZE, 0);
-    reply[0] = static_cast<uint8_t>((4U << 3) | (mode & 0x07U)); // LI=0, VN=4, Mode
+    reply[0] = static_cast<uint8_t>(((li & 0x03U) << 6) | (4U << 3) | (mode & 0x07U)); // LI, VN=4, Mode
     reply[1] = stratum;
     if (requestPacket.size() >= NTP_PACKET_SIZE) {
       std::memcpy(&reply[24], &requestPacket[40], 8);
