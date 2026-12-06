@@ -3,11 +3,16 @@
 #include <string.h>
 #include <time.h>
 
+#ifndef DEBUG_NTP
+#define DEBUG_NTP 0
+#endif
+
 static constexpr int64_t MIN_VALID_UNIX_US = 1000000000LL * 1000000LL;
 static constexpr uint64_t NTP_UNIX_EPOCH_DIFF = 2208988800ULL;
 
 namespace {
 
+#if DEBUG_NTP == 1
 const char* decisionName(NtpFilterDecision decision) {
   switch (decision) {
   case NtpFilterDecision::ACCEPTED_INITIAL:
@@ -24,6 +29,7 @@ const char* decisionName(NtpFilterDecision decision) {
     return "?";
   }
 }
+#endif
 
 bool isAccepted(NtpFilterDecision decision) {
   return decision == NtpFilterDecision::ACCEPTED_INITIAL || decision == NtpFilterDecision::ACCEPTED ||
@@ -195,12 +201,14 @@ uint32_t HighPrecisionTimeModule::onBurstCompleted(uint32_t serverIp, const NtpS
   }
   unlockState();
 
+#if DEBUG_NTP == 1
   double offsetDiffMs = hadModel ? (best.offsetUs - previousOffsetUs) / 1000.0 : 0.0;
   _logger.printf("NTP %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms\n",
                  decisionName(decision),
                  best.rttUs / 1000.0,
                  _filter.getMinRttUs() / 1000.0,
                  offsetDiffMs);
+#endif
 
   if (decision == NtpFilterDecision::ACCEPTED_INITIAL) {
     time_t currentSec = static_cast<time_t>(syncTimeUs / 1000000LL);
