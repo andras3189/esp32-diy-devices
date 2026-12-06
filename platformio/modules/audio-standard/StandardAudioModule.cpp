@@ -407,6 +407,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       lastTaskDelay = _timeProvider.millis();
     }
 
+    feedWatchdog();
     onDownloadLoop(iteration);
     iteration++;
   }
@@ -490,6 +491,7 @@ void StandardAudioModule::runAudioTaskIteration() {
         break;
       }
       taskDelay(50);
+      feedWatchdog();
       onPrebufferWaitLoop(prebufferIteration);
       prebufferIteration++;
     }
@@ -554,6 +556,7 @@ void StandardAudioModule::waitForPlayStartTime(uint64_t playStartMs) {
       break;
     }
     taskDelay(remainingUs > PLAY_WAIT_COARSE_THRESHOLD_US ? 10 : 1);
+    feedWatchdog();
     onPlayStartTimeWaitLoop(waitIteration);
     waitIteration++;
   }
@@ -669,6 +672,7 @@ void StandardAudioModule::playAudio(AudioDecoder& decoder) {
       }
     }
 
+    feedWatchdog();
     onPlayAudioLoop(iteration);
     iteration++;
   }

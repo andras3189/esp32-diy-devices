@@ -222,6 +222,7 @@ void FileStorageModule::runUpload() {
       taskDelay(5);
       lastTaskDelay = _timeProvider.millis();
     }
+    feedWatchdog();
   }
 
   _fileSystem.closeWrite();

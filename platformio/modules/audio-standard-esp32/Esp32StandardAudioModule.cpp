@@ -4,6 +4,7 @@
 
 #include "dataStream/FileDataStream.h"
 #include "dataStream/HttpDataStream.h"
+#include "watchdog/TaskWatchdog.h"
 
 void Esp32StandardAudioModule::setup() {
   StandardAudioModule::setup();
@@ -59,11 +60,16 @@ void Esp32StandardAudioModule::taskDelay(uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
+void Esp32StandardAudioModule::feedWatchdog() {
+  feedTaskWatchdog();
+}
+
 void Esp32StandardAudioModule::downloadTask(void* arg) {
   Esp32StandardAudioModule* self = (Esp32StandardAudioModule*)arg;
 
   while (1) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    TaskWatchdogScope watchdog;
     self->runDownloadTaskIteration();
   }
 }
@@ -73,6 +79,7 @@ void Esp32StandardAudioModule::audioTask(void* arg) {
 
   while (1) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    TaskWatchdogScope watchdog;
     self->runAudioTaskIteration();
   }
 }

@@ -81,6 +81,8 @@ protected:
   virtual void initTasks() = 0;
   virtual void notifyTasks() = 0;
   virtual void taskDelay(uint32_t ms) = 0;
+  // Called from every task loop iteration: long-running jobs must not trip the task watchdog
+  virtual void feedWatchdog() {}
   // Protects the play / download state transitions (check + write). Nothing else may run inside.
   virtual void lockState() const {}
   virtual void unlockState() const {}

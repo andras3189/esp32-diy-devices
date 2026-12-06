@@ -27,6 +27,7 @@ protected:
   void initTasks() override;
   void notifyTasks() override;
   void taskDelay(uint32_t ms) override;
+  void feedWatchdog() override;
   void lockState() const override {
     portENTER_CRITICAL(&_stateMux);
   }

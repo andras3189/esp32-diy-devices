@@ -18,6 +18,7 @@ protected:
   void initTasks() override;
   void notifyTasks() override;
   void taskDelay(uint32_t ms) override;
+  void feedWatchdog() override;
 
 private:
   TaskHandle_t _taskHandle = nullptr;

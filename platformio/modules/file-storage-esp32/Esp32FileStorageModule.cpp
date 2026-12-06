@@ -1,6 +1,7 @@
 #include "Esp32FileStorageModule.h"
 
 #include "dataStream/HttpDataStream.h"
+#include "watchdog/TaskWatchdog.h"
 
 Esp32FileStorageModule::~Esp32FileStorageModule() {
   if (_taskHandle != nullptr) {
@@ -34,11 +35,16 @@ void Esp32FileStorageModule::taskDelay(uint32_t ms) {
   vTaskDelay(pdMS_TO_TICKS(ms));
 }
 
+void Esp32FileStorageModule::feedWatchdog() {
+  feedTaskWatchdog();
+}
+
 void Esp32FileStorageModule::runTask(void* arg) {
   Esp32FileStorageModule* self = static_cast<Esp32FileStorageModule*>(arg);
 
   while (true) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    TaskWatchdogScope watchdog;
     self->runTaskIteration();
   }
 }

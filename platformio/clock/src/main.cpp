@@ -81,6 +81,7 @@
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "time/EspTimeProvider.h"
+#include "watchdog/TaskWatchdog.h"
 
 #if NEOPIXEL == 1
 #include "MqttRgbLedEventListener.h"
@@ -189,6 +190,10 @@ const unsigned long clockLoopInterval = 500;
 const unsigned long sht40LoopInterval = 5000;
 const unsigned long photoresistorLoopInterval = 200;
 const unsigned long volumeChangeDurationMs = 500;
+
+// Task watchdog: longer than the slowest single blocking call of a watched task
+// (HTTP connect + response header read in HTTPClient: 5 s + 5 s, plus DNS)
+const uint32_t taskWatchdogTimeoutMs = 30000;
 
 // esp32-hal
 EspAdcReader adcReader;
@@ -391,6 +396,11 @@ void setup() {
   printDeviceData();
   // aquireMacAddress();
   checkMenuconfigSettings();
+
+  esp_err_t wdtErr = configureTaskWatchdog(taskWatchdogTimeoutMs);
+  if (wdtErr != ESP_OK) {
+    Serial.printf("Task watchdog reconfigure failed: %s\n", esp_err_to_name(wdtErr));
+  }
 
   // pin modes
   // pinMode(redLedPin, OUTPUT);
