@@ -4,6 +4,7 @@
 #include <ArduinoJson.h>
 #include <cstdint>
 #include <cstring>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -22,6 +23,8 @@ using ::testing::StrEq;
 
 namespace {
 
+using Exchange = TestableSystemTimeModule::Exchange;
+
 constexpr uint32_t kServer1Ip = 0x01020304U;
 constexpr uint32_t kServer2Ip = 0x05060708U;
 constexpr uint32_t kServer3Ip = 0x090A0B0CU;
@@ -30,6 +33,12 @@ constexpr uint32_t kServer3Ip = 0x090A0B0CU;
 constexpr int64_t kWinter2026Us = 1768478400LL * 1000000LL;
 // 2026-07-15 12:00:00 UTC in microseconds (summer -> CEST, UTC+2 = 7200s)
 constexpr int64_t kSummer2026Us = 1784116800LL * 1000000LL;
+
+// Simulated server clock = client monotonic clock + kServerOffsetUs
+constexpr int64_t kServerOffsetUs = kWinter2026Us + 123456LL;
+
+// NTP fraction rounding introduces ~1 us error per timestamp
+constexpr double kOffsetPrecisionUs = 2.0;
 
 class SystemTimeModuleTest : public ::testing::Test {
 protected:
@@ -49,39 +58,22 @@ protected:
         });
   }
 
-  void configureHighPrecisionPrefs(uint32_t syncIntervalMin = 15) {
-    ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-        .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::HIGH_PRECISION)));
-    ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(syncIntervalMin));
+  void configureMode(NtpSyncMode mode) {
+    ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _)).WillByDefault(Return(static_cast<uint8_t>(mode)));
   }
 
-  // Runs one full 5-sample burst against a simulated server whose true clock is (clientUs + trueOffsetUs).
-  // Each sample i has asymmetric one-way delays (upDelayUs[i], downDelayUs[i]) and server processing procUs.
-  void runSimulatedBurst(
-      TestableSystemTimeModule& module,
-      int64_t trueOffsetUs,
-      const int64_t upDelayUs[SystemTimeModule::SAMPLES_PER_SYNC],
-      const int64_t downDelayUs[SystemTimeModule::SAMPLES_PER_SYNC],
-      int64_t serverProcUs = 1000) {
-    for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
-      if (i == 0) {
-        // IDLE -> SEND_PACKET, then next loop sends sample 0 immediately
-        module.loop(false);
-        module.loop(false);
-      } else {
-        fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-        module.loop(false);
-      }
+  // High precision module with a reachable server1 replying symmetrically (rtt = 4 ms)
+  void setupHighPrecision(TestableSystemTimeModule& module) {
+    module.setDnsMapping("pool.ntp.org", kServer1Ip);
+    module.setServerOffsetUs(kServerOffsetUs);
+    module.setDefaultExchange(Exchange::reply(2000, 2000));
+    module.setup(false);
+  }
 
-      const auto& sent = module.getSentPackets().back();
-      int64_t clientSendUs = fakeTime.getCurrentUs();
-      int64_t t2Us = clientSendUs + trueOffsetUs + upDelayUs[i];
-      int64_t t3Us = t2Us + serverProcUs;
-
-      fakeTime.advanceTimeUs(upDelayUs[i] + serverProcUs + downDelayUs[i]);
-      module.enqueueIncomingPacket(TestableSystemTimeModule::buildServerReply(sent.data, t2Us, t3Us));
-      module.loop(false);
-    }
+  int64_t getOffsetOrFail(TestableSystemTimeModule& module) {
+    int64_t offsetUs = 0;
+    EXPECT_TRUE(module.getEpochOffsetUs(offsetUs));
+    return offsetUs;
   }
 
   NiceMock<MockPreferencesStorage> mockPreferences;
@@ -92,29 +84,15 @@ protected:
 } // namespace
 
 // ============================================================================
-// 1. NTP timestamp encoding and decoding (including 2036 Era 1 rollover)
+// 1. NTP timestamp decoding (including 2036 Era 1 rollover)
 // ============================================================================
 
-TEST_F(SystemTimeModuleTest, NtpTimestampCodec_EncodesSeqInLow16BitsAndDecodes2026Timestamp) {
-  uint8_t encoded[8] = {0};
-  TestableSystemTimeModule::unixUsToNtpBytes(kWinter2026Us + 500000LL, 0xBEEFU, encoded);
-
-  uint16_t low16 = static_cast<uint16_t>((static_cast<uint16_t>(encoded[6]) << 8) | encoded[7]);
-  EXPECT_EQ(low16, 0xBEEFU);
-
-  int64_t decodedUs = TestableSystemTimeModule::ntpBytesToUnixUs(encoded);
-  // Masking low 16 fraction bits introduces at most ~16 us difference
-  EXPECT_NEAR(static_cast<double>(decodedUs), static_cast<double>(kWinter2026Us + 500000LL), 20.0);
-}
-
-TEST_F(SystemTimeModuleTest, NtpTimestampCodec_FullServerTimestampRoundTripsToMicrosecondPrecision) {
+TEST_F(SystemTimeModuleTest, NtpTimestampCodec_FullServerTimestampDecodesToMicrosecondPrecision) {
   constexpr int64_t kExactUs = kWinter2026Us + 123456LL;
   uint8_t buf[8] = {0};
   TestableSystemTimeModule::encodeFullNtpTimestamp(kExactUs, buf);
 
-  EXPECT_NEAR(static_cast<double>(TestableSystemTimeModule::ntpBytesToUnixUs(buf)),
-              static_cast<double>(kExactUs),
-              1.0);
+  EXPECT_NEAR(static_cast<double>(TestableSystemTimeModule::ntpBytesToUnixUs(buf)), static_cast<double>(kExactUs), 1.0);
 }
 
 TEST_F(SystemTimeModuleTest, NtpTimestampCodec_HandlesPost2036Era1RolloverCorrectly) {
@@ -130,22 +108,12 @@ TEST_F(SystemTimeModuleTest, NtpTimestampCodec_HandlesPost2036Era1RolloverCorrec
   EXPECT_NEAR(static_cast<double>(decodedUs), static_cast<double>(kYear2040Us), 1.0);
 }
 
-TEST_F(SystemTimeModuleTest, NtpTimestampCodec_NegativeUnixTimeClampsToZeroWithoutCrash) {
-  uint8_t buf[8] = {0};
-  TestableSystemTimeModule::unixUsToNtpBytes(-5000LL, 0x0001U, buf);
-
-  int64_t decodedUs = TestableSystemTimeModule::ntpBytesToUnixUs(buf);
-  EXPECT_GE(decodedUs, 0);
-  EXPECT_LT(decodedUs, 100);
-}
-
 // ============================================================================
 // 2. Setup, Preferences loading, Built-in server normalization, and AP mode
 // ============================================================================
 
-TEST_F(SystemTimeModuleTest, Setup_BuiltinModeWithDefaults_StartsBuiltinNtpWithDefaultServerAndInterval) {
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+TEST_F(SystemTimeModuleTest, Setup_BuiltinModeWithDefaults_StartsBuiltinNtpOnlyWithDefaultServerAndInterval) {
+  configureMode(NtpSyncMode::BUILTIN);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
 
   EXPECT_CALL(mockPreferences, begin(StrEq("ntp"), true)).WillOnce(Return(true));
@@ -160,11 +128,11 @@ TEST_F(SystemTimeModuleTest, Setup_BuiltinModeWithDefaults_StartsBuiltinNtpWithD
   EXPECT_EQ(call.server1, "pool.ntp.org");
   EXPECT_FALSE(call.hasServer2);
   EXPECT_FALSE(call.hasServer3);
+  EXPECT_EQ(module.getSyncTaskStartCount(), 0);
 }
 
 TEST_F(SystemTimeModuleTest, Setup_BuiltinModeWhenServer2EmptyAndServer3Set_PromotesServer3ToSecondSlot) {
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  configureMode(NtpSyncMode::BUILTIN);
   ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(30));
   setPrefString("server1", "ntp1.example.com");
   setPrefString("server3", "ntp3.example.com");
@@ -181,21 +149,28 @@ TEST_F(SystemTimeModuleTest, Setup_BuiltinModeWhenServer2EmptyAndServer3Set_Prom
   EXPECT_FALSE(call.hasServer3);
 }
 
-TEST_F(SystemTimeModuleTest, SetupAndLoop_InApMode_DoesNotStartBuiltinOrHighPrecisionSync) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule hpModule(mockPreferences, fakeTime, mockLogger);
-  hpModule.setDnsMapping("pool.ntp.org", kServer1Ip);
+TEST_F(SystemTimeModuleTest, Setup_HighPrecisionMode_StartsBuiltinNtpForSystemTimeAndTheSyncTask) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  setPrefString("server1", "192.168.1.10");
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
 
+  module.setup(false);
+
+  ASSERT_EQ(module.getBuiltinNtpCalls().size(), 1u);
+  EXPECT_EQ(module.getBuiltinNtpCalls()[0].server1, "192.168.1.10");
+  EXPECT_EQ(module.getSyncTaskStartCount(), 1);
+}
+
+TEST_F(SystemTimeModuleTest, Setup_InApMode_StartsNeitherBuiltinNtpNorSyncTask) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule hpModule(mockPreferences, fakeTime, mockLogger);
   hpModule.setup(true);
   hpModule.loop(true);
 
   EXPECT_TRUE(hpModule.getBuiltinNtpCalls().empty());
-  EXPECT_TRUE(hpModule.getSentPackets().empty());
-  EXPECT_EQ(hpModule.getBeginUdpCallCount(), 0);
-  EXPECT_EQ(hpModule.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
+  EXPECT_EQ(hpModule.getSyncTaskStartCount(), 0);
 
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  configureMode(NtpSyncMode::BUILTIN);
   TestableSystemTimeModule builtinModule(mockPreferences, fakeTime, mockLogger);
   builtinModule.setup(true);
   builtinModule.loop(true);
@@ -203,13 +178,23 @@ TEST_F(SystemTimeModuleTest, SetupAndLoop_InApMode_DoesNotStartBuiltinOrHighPrec
   EXPECT_TRUE(builtinModule.getBuiltinNtpCalls().empty());
 }
 
+TEST_F(SystemTimeModuleTest, Setup_ZeroSyncIntervalInPreferences_FallsBackToDefault15Minutes) {
+  configureMode(NtpSyncMode::BUILTIN);
+  ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(0));
+
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setup(false);
+
+  ASSERT_EQ(module.getBuiltinNtpCalls().size(), 1u);
+  EXPECT_EQ(module.getBuiltinNtpCalls()[0].syncIntervalMs, 15U * 60U * 1000U);
+}
+
 // ============================================================================
-// 3. Built-in NTP mode runtime polling
+// 3. Built-in NTP (system time) validity
 // ============================================================================
 
 TEST_F(SystemTimeModuleTest, BuiltinMode_MarksTimeValidAfterSystemClockCrossesMinimumThreshold) {
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  configureMode(NtpSyncMode::BUILTIN);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
   module.setup(false);
 
@@ -228,519 +213,302 @@ TEST_F(SystemTimeModuleTest, BuiltinMode_MarksTimeValidAfterSystemClockCrossesMi
 }
 
 // ============================================================================
-// 4. High Precision 5-sample burst and minimum-RTT sample selection
+// 4. High precision burst: requests, timing, minimum-RTT sample selection
 // ============================================================================
 
-TEST_F(SystemTimeModuleTest, HighPrecision_SendsFiveNtpv4RequestsWithUniqueOriginTokensAndPicksMinimumRttSample) {
-  configureHighPrecisionPrefs(15);
+TEST_F(SystemTimeModuleTest, HighPrecision_SendsFiveNtpv4RequestsWithUniqueNoncesAndPicksMinimumRttSample) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
+  setupHighPrecision(module);
 
-  EXPECT_FALSE(module.isTimeValid());
+  // Only the symmetric 2 ms + 2 ms sample gives the true offset; the others are asymmetric
+  module.enqueueExchange(Exchange::reply(30000, 2000));
+  module.enqueueExchange(Exchange::reply(2000, 40000));
+  module.enqueueExchange(Exchange::reply(2000, 2000));
+  module.enqueueExchange(Exchange::reply(9000, 3000));
+  module.enqueueExchange(Exchange::reply(5000, 5000));
 
-  const int64_t trueOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
-  // Sample 2 has clean symmetric 8ms + 8ms = 16ms RTT; other samples suffer heavy asymmetric Wi-Fi queuing!
-  const int64_t upDelayUs[5] = {8000, 8000, 8000, 95000, 8000};
-  const int64_t downDelayUs[5] = {72000, 37000, 8000, 25000, 22000};
+  module.runSyncIteration();
 
-  runSimulatedBurst(module, trueOffsetUs, upDelayUs, downDelayUs);
-
-  ASSERT_EQ(module.getSentPackets().size(), 5u);
-  for (size_t i = 0; i < 5; ++i) {
-    const auto& pkt = module.getSentPackets()[i];
-    EXPECT_EQ(pkt.targetIp, kServer1Ip);
-    EXPECT_EQ(pkt.port, SystemTimeModule::NTP_PORT);
-    ASSERT_EQ(pkt.data.size(), SystemTimeModule::NTP_PACKET_SIZE);
-    EXPECT_EQ(pkt.data[0], 0x23U); // LI=0, Version=4, Mode=3 (Client)
-    if (i > 0) {
-      // Originate token at bytes [40..47] must differ across samples
-      EXPECT_NE(std::memcmp(&pkt.data[40], &module.getSentPackets()[i - 1].data[40], 8), 0);
-    }
+  const auto& sent = module.getSentPackets();
+  ASSERT_EQ(sent.size(), SystemTimeModule::SAMPLES_PER_SYNC);
+  std::set<std::vector<uint8_t>> nonces;
+  for (const auto& packet : sent) {
+    ASSERT_EQ(packet.data.size(), SystemTimeModule::NTP_PACKET_SIZE);
+    EXPECT_EQ(packet.data[0], 0x23); // LI=0, VN=4, Mode=3
+    EXPECT_EQ(packet.targetIp, kServer1Ip);
+    nonces.insert(std::vector<uint8_t>(packet.data.begin() + 40, packet.data.end()));
   }
+  EXPECT_EQ(nonces.size(), sent.size());
 
-  EXPECT_FALSE(module.isUdpOpen());
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-  EXPECT_TRUE(module.isTimeValid());
-  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 16000.0, 2.0);
-
-  // Because sample 2 was symmetric (8ms up, 8ms down), the resulting wall clock must match true time within ~2 us
-  int64_t expectedWallUs = kWinter2026Us + (fakeTime.millis() - 1000UL) * 1000LL + fakeTime._subMsUs;
-  EXPECT_NEAR(static_cast<double>(fakeTime.getCurrentUs()), static_cast<double>(expectedWallUs), 5.0);
-}
-
-TEST_F(SystemTimeModuleTest, HighPrecision_RespectsSampleGapBetweenRequests) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // Start burst and send sample 0 immediately
-  module.loop(false);
-  module.loop(false);
-  ASSERT_EQ(module.getSentPackets().size(), 1u);
-
-  // Sample 0 reply arrives after 10 ms -> transitions to SEND_PACKET for sample 1
-  int64_t t2Us = kWinter2026Us;
-  fakeTime.advanceTime(10);
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(module.getSentPackets()[0].data, t2Us, t2Us + 1000));
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // Before SAMPLE_GAP_MS (80 ms), loop() must NOT send sample 1 yet
-  fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS - 1);
-  module.loop(false);
-  EXPECT_EQ(module.getSentPackets().size(), 1u);
-
-  // At SAMPLE_GAP_MS, sample 1 is sent
-  fakeTime.advanceTime(1);
-  module.loop(false);
-  EXPECT_EQ(module.getSentPackets().size(), 2u);
-}
-
-TEST_F(SystemTimeModuleTest, HighPrecision_WhenFourSamplesTimeoutAndOneSucceeds_SyncsFromSingleValidReply) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  const int64_t trueOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
-
-  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
-    if (i == 0) {
-      module.loop(false);
-      module.loop(false);
-    } else {
-      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-      module.loop(false);
-    }
-
-    if (i == 3) {
-      const auto& sent = module.getSentPackets().back();
-      int64_t t2Us = fakeTime.getCurrentUs() + trueOffsetUs + 10000;
-      fakeTime.advanceTimeUs(21000);
-      module.enqueueIncomingPacket(TestableSystemTimeModule::buildServerReply(sent.data, t2Us, t2Us + 1000));
-      module.loop(false);
-    } else {
-      fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
-      module.loop(false);
-    }
-  }
-
-  EXPECT_TRUE(module.isTimeValid());
-  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 20000.0, 2.0);
-}
-
-TEST_F(SystemTimeModuleTest, HighPrecision_FlushesStaleQueuedUdpPacketsBeforeSendingNewRequest) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // Queue garbage packets before sample 0 is sent
-  module.enqueueIncomingPacket(std::vector<uint8_t>(48, 0xAA));
-  module.enqueueIncomingPacket(std::vector<uint8_t>(12, 0xBB));
-
-  module.loop(false); // IDLE -> SEND_PACKET
-  module.loop(false); // Flushes stale packets, sends sample 0 -> WAIT_REPLY
-
-  // Now no packets should remain queued, so loop() stays in WAIT_REPLY until timeout or real reply
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
-  EXPECT_EQ(module.getSampleIndex(), 0u);
-}
-
-// ============================================================================
-// 5. Packet validation (short packet, stale token, invalid mode/stratum/t3)
-// ============================================================================
-
-TEST_F(SystemTimeModuleTest, PacketValidation_IgnoresShortStaleAndMalformedPacketsAndAcceptsSubsequentValidReply) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // Sample 0 times out; keep its request packet so we can forge a delayed stale reply during sample 1!
-  module.loop(false);
-  module.loop(false);
-  std::vector<uint8_t> sample0Req = module.getSentPackets()[0].data;
-  fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
-  module.loop(false);
-  ASSERT_EQ(module.getSampleIndex(), 1u);
-
-  // Send sample 1
-  fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-  module.loop(false);
-  std::vector<uint8_t> sample1Req = module.getSentPackets()[1].data;
-  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
-
-  // 1) Truncated packet (< 48 bytes)
-  module.enqueueIncomingPacket(std::vector<uint8_t>(20, 0x24));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 2) Delayed reply from sample 0 (mismatched originate token)
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample0Req, kWinter2026Us, kWinter2026Us + 1000));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 3) Invalid NTP mode (mode = 3 client instead of 4 server / 5 broadcast)
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 3, 2));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 4) Kiss-o'-Death stratum 0 and unsynchronized stratum 16
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 0));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 16));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 5) Server returning pre-2001 bogus timestamp (t3 < MIN_VALID_UNIX_US)
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, 5000000LL, 5001000LL, 4, 2));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 6) Unsynchronized leap indicator (LI = 3) and backward server timestamp (t3 < t2)
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 2, 3));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us + 5000, kWinter2026Us + 1000, 4, 2));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 1u);
-
-  // 7) Genuine sample 1 reply arrives before the 400 ms timeout -> accepted!
-  fakeTime.advanceTimeUs(15000);
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000, 4, 2));
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 2u);
-}
-
-TEST_F(SystemTimeModuleTest, PacketValidation_DrainsQueuedStalePacketsAndProcessesValidReplyInSingleLoop) {
-  configureHighPrecisionPrefs();
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // Sample 0 times out
-  module.loop(false);
-  module.loop(false);
-  std::vector<uint8_t> sample0Req = module.getSentPackets()[0].data;
-  fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
-  module.loop(false);
-  ASSERT_EQ(module.getSampleIndex(), 1u);
-
-  // Send sample 1
-  fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-  module.loop(false);
-  std::vector<uint8_t> sample1Req = module.getSentPackets()[1].data;
-  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
-
-  // Queue a truncated packet, a stale sample 0 reply, AND the genuine sample 1 reply together
-  fakeTime.advanceTimeUs(12000);
-  module.enqueueIncomingPacket(std::vector<uint8_t>(16, 0x24));
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample0Req, kWinter2026Us, kWinter2026Us + 1000));
-  module.enqueueIncomingPacket(
-      TestableSystemTimeModule::buildServerReply(sample1Req, kWinter2026Us, kWinter2026Us + 1000));
-
-  // A single loop() call must drain the invalid/stale packets and accept sample 1 immediately
-  module.loop(false);
-  EXPECT_EQ(module.getSampleIndex(), 2u);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
-  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 11000.0, 2.0);
-}
-
-// ============================================================================
-// 6. Server failover, retry intervals, and resetting to primary slot
-// ============================================================================
-
-TEST_F(SystemTimeModuleTest, Failover_SkipsUnresolvableAndEmptySlotsAndFallsBackWhenPrimaryServerNeverReplies) {
-  configureHighPrecisionPrefs(15);
-  setPrefString("server1", "dead.ntp.local");
-  setPrefString("server2", ""); // empty optional slot 2
-  setPrefString("server3", "backup.ntp.local");
-
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("dead.ntp.local", kServer1Ip);
-  module.setDnsMapping("backup.ntp.local", kServer3Ip);
-  module.setup(false);
-
-  // Primary server (slot 0) resolves, but all 5 packets time out
-  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
-    if (i == 0) {
-      module.loop(false);
-      module.loop(false);
-    } else {
-      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-      module.loop(false);
-    }
-    fakeTime.advanceTime(SystemTimeModule::PACKET_TIMEOUT_MS);
-    module.loop(false);
-  }
-
-  // Must automatically skip empty slot 1 and immediately start slot 2 (backup.ntp.local) in SEND_PACKET
-  EXPECT_EQ(module.getCurrentServerSlot(), 2u);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
-
-  // Complete burst on slot 2 with valid replies
-  const int64_t trueOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
-  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
-    if (i > 0) {
-      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-    }
-    module.loop(false);
-    const auto& sent = module.getSentPackets().back();
-    EXPECT_EQ(sent.targetIp, kServer3Ip);
-
-    int64_t t2Us = fakeTime.getCurrentUs() + trueOffsetUs + 9000;
-    fakeTime.advanceTimeUs(19000);
-    module.enqueueIncomingPacket(TestableSystemTimeModule::buildServerReply(sent.data, t2Us, t2Us + 1000));
-    module.loop(false);
-  }
-
-  EXPECT_TRUE(module.isTimeValid());
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-
-  // Next sync cycle (60s first-boot refinement) must start from primary slot 0 again, not stick to slot 2!
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  module.loop(false);
-  EXPECT_EQ(module.getCurrentServerSlot(), 0u);
-}
-
-TEST_F(SystemTimeModuleTest, SyncSchedule_Uses60sRefinementAfterFirstSyncThenConfiguredIntervalAfterwards) {
-  configureHighPrecisionPrefs(15); // 15 min = 900,000 ms
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  const int64_t delaysUs[5] = {5000, 5000, 5000, 5000, 5000};
-  const int64_t initialOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
-
-  // 1st sync (boot)
-  runSimulatedBurst(module, initialOffsetUs, delaysUs, delaysUs);
-  ASSERT_TRUE(module.isTimeValid());
-  module.clearSentPackets();
-
-  // Before 60s -> stays IDLE
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS - 1);
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-
-  // At 60s -> 2nd sync (first-boot refinement) triggers
-  fakeTime.advanceTime(1);
-  runSimulatedBurst(module, 0, delaysUs, delaysUs);
-  ASSERT_EQ(module.getSentPackets().size(), 5u);
-  module.clearSentPackets();
-
-  // After 2nd sync, 60s is NOT enough anymore — must wait full 15 minutes (900,000 ms)!
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS + 1000);
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-
-  fakeTime.advanceTime(15UL * 60UL * 1000UL - (SystemTimeModule::RETRY_INTERVAL_MS + 1000));
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
-}
-
-TEST_F(SystemTimeModuleTest, Failover_WhenAllDnsLookupsFail_RetriesAfter60Seconds) {
-  configureHighPrecisionPrefs(15);
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  // No DNS mapping registered -> DNS fails
-  module.setup(false);
-
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-  EXPECT_FALSE(module.isTimeValid());
-
-  // Register DNS and verify retry happens at 60s
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS - 1);
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-
-  fakeTime.advanceTime(1);
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
-}
-
-TEST_F(SystemTimeModuleTest, DnsResolution_ReResolvesHostOnEachSyncCycleAndFollowsPoolRotation) {
-  configureHighPrecisionPrefs(15);
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
-  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
-  EXPECT_EQ(module.getResolveCallCount(), 1);
-
-  // DNS pool rotates to another server within normal RTT range (30ms RTT <= 2*10ms + 20ms)
-  module.setDnsMapping("pool.ntp.org", kServer2Ip);
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  module.clearSentPackets();
-  const int64_t nextHalfRtt[5] = {15000, 15000, 15000, 15000, 15000};
-  int64_t offsetBefore = fakeTime._wallOffsetUs;
-  runSimulatedBurst(module, 3000, nextHalfRtt, nextHalfRtt);
-
-  EXPECT_EQ(module.getResolveCallCount(), 2);
-  ASSERT_EQ(module.getSentPackets().size(), 5u);
-  for (const auto& sent : module.getSentPackets()) {
-    EXPECT_EQ(sent.targetIp, kServer2Ip);
-  }
-  EXPECT_NEAR(static_cast<double>(module.getBestRttUs()), 30000.0, 2.0);
-  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - offsetBefore), 3000.0, 5.0);
-}
-
-TEST_F(SystemTimeModuleTest, OutlierFilter_SkipsTransientHighRttSpikeAndRetriesIn60Seconds) {
-  configureHighPrecisionPrefs(15);
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // 1st sync (cold boot): 10 ms RTT -> establishes baseline = 10 ms
-  const int64_t cleanHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
-  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), cleanHalfRtt, cleanHalfRtt);
-  ASSERT_TRUE(module.isTimeValid());
-  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 10000.0, 2.0);
-  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
-
-  // 2nd sync (60s refinement): 10 ms RTT, offset = -2 ms -> updates telemetry rtt & td
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  runSimulatedBurst(module, -2000, cleanHalfRtt, cleanHalfRtt);
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs), kOffsetPrecisionUs);
   ASSERT_TRUE(module.hasLastSyncRtt());
-  ASSERT_TRUE(module.hasLastSyncOffset());
-  int64_t lastRttBefore = module.getLastSyncRttUs();
-  int64_t lastOffsetBefore = module.getLastSyncOffsetUs();
-  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
-
-  // 3rd sync (15 min later): asymmetric 100 ms RTT spike (10ms up, 90ms down -> ~40ms bogus offset)
-  // Threshold is 2 * 10ms + 20ms = 40ms -> must be skipped without touching the clock!
-  fakeTime.advanceTime(15UL * 60UL * 1000UL);
-  const int64_t spikeUp[5] = {10000, 10000, 10000, 10000, 10000};
-  const int64_t spikeDown[5] = {90000, 90000, 90000, 90000, 90000};
-  runSimulatedBurst(module, 0, spikeUp, spikeDown);
-
-  EXPECT_EQ(module.getConsecutiveRttSkips(), 1u);
-  EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
-  EXPECT_EQ(module.getLastSyncRttUs(), lastRttBefore);
-  EXPECT_EQ(module.getLastSyncOffsetUs(), lastOffsetBefore);
-
-  // Next sync must be scheduled in 60s (RETRY_INTERVAL_MS), not 15 minutes
-  unsigned long nextSyncMs = 0;
-  ASSERT_TRUE(module.getNextSyncInMs(nextSyncMs));
-  EXPECT_EQ(nextSyncMs, SystemTimeModule::RETRY_INTERVAL_MS);
-
-  // 60s later: clean 10 ms RTT with real +4 ms drift -> accepted, skips reset to 0
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  runSimulatedBurst(module, 4000, cleanHalfRtt, cleanHalfRtt);
-
-  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
-  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - wallOffsetBefore), 4000.0, 5.0);
-  EXPECT_NEAR(static_cast<double>(module.getLastSyncOffsetUs()), 4000.0, 5.0);
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncRttUs()), 4000.0, kOffsetPrecisionUs);
+  EXPECT_FALSE(module.isSocketOpen());
 }
 
-TEST_F(SystemTimeModuleTest, OutlierFilter_AdaptsToPermanentlyHigherRttAfterMaxConsecutiveSkips) {
-  configureHighPrecisionPrefs(15);
+TEST_F(SystemTimeModuleTest, HighPrecision_WaitsSampleGapBetweenRequests) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  setupHighPrecision(module);
+
+  module.runSyncIteration();
+
+  const auto& sent = module.getSentPackets();
+  ASSERT_EQ(sent.size(), SystemTimeModule::SAMPLES_PER_SYNC);
+  for (size_t i = 1; i < sent.size(); ++i) {
+    EXPECT_GE(sent[i].t1Us - sent[i - 1].t1Us, static_cast<int64_t>(SystemTimeModule::SAMPLE_GAP_MS) * 1000LL);
+  }
+}
+
+TEST_F(SystemTimeModuleTest, HighPrecision_WhenFourSamplesTimeOutAndOneSucceeds_SyncsFromSingleReply) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+
+  module.enqueueExchanges(Exchange::noReply(), 3);
+  module.enqueueExchange(Exchange::reply(3000, 3000));
+  module.enqueueExchange(Exchange::noReply());
+
+  module.runSyncIteration();
+
+  EXPECT_EQ(module.getSentPackets().size(), SystemTimeModule::SAMPLES_PER_SYNC);
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs), kOffsetPrecisionUs);
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncRttUs()), 6000.0, kOffsetPrecisionUs);
+}
+
+TEST_F(SystemTimeModuleTest, HighPrecision_OffsetIsIndependentOfSystemTimeChanges) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  module.runSyncIteration();
+  int64_t offsetUs = getOffsetOrFail(module);
+
+  // Built-in SNTP steps the system clock (e.g. 300 ms off on a noisy device): the high precision offset is unaffected
+  fakeTime.setCurrentUs(kServerOffsetUs + fakeTime.monotonicUs() + 300000);
+  fakeTime.advanceTime(5000);
+
+  EXPECT_EQ(getOffsetOrFail(module), offsetUs);
+  EXPECT_NEAR(static_cast<double>(fakeTime.monotonicUs() + offsetUs),
+              static_cast<double>(fakeTime.monotonicUs() + kServerOffsetUs),
+              kOffsetPrecisionUs);
+}
+
+// ============================================================================
+// 5. Packet validation
+// ============================================================================
+
+TEST_F(SystemTimeModuleTest, PacketValidation_SkipsShortAndStalePacketsWithinTheSameSample) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  module.setDefaultExchange(Exchange::noReply());
+
+  std::vector<uint8_t> unrelatedRequest(SystemTimeModule::NTP_PACKET_SIZE, 0xAB);
+  module.enqueueExchange(Exchange::raw(std::vector<uint8_t>(20, 0x24)));
+  module.enqueueExchange(Exchange::raw(
+      TestableSystemTimeModule::buildServerReply(unrelatedRequest, kServerOffsetUs, kServerOffsetUs + 100)));
+  module.enqueueExchange(Exchange::reply(2500, 2500));
+
+  module.runSyncIteration();
+
+  EXPECT_EQ(module.getSentPackets().size(), SystemTimeModule::SAMPLES_PER_SYNC);
+  ASSERT_TRUE(module.getFilter().hasModel());
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs), kOffsetPrecisionUs);
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncRttUs()), 5000.0, kOffsetPrecisionUs);
+}
+
+TEST_F(SystemTimeModuleTest, PacketValidation_RejectsNonServerModeKissOfDeathAndUnsynchronizedReplies) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  module.setDefaultExchange(Exchange::noReply());
+
+  Exchange broadcastMode = Exchange::reply(1000, 1000);
+  broadcastMode.mode = 5;
+  Exchange kissOfDeath = Exchange::reply(1000, 1000);
+  kissOfDeath.stratum = 0;
+  Exchange unsynchronized = Exchange::reply(1000, 1000);
+  unsynchronized.li = 3;
+  Exchange invalidStratum = Exchange::reply(1000, 1000);
+  invalidStratum.stratum = 16;
+
+  module.enqueueExchange(broadcastMode);
+  module.enqueueExchange(kissOfDeath);
+  module.enqueueExchange(unsynchronized);
+  module.enqueueExchange(invalidStratum);
+  module.enqueueExchange(Exchange::reply(4000, 4000)); // the only valid one
+
+  module.runSyncIteration();
+
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncRttUs()), 8000.0, kOffsetPrecisionUs);
+}
+
+// ============================================================================
+// 6. Server failover and schedule
+// ============================================================================
+
+TEST_F(SystemTimeModuleTest, Failover_SkipsUnresolvableAndSilentServersAndSyncsFromNextServer) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  setPrefString("server1", "unresolvable.example.com");
+  setPrefString("server2", "silent.example.com");
+  setPrefString("server3", "ntp3.example.com");
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("silent.example.com", kServer2Ip);
+  module.setDnsMapping("ntp3.example.com", kServer3Ip);
+  module.setServerOffsetUs(kServerOffsetUs);
+  module.setDefaultExchange(Exchange::reply(2000, 2000));
   module.setup(false);
 
-  // Initial sync with 10 ms RTT
-  const int64_t fastHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
-  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), fastHalfRtt, fastHalfRtt);
-  ASSERT_TRUE(module.isTimeValid());
+  module.enqueueExchanges(Exchange::noReply(), SystemTimeModule::SAMPLES_PER_SYNC); // server2 silent
 
-  // Network permanently moves to 120 ms RTT (> 2 * 10ms + 20ms = 40ms)
-  const int64_t slowHalfRtt[5] = {60000, 60000, 60000, 60000, 60000};
-  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
+  module.runSyncIteration();
 
-  for (uint8_t skip = 1; skip <= SystemTimeModule::MAX_CONSECUTIVE_RTT_SKIPS; ++skip) {
-    fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-    runSimulatedBurst(module, 5000, slowHalfRtt, slowHalfRtt);
-    EXPECT_EQ(module.getConsecutiveRttSkips(), skip);
-    EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
+  const auto& sent = module.getSentPackets();
+  ASSERT_EQ(sent.size(), 2U * SystemTimeModule::SAMPLES_PER_SYNC);
+  EXPECT_EQ(sent.front().targetIp, kServer2Ip);
+  EXPECT_EQ(sent.back().targetIp, kServer3Ip);
+  EXPECT_EQ(module.getLastSyncServerIp(), kServer3Ip);
+  EXPECT_STREQ(module.getLastSyncServerHost(), "ntp3.example.com");
+}
+
+TEST_F(SystemTimeModuleTest, Failover_WhenNoServerReplies_RetriesFastThenBacksOff) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setDefaultExchange(Exchange::noReply());
+  module.setup(false);
+
+  for (uint8_t i = 0; i < SystemTimeModule::MAX_FAST_FAILURE_RETRIES; ++i) {
+    EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAILURE_RETRY_MS) << "i=" << int(i);
+  }
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAILURE_BACKOFF_MS);
+
+  int64_t offsetUs = 0;
+  EXPECT_FALSE(module.getEpochOffsetUs(offsetUs));
+  EXPECT_FALSE(module.hasLastSyncRtt());
+}
+
+TEST_F(SystemTimeModuleTest, Failover_WhenSocketCannotBeOpened_ReportsFailure) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  module.setOpenSocketResult(false);
+
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAILURE_RETRY_MS);
+  EXPECT_TRUE(module.getSentPackets().empty());
+}
+
+TEST_F(SystemTimeModuleTest, Schedule_UsesFastIntervalForFirstAcceptedSyncsThenNormalInterval) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+
+  for (uint8_t i = 1; i < SystemTimeModule::FAST_SYNC_ACCEPT_COUNT; ++i) {
+    EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAST_SYNC_INTERVAL_MS) << "i=" << int(i);
+    fakeTime.advanceTime(SystemTimeModule::FAST_SYNC_INTERVAL_MS);
+  }
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::SYNC_INTERVAL_MS);
+  fakeTime.advanceTime(SystemTimeModule::SYNC_INTERVAL_MS);
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::SYNC_INTERVAL_MS);
+}
+
+TEST_F(SystemTimeModuleTest, Schedule_RejectedBurstKeepsOffsetAndRetriesWithFastInterval) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  for (uint8_t i = 0; i < SystemTimeModule::FAST_SYNC_ACCEPT_COUNT; ++i) {
+    module.runSyncIteration();
+    fakeTime.advanceTime(SystemTimeModule::FAST_SYNC_INTERVAL_MS);
+  }
+  int64_t offsetBeforeUs = getOffsetOrFail(module);
+
+  // Noisy period: every sample has a large one-way (downlink) delay -> offset error up to -100 ms
+  module.enqueueExchanges(Exchange::reply(2000, 200000), SystemTimeModule::SAMPLES_PER_SYNC);
+
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAST_SYNC_INTERVAL_MS);
+  EXPECT_EQ(getOffsetOrFail(module), offsetBeforeUs);
+  EXPECT_NEAR(static_cast<double>(module.getLastSyncRttUs()), 202000.0, kOffsetPrecisionUs); // reported even if rejected
+}
+
+TEST_F(SystemTimeModuleTest, Outage_AfterReconnectHigherRttPathIsAcceptedImmediately) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
+  setupHighPrecision(module);
+  for (uint8_t i = 0; i < SystemTimeModule::FAST_SYNC_ACCEPT_COUNT; ++i) {
+    module.runSyncIteration();
+    fakeTime.advanceTime(SystemTimeModule::FAST_SYNC_INTERVAL_MS);
   }
 
-  // On the attempt after MAX_CONSECUTIVE_RTT_SKIPS, it must accept and adapt the baseline
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  runSimulatedBurst(module, 5000, slowHalfRtt, slowHalfRtt);
+  // Wi-Fi outage: two failed bursts
+  module.setDefaultExchange(Exchange::noReply());
+  module.runSyncIteration();
+  module.runSyncIteration();
 
-  EXPECT_EQ(module.getConsecutiveRttSkips(), 0u);
-  EXPECT_NEAR(static_cast<double>(fakeTime._wallOffsetUs - wallOffsetBefore), 5000.0, 5.0);
-  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 120000.0, 2.0);
+  // Reconnected through a farther AP: symmetric 15 ms + 15 ms and the clock drifted 2 ms meanwhile
+  module.setServerOffsetUs(kServerOffsetUs + 2000);
+  module.setDefaultExchange(Exchange::reply(15000, 15000));
+  module.runSyncIteration();
+
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs + 2000), kOffsetPrecisionUs);
 }
 
-TEST_F(SystemTimeModuleTest, OutlierFilter_ColdBootAcceptsHighRttAndRefinementQuicklyLowersBaseline) {
-  configureHighPrecisionPrefs(15);
+TEST_F(SystemTimeModuleTest, ServerChange_StartsFromScratchWithTheNewServerTime) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
+  setPrefString("server1", "ntp1.example.com");
+  setPrefString("server2", "ntp2.example.com");
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  module.setDnsMapping("ntp1.example.com", kServer1Ip);
+  module.setDnsMapping("ntp2.example.com", kServer2Ip);
+  module.setServerOffsetUs(kServerOffsetUs);
+  module.setDefaultExchange(Exchange::reply(2000, 2000));
   module.setup(false);
+  module.runSyncIteration();
 
-  // Cold boot happens during a noisy 100 ms RTT burst -> must still accept to leave 1970
-  const int64_t noisyHalfRtt[5] = {50000, 50000, 50000, 50000, 50000};
-  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), noisyHalfRtt, noisyHalfRtt);
-  ASSERT_TRUE(module.isTimeValid());
-  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 100000.0, 2.0);
+  // Server1 goes silent, server2's time differs by 80 ms
+  module.enqueueExchanges(Exchange::noReply(), SystemTimeModule::SAMPLES_PER_SYNC);
+  module.setServerOffsetUs(kServerOffsetUs + 80000);
+  EXPECT_EQ(module.runSyncIteration(), SystemTimeModule::FAST_SYNC_INTERVAL_MS);
 
-  // 60s refinement has clean 10 ms RTT -> baseline drops quickly to (100 + 3*10)/4 = 32.5 ms
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  const int64_t cleanHalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
-  runSimulatedBurst(module, 0, cleanHalfRtt, cleanHalfRtt);
-  EXPECT_NEAR(static_cast<double>(module.getBaselineRttUs()), 32500.0, 5.0);
-
-  // Next 15-min sync with a 100 ms spike (> 2*32.5 + 20 = 85 ms) is now caught and skipped!
-  fakeTime.advanceTime(15UL * 60UL * 1000UL);
-  int64_t wallOffsetBefore = fakeTime._wallOffsetUs;
-  runSimulatedBurst(module, 25000, noisyHalfRtt, noisyHalfRtt);
-  EXPECT_EQ(module.getConsecutiveRttSkips(), 1u);
-  EXPECT_EQ(fakeTime._wallOffsetUs, wallOffsetBefore);
+  EXPECT_EQ(module.getLastSyncServerIp(), kServer2Ip);
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs + 80000), kOffsetPrecisionUs);
 }
 
 // ============================================================================
-// 7. Mid-burst Wi-Fi disconnect and SystemTimeStatusCollector / TimeZone offset
+// 7. SyncClock offset source
 // ============================================================================
 
-TEST_F(SystemTimeModuleTest, NetworkDisconnect_MidBurstAbortsUdpAndImmediatelyResumesWhenReconnectedBeforeFirstSync) {
-  configureHighPrecisionPrefs(15);
+TEST_F(SystemTimeModuleTest, EpochOffset_FallsBackToSystemTimeUntilHighPrecisionSyncIsValid) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
+  setupHighPrecision(module);
+
+  int64_t offsetUs = 0;
+  EXPECT_FALSE(module.getEpochOffsetUs(offsetUs)); // no time at all
+
+  // Built-in SNTP set the system time 300 ms off
+  fakeTime.setCurrentUs(fakeTime.monotonicUs() + kServerOffsetUs + 300000);
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs + 300000), 1.0);
+
+  module.runSyncIteration();
+  EXPECT_NEAR(static_cast<double>(getOffsetOrFail(module)), static_cast<double>(kServerOffsetUs), kOffsetPrecisionUs);
+}
+
+TEST_F(SystemTimeModuleTest, EpochOffset_BuiltinModeUsesSystemTime) {
+  configureMode(NtpSyncMode::BUILTIN);
+  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
   module.setup(false);
 
-  module.loop(false);
-  module.loop(false);
-  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
-  ASSERT_TRUE(module.isUdpOpen());
-
-  // Wi-Fi drops mid-burst
-  module.setNetworkConnected(false);
-  module.loop(false);
-
-  EXPECT_FALSE(module.isUdpOpen());
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::IDLE);
-  EXPECT_FALSE(module.isTimeValid());
-
-  // Wi-Fi reconnects 5 seconds later -> must start syncing immediately without waiting 15 minutes
-  fakeTime.advanceTime(5000);
-  module.setNetworkConnected(true);
-  module.loop(false);
-  EXPECT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::SEND_PACKET);
+  fakeTime.setCurrentUs(kWinter2026Us);
+  EXPECT_EQ(getOffsetOrFail(module), kWinter2026Us - fakeTime.monotonicUs());
 }
+
+// ============================================================================
+// 8. Status, telemetry and sync info
+// ============================================================================
 
 TEST_F(SystemTimeModuleTest, StatusCollectorAndTimezone_ReportsUnixMsAndWinterSummerCetOffsets) {
-  configureHighPrecisionPrefs(15);
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   setPrefString("tz", "CET-1CEST,M3.5.0/2,M10.5.0/3");
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
   SystemTimeStatusCollector collector(module);
@@ -755,8 +523,7 @@ TEST_F(SystemTimeModuleTest, StatusCollectorAndTimezone_ReportsUnixMsAndWinterSu
 
   JsonDocument winterDoc;
   collector.getStatus(winterDoc);
-  EXPECT_EQ(winterDoc["system"]["unixTimestamp"].as<uint64_t>(),
-            static_cast<uint64_t>((kWinter2026Us + 456000LL) / 1000LL));
+  EXPECT_EQ(winterDoc["system"]["unixTimestamp"].as<uint64_t>(), static_cast<uint64_t>((kWinter2026Us + 456000LL) / 1000LL));
   EXPECT_EQ(winterDoc["system"]["timeZoneOffset"].as<int>(), 3600);
 
   // Summer timestamp (July -> CEST = 7200s)
@@ -767,7 +534,7 @@ TEST_F(SystemTimeModuleTest, StatusCollectorAndTimezone_ReportsUnixMsAndWinterSu
 }
 
 TEST_F(SystemTimeModuleTest, TelemetryCollector_OmitsRttAndTdBeforeSyncAndInBuiltinMode) {
-  configureHighPrecisionPrefs(15);
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule hpModule(mockPreferences, fakeTime, mockLogger);
   SystemTimeTelemetryCollector hpCollector(hpModule);
   hpModule.setup(false);
@@ -777,18 +544,12 @@ TEST_F(SystemTimeModuleTest, TelemetryCollector_OmitsRttAndTdBeforeSyncAndInBuil
   std::string hpJson;
   serializeJson(hpDoc, hpJson);
   EXPECT_EQ(hpJson, "null");
-  EXPECT_FALSE(hpModule.hasLastSyncRtt());
-  EXPECT_FALSE(hpModule.hasLastSyncOffset());
 
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  configureMode(NtpSyncMode::BUILTIN);
   TestableSystemTimeModule builtinModule(mockPreferences, fakeTime, mockLogger);
   SystemTimeTelemetryCollector builtinCollector(builtinModule);
   builtinModule.setup(false);
-  fakeTime.setCurrentUs(kWinter2026Us);
-  fakeTime.advanceTime(SystemTimeModule::BUILTIN_CHECK_INTERVAL_MS + 10);
-  builtinModule.loop(false);
-  ASSERT_TRUE(builtinModule.isTimeValid());
+  builtinModule.notifyBuiltinSync(kWinter2026Us);
 
   JsonDocument builtinDoc;
   builtinCollector.getTelemetry(builtinDoc);
@@ -797,135 +558,67 @@ TEST_F(SystemTimeModuleTest, TelemetryCollector_OmitsRttAndTdBeforeSyncAndInBuil
   EXPECT_EQ(builtinJson, "null");
 }
 
-TEST_F(SystemTimeModuleTest, TelemetryCollector_ColdBootReportsRttFirstThenRttAndTdWithTwoDecimals) {
-  configureHighPrecisionPrefs(15);
+TEST_F(SystemTimeModuleTest, TelemetryCollector_ReportsRttAfterFirstSyncThenRttAndOffsetChangeWithTwoDecimals) {
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
   SystemTimeTelemetryCollector collector(module);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
+  setupHighPrecision(module);
 
-  // Sync 1 from cold boot (clock at 1970): RTT = 16.50 ms, offset is ~56 years -> report rtt, omit td
-  const int64_t sync1HalfRtt[5] = {8250, 8250, 8250, 8250, 8250};
-  runSimulatedBurst(module, kWinter2026Us - fakeTime.getCurrentUs(), sync1HalfRtt, sync1HalfRtt);
+  module.runSyncIteration();
+  JsonDocument firstDoc;
+  collector.getTelemetry(firstDoc);
+  std::string firstJson;
+  serializeJson(firstDoc, firstJson);
+  EXPECT_EQ(firstJson, "{\"rtt\":4.00}");
 
-  JsonDocument doc1;
-  collector.getTelemetry(doc1);
-  std::string json1;
-  serializeJson(doc1, json1);
-  EXPECT_EQ(json1, "{\"rtt\":16.50}");
-  EXPECT_TRUE(module.hasLastSyncRtt());
-  EXPECT_FALSE(module.hasLastSyncOffset());
+  // Clock drifted 1.234 ms until the next sync
+  fakeTime.advanceTime(SystemTimeModule::FAST_SYNC_INTERVAL_MS);
+  module.setServerOffsetUs(kServerOffsetUs + 1234);
+  module.setDefaultExchange(Exchange::reply(2600, 2600));
+  module.runSyncIteration();
 
-  // Sync 2 (60s refinement, clock already valid): RTT = 21.50 ms, offset = -23.05 ms -> both reported
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  const int64_t sync2HalfRtt[5] = {10750, 10750, 10750, 10750, 10750};
-  runSimulatedBurst(module, -23050, sync2HalfRtt, sync2HalfRtt);
-
-  JsonDocument doc2;
-  collector.getTelemetry(doc2);
-  std::string json2;
-  serializeJson(doc2, json2);
-  EXPECT_EQ(json2, "{\"rtt\":21.50,\"td\":-23.05}");
-
-  // Mid-burst (next sync started, no reply yet): telemetry keeps the last completed sync values
-  fakeTime.advanceTime(15UL * 60UL * 1000UL);
-  module.loop(false);
-  module.loop(false);
-  ASSERT_EQ(module.getSyncState(), TestableSystemTimeModule::SyncState::WAIT_REPLY);
-
-  JsonDocument docMidBurst;
-  collector.getTelemetry(docMidBurst);
-  std::string jsonMidBurst;
-  serializeJson(docMidBurst, jsonMidBurst);
-  EXPECT_EQ(jsonMidBurst, "{\"rtt\":21.50,\"td\":-23.05}");
-}
-
-TEST_F(SystemTimeModuleTest, TelemetryCollector_WarmRebootReportsBothRttAndTdImmediatelyAndNormalizesNegativeZero) {
-  configureHighPrecisionPrefs(15);
-  fakeTime.setCurrentUs(kWinter2026Us);
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  SystemTimeTelemetryCollector collector(module);
-  module.setDnsMapping("pool.ntp.org", kServer1Ip);
-  module.setup(false);
-
-  // Sync 1 on warm reboot (clock already valid): RTT = 18.64 ms, offset = -6.89 ms
-  const int64_t sync1HalfRtt[5] = {9320, 9320, 9320, 9320, 9320};
-  runSimulatedBurst(module, -6890, sync1HalfRtt, sync1HalfRtt);
-
-  JsonDocument doc1;
-  collector.getTelemetry(doc1);
-  std::string json1;
-  serializeJson(doc1, json1);
-  EXPECT_EQ(json1, "{\"rtt\":18.64,\"td\":-6.89}");
-
-  // Sync 2 with tiny negative offset (-2 us = -0.002 ms): must format as 0.00, not -0.00
-  fakeTime.advanceTime(SystemTimeModule::RETRY_INTERVAL_MS);
-  const int64_t sync2HalfRtt[5] = {5000, 5000, 5000, 5000, 5000};
-  runSimulatedBurst(module, -2, sync2HalfRtt, sync2HalfRtt);
-
-  JsonDocument doc2;
-  collector.getTelemetry(doc2);
-  std::string json2;
-  serializeJson(doc2, json2);
-  EXPECT_EQ(json2, "{\"rtt\":10.00,\"td\":0.00}");
+  JsonDocument secondDoc;
+  collector.getTelemetry(secondDoc);
+  std::string secondJson;
+  serializeJson(secondDoc, secondJson);
+  EXPECT_EQ(secondJson, "{\"rtt\":5.20,\"td\":1.23}");
 }
 
 TEST_F(SystemTimeModuleTest, SyncInfo_HighPrecisionTracksLastSuccessServerAndNextSyncCountdown) {
-  configureHighPrecisionPrefs(15);
-  setPrefString("server1", "dead.ntp.local");
-  setPrefString("server2", "backup.ntp.local");
-
+  configureMode(NtpSyncMode::HIGH_PRECISION);
   TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setDnsMapping("backup.ntp.local", kServer2Ip);
-  module.setup(false);
+  setupHighPrecision(module);
 
-  EXPECT_EQ(module.getSyncMode(), NtpSyncMode::HIGH_PRECISION);
+  unsigned long nextSyncMs = 12345;
   EXPECT_FALSE(module.hasLastSuccessSync());
   EXPECT_FALSE(module.hasLastSyncServer());
   EXPECT_FALSE(module.isSyncInProgress());
-
-  // Before initial sync, next sync countdown is 0 ms
-  unsigned long nextSyncMs = 12345;
   EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
   EXPECT_EQ(nextSyncMs, 0UL);
 
-  // Start burst -> sync in progress, getNextSyncInMs returns false
-  module.loop(false);
-  module.loop(false);
-  EXPECT_TRUE(module.isSyncInProgress());
-  EXPECT_FALSE(module.getNextSyncInMs(nextSyncMs));
+  // Built-in SNTP notifications do not override the high precision sync status
+  module.notifyBuiltinSync(kSummer2026Us);
+  EXPECT_FALSE(module.hasLastSuccessSync());
 
-  // Complete remaining 4 samples on fallback slot 1 (backup.ntp.local)
-  const int64_t trueOffsetUs = kWinter2026Us - fakeTime.getCurrentUs();
-  for (uint8_t i = 0; i < SystemTimeModule::SAMPLES_PER_SYNC; ++i) {
-    if (i > 0) {
-      fakeTime.advanceTime(SystemTimeModule::SAMPLE_GAP_MS);
-      module.loop(false);
-    }
-    const auto& sent = module.getSentPackets().back();
-    int64_t t2Us = fakeTime.getCurrentUs() + trueOffsetUs + 5000;
-    fakeTime.advanceTimeUs(11000);
-    module.enqueueIncomingPacket(TestableSystemTimeModule::buildServerReply(sent.data, t2Us, t2Us + 1000));
-    module.loop(false);
-  }
+  int64_t burstStartUs = fakeTime.monotonicUs();
+  module.runSyncIteration();
 
-  EXPECT_FALSE(module.isSyncInProgress());
+  // Last success time = server time at the reply of the best sample, within the burst
   EXPECT_TRUE(module.hasLastSuccessSync());
-  EXPECT_NEAR(static_cast<double>(module.getLastSuccessSyncUs()), static_cast<double>(fakeTime.getCurrentUs()), 5.0);
+  EXPECT_GT(module.getLastSuccessSyncUs(), burstStartUs + kServerOffsetUs);
+  EXPECT_LE(module.getLastSuccessSyncUs(), fakeTime.monotonicUs() + kServerOffsetUs + 2);
   EXPECT_TRUE(module.hasLastSyncServer());
-  EXPECT_EQ(module.getLastSyncServerIp(), kServer2Ip);
-  ASSERT_NE(module.getLastSyncServerHost(), nullptr);
-  EXPECT_STREQ(module.getLastSyncServerHost(), "backup.ntp.local");
+  EXPECT_EQ(module.getLastSyncServerIp(), kServer1Ip);
+  EXPECT_STREQ(module.getLastSyncServerHost(), "pool.ntp.org");
+  EXPECT_FALSE(module.isSyncInProgress());
 
-  // 20s after first sync (60s refinement interval) -> 40s remaining
-  fakeTime.advanceTime(20000);
+  fakeTime.advanceTime(4000);
   EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
-  EXPECT_EQ(nextSyncMs, 40000UL);
+  EXPECT_EQ(nextSyncMs, SystemTimeModule::FAST_SYNC_INTERVAL_MS - 4000UL);
 }
 
 TEST_F(SystemTimeModuleTest, SyncInfo_BuiltinModeTracksLastAndNextSyncFromCallbackAndDisablesInApMode) {
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
+  configureMode(NtpSyncMode::BUILTIN);
   ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(15));
 
   TestableSystemTimeModule apModule(mockPreferences, fakeTime, mockLogger);
@@ -938,6 +631,7 @@ TEST_F(SystemTimeModuleTest, SyncInfo_BuiltinModeTracksLastAndNextSyncFromCallba
   EXPECT_EQ(module.getSyncMode(), NtpSyncMode::BUILTIN);
   EXPECT_FALSE(module.hasLastSuccessSync());
   EXPECT_FALSE(module.getNextSyncInMs(nextSyncMs));
+  EXPECT_FALSE(module.isSyncInProgress());
 
   // Simulate ESP-IDF SNTP sync notification callback
   module.notifyBuiltinSync(kWinter2026Us);
@@ -949,16 +643,4 @@ TEST_F(SystemTimeModuleTest, SyncInfo_BuiltinModeTracksLastAndNextSyncFromCallba
   fakeTime.advanceTime(5UL * 60UL * 1000UL);
   EXPECT_TRUE(module.getNextSyncInMs(nextSyncMs));
   EXPECT_EQ(nextSyncMs, 10UL * 60UL * 1000UL);
-}
-
-TEST_F(SystemTimeModuleTest, Setup_ZeroSyncIntervalInPreferences_FallsBackToDefault15Minutes) {
-  ON_CALL(mockPreferences, getUChar(StrEq("syncMode"), _))
-      .WillByDefault(Return(static_cast<uint8_t>(NtpSyncMode::BUILTIN)));
-  ON_CALL(mockPreferences, getUInt(StrEq("syncInt"), _)).WillByDefault(Return(0));
-
-  TestableSystemTimeModule module(mockPreferences, fakeTime, mockLogger);
-  module.setup(false);
-
-  ASSERT_EQ(module.getBuiltinNtpCalls().size(), 1u);
-  EXPECT_EQ(module.getBuiltinNtpCalls()[0].syncIntervalMs, 15U * 60U * 1000U);
 }

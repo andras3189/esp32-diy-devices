@@ -416,6 +416,60 @@ TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_WaitsUntilStartTimeBeforeD
   EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
+TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_UsesSyncClockOffsetInsteadOfSystemTime) {
+  class FixedSyncClock : public SyncClock {
+  public:
+    int64_t offsetUs = 0;
+    bool getEpochOffsetUs(int64_t& outOffsetUs) const override {
+      outOffsetUs = offsetUs;
+      return true;
+    }
+  };
+
+  constexpr unsigned long kNow = 1000;
+  constexpr unsigned long kWaitMs = 500;
+  constexpr unsigned long kAdvancePerIteration = 100;
+  constexpr size_t kDataSize = 1000;
+
+  fakeTime.setTime(kNow);
+  // System time (built-in SNTP) is 300 ms ahead; the synchronized epoch equals the monotonic time
+  fakeTime.setCurrentUs(fakeTime.monotonicUs() + 300000);
+  FixedSyncClock syncClock;
+
+  bool decodeCalled = false;
+  unsigned long timeAtFirstDecode = 0;
+  EXPECT_CALL(mockDecoder, decode(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+      .WillRepeatedly([&](const uint8_t* in, size_t inSize, uint8_t* pcmOut, size_t pcmMaxSize) {
+        if (!decodeCalled) {
+          decodeCalled = true;
+          timeAtFirstDecode = fakeTime.millis();
+        }
+        return decodePassthroughStereo(in, inSize, pcmOut, pcmMaxSize);
+      });
+
+  TestableStandardAudioModule module(config, mockOutput, mockSampleProcessor, mockPreferences, fakeTime, mockLogger);
+  module.setSyncClock(&syncClock);
+  module.addDecoder(mockDecoder);
+  module.setup();
+  module.playHost("http://stream.example.com/live.mp3", 0, kNow + kWaitMs);
+  module.loop();
+
+  std::vector<uint8_t> data(kDataSize, 0x33);
+  module.ringBuffer().write(data.data(), data.size(), 100);
+  module.setBufferWriteState(BufferState::STOPPED);
+
+  size_t waitIterations = 0;
+  module.setOnPlayStartTimeWaitLoop([&](size_t) {
+    fakeTime.advanceTime(kAdvancePerIteration);
+    waitIterations++;
+  });
+
+  module.runAudioIteration();
+
+  EXPECT_EQ(waitIterations, kWaitMs / kAdvancePerIteration);
+  EXPECT_EQ(timeAtFirstDecode, kNow + kWaitMs);
+}
+
 TEST_P(StandardAudioModulePlayTest, PlayStartTimeWait_SkippedWhenStartTimeAlreadyPassed) {
   constexpr unsigned long kNow = 1000;
   constexpr size_t kDataSize = 1000;

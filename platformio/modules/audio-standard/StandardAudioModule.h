@@ -15,6 +15,7 @@
 #include "preferences/PreferencesStorage.h"
 #include "ringBuffer/RingBuffer.h"
 #include "sampleProcessor/AudioSampleProcessor.h"
+#include "time/SyncClock.h"
 #include "time/TimeProvider.h"
 
 class StandardAudioModule : public AudioModule {
@@ -29,6 +30,10 @@ public:
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
+  // Optional: time reference for playStartTime. Without it the system time is used.
+  void setSyncClock(const SyncClock* syncClock) {
+    _syncClock = syncClock;
+  }
   void playFile(const char* path, int sinkIndex, uint64_t playStartTime = 0) override;
   void playHost(const char* url, int sinkIndex, uint64_t playStartTime = 0) override;
   void pause() override;
@@ -143,6 +148,7 @@ private:
   AudioSampleProcessor& _sampleProcessor;
   PreferencesStorage& _preferences;
   TimeProvider& _timeProvider;
+  const SyncClock* _syncClock = nullptr;
   volatile AudioTaskState _playState = AudioTaskState::STOPPED;
   volatile DownloadTaskState _downloadState = DownloadTaskState::STOPPED;
   volatile BufferState _bufferWriteState = BufferState::STOPPED;
@@ -171,6 +177,8 @@ private:
   const size_t MAX_PLAY_ZERO_READ = 2048;
   const uint8_t MAX_VOLUME = 100;
   static constexpr uint64_t MAX_PLAY_WAIT_TIME_MS = 15000ULL;
+  static constexpr int64_t PLAY_WAIT_COARSE_THRESHOLD_US = 15000; // above: 10 ms sleeps
+  static constexpr int64_t PLAY_WAIT_SPIN_THRESHOLD_US = 2000;    // below: busy wait
 
   unsigned long lastPlayCheckLoopMillis = 0;
   static constexpr unsigned long PLAY_CHECK_LOOP_INTERVAL_MS = 100;
@@ -216,6 +224,7 @@ private:
   void playNext();
   size_t calculatePrebufferSize() const;
   size_t calculateMaxFade(uint32_t sampleRate, uint8_t channels) const;
+  void waitForPlayStartTime(uint64_t playStartMs);
   void playAudio(AudioDecoder& decoder);
   size_t readRingBuffer(int maxBytesToRead, uint8_t* target);
 

@@ -1,17 +1,19 @@
 #pragma once
 
-#include <algorithm>
 #include <cstdint>
 #include <cstring>
 #include <deque>
-#include <functional>
 #include <map>
 #include <string>
-#include <utility>
 #include <vector>
 
+#include "FakeTimeProvider.h"
 #include "SystemTimeModule.h"
 
+// SystemTimeModule with a simulated network and NTP server driven by FakeTimeProvider.
+//
+// Simulated server clock: serverEpochUs = clientMonotonicUs + serverOffsetUs.
+// Each ntpReceive() consumes one scripted Exchange; when the script is empty the default exchange is used.
 class TestableSystemTimeModule : public SystemTimeModule {
 public:
   struct BuiltinNtpCall {
@@ -26,48 +28,76 @@ public:
 
   struct SentPacket {
     uint32_t targetIp = 0;
-    uint16_t port = 0;
+    int64_t t1Us = 0;
     std::vector<uint8_t> data;
   };
 
-  using SendHook = std::function<void(const SentPacket&)>;
+  struct Exchange {
+    enum class Kind : uint8_t {
+      REPLY,    // valid server reply with the given one-way delays
+      NO_REPLY, // receive times out
+      RAW       // returns rawPacket as-is (stale or malformed packet already queued in the socket)
+    };
+    Kind kind = Kind::REPLY;
+    int64_t upDelayUs = 2000;
+    int64_t downDelayUs = 2000;
+    int64_t serverProcUs = 1000;
+    uint8_t mode = 4;
+    uint8_t stratum = 2;
+    uint8_t li = 0;
+    std::vector<uint8_t> rawPacket;
 
-  using SystemTimeModule::getBaselineRttUs;
-  using SystemTimeModule::getBestRttUs;
-  using SystemTimeModule::getConsecutiveRttSkips;
-  using SystemTimeModule::getCurrentServerSlot;
-  using SystemTimeModule::getSampleIndex;
-  using SystemTimeModule::getSyncState;
+    static Exchange reply(int64_t upDelayUs, int64_t downDelayUs) {
+      Exchange e;
+      e.upDelayUs = upDelayUs;
+      e.downDelayUs = downDelayUs;
+      return e;
+    }
+    static Exchange noReply() {
+      Exchange e;
+      e.kind = Kind::NO_REPLY;
+      return e;
+    }
+    static Exchange raw(const std::vector<uint8_t>& packet) {
+      Exchange e;
+      e.kind = Kind::RAW;
+      e.rawPacket = packet;
+      return e;
+    }
+  };
+
+  using SystemTimeModule::getFilter;
   using SystemTimeModule::notifyBuiltinSync;
   using SystemTimeModule::ntpBytesToUnixUs;
-  using SystemTimeModule::SyncState;
-  using SystemTimeModule::unixUsToNtpBytes;
+  using SystemTimeModule::runSyncIteration;
 
-  TestableSystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger)
-      : SystemTimeModule(preferences, timeProvider, logger) {}
-
-  void setNetworkConnected(bool connected) {
-    _networkConnected = connected;
-  }
+  TestableSystemTimeModule(PreferencesStorage& preferences, FakeTimeProvider& timeProvider, Logger& logger)
+      : SystemTimeModule(preferences, timeProvider, logger), _fakeTime(timeProvider) {}
 
   void setDnsMapping(const std::string& host, uint32_t ip) {
     _dnsTable[host] = ip;
   }
 
-  void removeDnsMapping(const std::string& host) {
-    _dnsTable.erase(host);
+  void setServerOffsetUs(int64_t offsetUs) {
+    _serverOffsetUs = offsetUs;
   }
 
-  void setBeginUdpResult(bool result) {
-    _beginUdpResult = result;
+  void setDefaultExchange(const Exchange& exchange) {
+    _defaultExchange = exchange;
   }
 
-  void setOnSendPacket(SendHook hook) {
-    _onSendPacket = std::move(hook);
+  void enqueueExchange(const Exchange& exchange) {
+    _exchanges.push_back(exchange);
   }
 
-  void enqueueIncomingPacket(const std::vector<uint8_t>& packet) {
-    _incomingPackets.push_back(packet);
+  void enqueueExchanges(const Exchange& exchange, size_t count) {
+    for (size_t i = 0; i < count; ++i) {
+      _exchanges.push_back(exchange);
+    }
+  }
+
+  void setOpenSocketResult(bool result) {
+    _openSocketResult = result;
   }
 
   const std::vector<BuiltinNtpCall>& getBuiltinNtpCalls() const {
@@ -82,20 +112,16 @@ public:
     _sentPackets.clear();
   }
 
-  bool isUdpOpen() const {
-    return _udpOpen;
-  }
-
-  int getBeginUdpCallCount() const {
-    return _beginUdpCalls;
+  int getSyncTaskStartCount() const {
+    return _syncTaskStarts;
   }
 
   int getResolveCallCount() const {
     return _resolveCalls;
   }
 
-  int getStopUdpCallCount() const {
-    return _stopUdpCalls;
+  bool isSocketOpen() const {
+    return _socketOpen;
   }
 
   static void encodeFullNtpTimestamp(int64_t unixUs, uint8_t* out) {
@@ -154,8 +180,8 @@ protected:
     _builtinNtpCalls.push_back(call);
   }
 
-  bool isNetworkConnected() const override {
-    return _networkConnected;
+  void startSyncTask() override {
+    _syncTaskStarts++;
   }
 
   bool resolveHost(const char* host, uint32_t& outIp) override {
@@ -171,56 +197,67 @@ protected:
     return true;
   }
 
-  bool beginUdp(uint16_t localPort) override {
-    (void)localPort;
-    _beginUdpCalls++;
-    if (!_beginUdpResult) {
-      return false;
-    }
-    _udpOpen = true;
+  bool openNtpSocket() override {
+    _socketOpen = _openSocketResult;
+    return _openSocketResult;
+  }
+
+  void closeNtpSocket() override {
+    _socketOpen = false;
+  }
+
+  bool ntpSend(uint32_t targetIp, const uint8_t* data, size_t len, int64_t& outT1Us) override {
+    outT1Us = _fakeTime.monotonicUs();
+    SentPacket packet;
+    packet.targetIp = targetIp;
+    packet.t1Us = outT1Us;
+    packet.data.assign(data, data + len);
+    _sentPackets.push_back(packet);
     return true;
   }
 
-  void stopUdp() override {
-    _stopUdpCalls++;
-    _udpOpen = false;
-  }
-
-  bool sendUdpPacket(uint32_t targetIp, uint16_t port, const uint8_t* data, size_t len) override {
-    SentPacket pkt;
-    pkt.targetIp = targetIp;
-    pkt.port = port;
-    pkt.data.assign(data, data + len);
-    _sentPackets.push_back(pkt);
-    if (_onSendPacket) {
-      _onSendPacket(_sentPackets.back());
+  int ntpReceive(uint8_t* buf, size_t maxLen, uint32_t timeoutMs, int64_t& outT4Us) override {
+    Exchange exchange = _defaultExchange;
+    if (!_exchanges.empty()) {
+      exchange = _exchanges.front();
+      _exchanges.pop_front();
     }
-    return true;
-  }
 
-  int readUdpPacket(uint8_t* buf, size_t maxLen) override {
-    if (_incomingPackets.empty()) {
+    std::vector<uint8_t> packet;
+    switch (exchange.kind) {
+    case Exchange::Kind::NO_REPLY:
+      _fakeTime.advanceTimeUs(static_cast<int64_t>(timeoutMs) * 1000LL);
+      outT4Us = _fakeTime.monotonicUs();
       return 0;
+    case Exchange::Kind::RAW:
+      packet = exchange.rawPacket;
+      break;
+    case Exchange::Kind::REPLY: {
+      const SentPacket& request = _sentPackets.back();
+      int64_t t2Us = request.t1Us + _serverOffsetUs + exchange.upDelayUs;
+      int64_t t3Us = t2Us + exchange.serverProcUs;
+      _fakeTime.advanceTimeUs(exchange.upDelayUs + exchange.serverProcUs + exchange.downDelayUs);
+      packet = buildServerReply(request.data, t2Us, t3Us, exchange.mode, exchange.stratum, exchange.li);
+      break;
     }
-    std::vector<uint8_t> pkt = std::move(_incomingPackets.front());
-    _incomingPackets.pop_front();
-    if (buf != nullptr && maxLen > 0 && !pkt.empty()) {
-      size_t toCopy = std::min(pkt.size(), maxLen);
-      std::memcpy(buf, pkt.data(), toCopy);
     }
-    return static_cast<int>(pkt.size());
+
+    outT4Us = _fakeTime.monotonicUs();
+    size_t toCopy = packet.size() < maxLen ? packet.size() : maxLen;
+    std::memcpy(buf, packet.data(), toCopy);
+    return static_cast<int>(packet.size());
   }
 
 private:
-  bool _networkConnected = true;
-  bool _beginUdpResult = true;
-  bool _udpOpen = false;
-  int _beginUdpCalls = 0;
-  int _stopUdpCalls = 0;
+  FakeTimeProvider& _fakeTime;
+  int64_t _serverOffsetUs = 0;
+  Exchange _defaultExchange = Exchange::noReply();
+  std::deque<Exchange> _exchanges;
+  bool _openSocketResult = true;
+  bool _socketOpen = false;
+  int _syncTaskStarts = 0;
   int _resolveCalls = 0;
   std::map<std::string, uint32_t> _dnsTable;
   std::vector<BuiltinNtpCall> _builtinNtpCalls;
   std::vector<SentPacket> _sentPackets;
-  std::deque<std::vector<uint8_t>> _incomingPackets;
-  SendHook _onSendPacket;
 };

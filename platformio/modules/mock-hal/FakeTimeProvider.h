@@ -20,6 +20,10 @@ public:
     return getMonotonicUs() + _wallOffsetUs;
   }
 
+  int64_t monotonicUs() override {
+    return getMonotonicUs();
+  }
+
   void setCurrentUs(int64_t unixUs) override {
     _wallOffsetUs = unixUs - getMonotonicUs();
   }

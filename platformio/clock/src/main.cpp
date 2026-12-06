@@ -460,6 +460,7 @@ void setup() {
   // audio
   audioModule.addDecoder(wavDecoder);
   audioModule.addDecoder(mp3Decoder);
+  audioModule.setSyncClock(&systemTimeModule);
   audioModule.setup();
   audioModule.setEventListener(&audioEventListener);
 

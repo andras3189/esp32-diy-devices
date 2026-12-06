@@ -2,6 +2,7 @@
 
 #include "time/TimeProvider.h"
 #include <Arduino.h>
+#include <esp_timer.h>
 #include <sys/time.h>
 
 class EspTimeProvider : public TimeProvider {
@@ -18,6 +19,10 @@ public:
     struct timeval tv;
     gettimeofday(&tv, nullptr);
     return static_cast<int64_t>(tv.tv_sec) * 1000000LL + tv.tv_usec;
+  }
+
+  int64_t monotonicUs() override {
+    return esp_timer_get_time();
   }
 
   void setCurrentUs(int64_t unixUs) override {

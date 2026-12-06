@@ -477,29 +477,8 @@ void StandardAudioModule::runAudioTaskIteration() {
     unsigned long waitEnd = _timeProvider.millis();
     _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
-    // wait for playStartTime
     if (_playStartTime != 0) {
-      uint64_t currentMs = _timeProvider.getCurrentMs();
-      uint64_t playStartMs = static_cast<uint64_t>(_playStartTime);
-
-      if (playStartMs > currentMs) {
-        uint64_t waitTimeMs = playStartMs - currentMs;
-        if (waitTimeMs < MAX_PLAY_WAIT_TIME_MS) {
-          setPlayState(AudioTaskState::WAITING);
-          unsigned long startMillis = _timeProvider.millis();
-  #if DEBUG_AUDIO == 1
-          _logger.printf("DEBUG: currentMs=%llu, playStartTime=%llu, waitTimeMs=%llu\n",
-                        currentMs, static_cast<uint64_t>(_playStartTime), waitTimeMs);
-  #endif
-          size_t waitIteration = 0;
-          while (((uint64_t)(_timeProvider.millis() - startMillis) < waitTimeMs) && _playState != AudioTaskState::REQUEST_STOP &&
-                _playState != AudioTaskState::STOPPED) {
-            taskDelay(10);
-            onPlayStartTimeWaitLoop(waitIteration);
-            waitIteration++;
-          }
-        }
-      }
+      waitForPlayStartTime(static_cast<uint64_t>(_playStartTime));
     }
 
     setPlayState(AudioTaskState::RUNNING);
@@ -523,6 +502,40 @@ void StandardAudioModule::runAudioTaskIteration() {
   setPlayState(AudioTaskState::STOPPED);
   if (_bufferReadState != BufferState::ERROR) {
     _bufferReadState = BufferState::STOPPED;
+  }
+}
+
+void StandardAudioModule::waitForPlayStartTime(uint64_t playStartMs) {
+  int64_t offsetUs = 0;
+  if (_syncClock == nullptr || !_syncClock->getEpochOffsetUs(offsetUs)) {
+    offsetUs = _timeProvider.getCurrentUs() - _timeProvider.monotonicUs();
+  }
+  // Converted to a monotonic deadline once: later offset updates must not move it
+  const int64_t deadlineUs = static_cast<int64_t>(playStartMs) * 1000LL - offsetUs;
+  const int64_t waitUs = deadlineUs - _timeProvider.monotonicUs();
+  if (waitUs <= 0 || waitUs >= static_cast<int64_t>(MAX_PLAY_WAIT_TIME_MS) * 1000LL) {
+    return;
+  }
+
+  setPlayState(AudioTaskState::WAITING);
+#if DEBUG_AUDIO == 1
+  _logger.printf("DEBUG: playStartTime=%llu, waitUs=%lld\n", playStartMs, waitUs);
+#endif
+
+  size_t waitIteration = 0;
+  while (_playState != AudioTaskState::REQUEST_STOP && _playState != AudioTaskState::STOPPED) {
+    int64_t remainingUs = deadlineUs - _timeProvider.monotonicUs();
+    if (remainingUs <= 0) {
+      break;
+    }
+    if (remainingUs <= PLAY_WAIT_SPIN_THRESHOLD_US) {
+      while (_timeProvider.monotonicUs() < deadlineUs) {
+      }
+      break;
+    }
+    taskDelay(remainingUs > PLAY_WAIT_COARSE_THRESHOLD_US ? 10 : 1);
+    onPlayStartTimeWaitLoop(waitIteration);
+    waitIteration++;
   }
 }
 

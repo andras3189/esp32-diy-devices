@@ -8,6 +8,39 @@ static constexpr time_t MIN_VALID_UNIX_TIMESTAMP = 1000000000L;
 static constexpr int64_t MIN_VALID_UNIX_US = static_cast<int64_t>(MIN_VALID_UNIX_TIMESTAMP) * 1000000LL;
 static constexpr uint64_t NTP_UNIX_EPOCH_DIFF = 2208988800ULL;
 
+namespace {
+
+const char* decisionName(NtpFilterDecision decision) {
+  switch (decision) {
+  case NtpFilterDecision::ACCEPTED_INITIAL:
+    return "accepted (initial)";
+  case NtpFilterDecision::ACCEPTED:
+    return "accepted";
+  case NtpFilterDecision::ACCEPTED_STEP:
+    return "accepted (step)";
+  case NtpFilterDecision::REJECTED_RTT:
+    return "rejected (rtt)";
+  case NtpFilterDecision::REJECTED_OFFSET:
+    return "rejected (offset)";
+  default:
+    return "?";
+  }
+}
+
+bool isAccepted(NtpFilterDecision decision) {
+  return decision == NtpFilterDecision::ACCEPTED_INITIAL || decision == NtpFilterDecision::ACCEPTED ||
+         decision == NtpFilterDecision::ACCEPTED_STEP;
+}
+
+void writeUint32Be(uint8_t* out, uint32_t value) {
+  out[0] = static_cast<uint8_t>((value >> 24) & 0xFF);
+  out[1] = static_cast<uint8_t>((value >> 16) & 0xFF);
+  out[2] = static_cast<uint8_t>((value >> 8) & 0xFF);
+  out[3] = static_cast<uint8_t>(value & 0xFF);
+}
+
+} // namespace
+
 SystemTimeModule::SystemTimeModule(
     PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger)
     : _preferences(preferences), _timeProvider(timeProvider), _logger(logger) {}
@@ -16,21 +49,22 @@ void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
   _isSyncEnabled = !isAPMode;
 
-  if (!isAPMode) {
-    if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
-      _logger.printf("NTP mode=High Precision, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
-                     static_cast<unsigned int>(_config.syncIntervalMin),
-                     _config.ntpServer1,
-                     _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
-                     _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
-      _initialSyncPending = true;
-    } else {
-      setupBuiltinSync();
-    }
-  }
-
   setenv("TZ", _config.timeZone, 1);
   tzset();
+
+  if (isAPMode) {
+    return;
+  }
+
+  setupBuiltinSync();
+
+  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+    _logger.printf("NTP High Precision sync enabled, servers: [1]=%s, [2]=%s, [3]=%s\n",
+                   _config.ntpServer1,
+                   _config.ntpServer2[0] != '\0' ? _config.ntpServer2 : "(none)",
+                   _config.ntpServer3[0] != '\0' ? _config.ntpServer3 : "(none)");
+    startSyncTask();
+  }
 }
 
 void SystemTimeModule::setupBuiltinSync() {
@@ -43,7 +77,7 @@ void SystemTimeModule::setupBuiltinSync() {
     s3 = nullptr;
   }
 
-  _logger.printf("NTP mode=Built-in, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+  _logger.printf("NTP built-in sync, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
                  static_cast<unsigned int>(_config.syncIntervalMin),
                  _config.ntpServer1,
                  s2 != nullptr ? s2 : "(none)",
@@ -55,12 +89,7 @@ void SystemTimeModule::loop(bool isAPMode) {
   if (isAPMode) {
     return;
   }
-
-  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
-    loopHighPrecisionSync();
-  } else {
-    loopBuiltinSync();
-  }
+  loopBuiltinSync();
 }
 
 void SystemTimeModule::loopBuiltinSync() {
@@ -83,234 +112,205 @@ void SystemTimeModule::loopBuiltinSync() {
   }
 }
 
-void SystemTimeModule::loopHighPrecisionSync() {
-  if (!isNetworkConnected()) {
-    if (_state != SyncState::IDLE) {
-      abortSync();
-    }
-    return;
-  }
+// ---------------------------------------------------------------------------
+// High precision sync (runs in the sync task)
+// ---------------------------------------------------------------------------
 
-  unsigned long nowMs = _timeProvider.millis();
+uint32_t SystemTimeModule::runSyncIteration() {
+  setSyncInProgress(true, 0);
 
-  switch (_state) {
-  case SyncState::IDLE:
-    if (_initialSyncPending || (nowMs - _lastSyncMillis >= _nextSyncIntervalMs)) {
-      _initialSyncPending = false;
-      _bestRttUs = INT64_MAX;
-      _bestOffsetUs = 0;
-      if (!tryStartServerSlot(0)) {
-        _lastSyncMillis = nowMs;
-        _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-      }
-    }
-    break;
-
-  case SyncState::SEND_PACKET:
-    if (_sampleIndex == 0 || (nowMs - _stateTimestampMs >= SAMPLE_GAP_MS)) {
-      sendNtpRequest();
-    }
-    break;
-
-  case SyncState::WAIT_REPLY:
-    checkNtpReply();
-    break;
-  }
-}
-
-bool SystemTimeModule::tryStartServerSlot(uint8_t startSlot) {
-  for (uint8_t slot = startSlot; slot < MAX_SERVERS; ++slot) {
+  for (uint8_t slot = 0; slot < MAX_SERVERS; ++slot) {
     const char* host = getConfiguredServer(slot);
     if (host == nullptr || host[0] == '\0') {
       continue;
     }
 
-    uint32_t resolvedIp = 0;
-    if (!resolveHost(host, resolvedIp) || resolvedIp == 0) {
+    uint32_t serverIp = 0;
+    if (!resolveHost(host, serverIp) || serverIp == 0) {
       _logger.printf("NTP DNS resolve failed for [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
       continue;
     }
 
-    stopUdp();
-    if (!beginUdp(NTP_LOCAL_PORT)) {
-      _logger.printf("NTP UDP begin failed on port %u\n", static_cast<unsigned int>(NTP_LOCAL_PORT));
+    if (!openNtpSocket()) {
+      _logger.println("NTP socket open failed");
       continue;
     }
+    NtpSample best;
+    bool hasSample = runBurst(serverIp, best);
+    closeNtpSocket();
 
-    _serverSlot = slot;
-    _targetIp = resolvedIp;
-    _sampleIndex = 0;
-    _stateTimestampMs = _timeProvider.millis();
-    _state = SyncState::SEND_PACKET;
+    if (hasSample) {
+      uint32_t nextDelayMs = onBurstCompleted(slot, serverIp, best);
+      setSyncInProgress(false, nextDelayMs);
+      return nextDelayMs;
+    }
+    _logger.printf("NTP no reply from [%u] %s\n", static_cast<unsigned int>(slot + 1), host);
+  }
+
+  uint32_t nextDelayMs = onBurstFailed();
+  setSyncInProgress(false, nextDelayMs);
+  return nextDelayMs;
+}
+
+bool SystemTimeModule::runBurst(uint32_t targetIp, NtpSample& outBest) {
+  outBest.rttUs = INT64_MAX;
+  for (uint8_t i = 0; i < SAMPLES_PER_SYNC; ++i) {
+    if (i > 0) {
+      _timeProvider.delay(SAMPLE_GAP_MS);
+    }
+    NtpSample sample;
+    if (querySample(targetIp, sample) && sample.rttUs < outBest.rttUs) {
+      outBest = sample;
+    }
+  }
+  return outBest.rttUs != INT64_MAX;
+}
+
+bool SystemTimeModule::querySample(uint32_t targetIp, NtpSample& outSample) {
+  uint8_t request[NTP_PACKET_SIZE];
+  memset(request, 0, sizeof(request));
+  request[0] = 0x23; // LI=0, Version=4, Mode=3 (Client)
+
+  // Transmit timestamp is only used as a nonce: the server echoes it back in the origin timestamp field
+  uint8_t* nonce = &request[40];
+  writeUint32Be(nonce, ++_requestSeq);
+  writeUint32Be(nonce + 4, static_cast<uint32_t>(_timeProvider.monotonicUs()));
+
+  int64_t t1Us = 0;
+  if (!ntpSend(targetIp, request, sizeof(request), t1Us)) {
+    return false;
+  }
+
+  const int64_t deadlineUs = t1Us + static_cast<int64_t>(PACKET_TIMEOUT_MS) * 1000LL;
+  uint8_t reply[NTP_PACKET_SIZE];
+  while (true) {
+    int64_t remainingUs = deadlineUs - _timeProvider.monotonicUs();
+    if (remainingUs <= 0) {
+      return false;
+    }
+
+    int64_t t4Us = 0;
+    int len = ntpReceive(reply, sizeof(reply), static_cast<uint32_t>((remainingUs + 999) / 1000), t4Us);
+    if (len <= 0) {
+      return false; // timeout or socket error
+    }
+    if (len < static_cast<int>(sizeof(reply)) || memcmp(&reply[24], nonce, 8) != 0) {
+      continue; // short packet or late reply to an earlier request
+    }
+
+    uint8_t li = (reply[0] >> 6) & 0x03;
+    uint8_t mode = reply[0] & 0x07;
+    uint8_t stratum = reply[1];
+    if (li == 3 || mode != 4 || stratum == 0 || stratum >= 16) {
+      return false; // unsynchronized server or Kiss-o'-Death
+    }
+
+    int64_t t2Us = ntpBytesToUnixUs(&reply[32]);
+    int64_t t3Us = ntpBytesToUnixUs(&reply[40]);
+    if (t2Us < MIN_VALID_UNIX_US || t3Us < t2Us) {
+      return false;
+    }
+
+    int64_t rttUs = (t4Us - t1Us) - (t3Us - t2Us);
+    if (rttUs < 0) {
+      return false;
+    }
+
+    outSample.localUs = t4Us;
+    outSample.rttUs = rttUs;
+    outSample.offsetUs = ((t2Us - t1Us) + (t3Us - t4Us)) / 2;
     return true;
   }
-
-  return false;
 }
 
-void SystemTimeModule::sendNtpRequest() {
-  while (readUdpPacket(nullptr, 0) > 0) {
-  }
-
-  uint8_t packet[NTP_PACKET_SIZE];
-  memset(packet, 0, sizeof(packet));
-  packet[0] = 0x23; // LI=0, Version=4, Mode=3 (Client)
-
-  _t1Us = _timeProvider.getCurrentUs();
-  unixUsToNtpBytes(_t1Us, ++_requestSeq, _sentOriginToken);
-  memcpy(&packet[40], _sentOriginToken, sizeof(_sentOriginToken));
-
-  sendUdpPacket(_targetIp, NTP_PORT, packet, sizeof(packet));
-
-  _stateTimestampMs = _timeProvider.millis();
-  _state = SyncState::WAIT_REPLY;
-}
-
-void SystemTimeModule::checkNtpReply() {
-  uint8_t packet[NTP_PACKET_SIZE];
-  int packetSize = 0;
-  while ((packetSize = readUdpPacket(packet, sizeof(packet))) > 0) {
-    int64_t t4Us = _timeProvider.getCurrentUs();
-
-    if (packetSize >= static_cast<int>(sizeof(packet))) {
-      uint8_t li = (packet[0] >> 6) & 0x03;
-      uint8_t mode = packet[0] & 0x07;
-      uint8_t stratum = packet[1];
-      bool originMatches = (memcmp(&packet[24], _sentOriginToken, sizeof(_sentOriginToken)) == 0);
-
-      if (originMatches && li != 3 && (mode == 4 || mode == 5) && stratum > 0 && stratum < 16) {
-        int64_t t2Us = ntpBytesToUnixUs(&packet[32]);
-        int64_t t3Us = ntpBytesToUnixUs(&packet[40]);
-
-        if (t2Us >= MIN_VALID_UNIX_US && t3Us >= t2Us) {
-          int64_t rttUs = (t4Us - _t1Us) - (t3Us - t2Us);
-          int64_t offsetUs = ((t2Us - _t1Us) + (t3Us - t4Us)) / 2;
-
-          if (rttUs >= 0 && rttUs < _bestRttUs) {
-            _bestRttUs = rttUs;
-            _bestOffsetUs = offsetUs;
-          }
-          advanceSampleOrFinish();
-          return;
-        }
-      }
-      // Invalid or delayed packet from an earlier sample -> keep draining queued packets
+uint32_t SystemTimeModule::onBurstCompleted(uint8_t slot, uint32_t serverIp, const NtpSample& best) {
+  if (slot != _filterServerSlot) {
+    // A different server is a different time reference: start from scratch
+    if (_filterServerSlot != UINT8_MAX) {
+      _logger.printf("NTP server changed to [%u]\n", static_cast<unsigned int>(slot + 1));
     }
+    _filter.reset();
+    _filterServerSlot = slot;
+    _acceptedCount = 0;
   }
+  _consecutiveFailures = 0;
 
-  if (_timeProvider.millis() - _stateTimestampMs >= PACKET_TIMEOUT_MS) {
-    advanceSampleOrFinish();
-  }
-}
+  bool hadModel = _filter.hasModel();
+  int64_t previousOffsetUs = _filter.getOffsetUs();
+  NtpFilterDecision decision = _filter.addSample(best);
+  bool accepted = isAccepted(decision);
+  int64_t offsetUs = _filter.getOffsetUs();
+  int64_t syncTimeUs = best.localUs + offsetUs;
+  unsigned long nowMillis = _timeProvider.millis();
 
-void SystemTimeModule::advanceSampleOrFinish() {
-  _sampleIndex++;
-  _stateTimestampMs = _timeProvider.millis();
-
-  if (_sampleIndex >= SAMPLES_PER_SYNC) {
-    finishServerBurst();
-  } else {
-    _state = SyncState::SEND_PACKET;
-  }
-}
-
-void SystemTimeModule::finishServerBurst() {
-  stopUdp();
-
-  if (_bestRttUs == INT64_MAX) {
-    _logger.printf("NTP no reply from [%u], trying fallback\n", static_cast<unsigned int>(_serverSlot + 1));
-    if (tryStartServerSlot(_serverSlot + 1)) {
-      return;
-    }
-
-    _state = SyncState::IDLE;
-    _lastSyncMillis = _timeProvider.millis();
-    _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-    return;
-  }
-
-  _state = SyncState::IDLE;
-  _lastSyncMillis = _timeProvider.millis();
-
-  int64_t currentUsBeforeSync = _timeProvider.getCurrentUs();
-  int64_t correctedUs = currentUsBeforeSync + _bestOffsetUs;
-  if (correctedUs < MIN_VALID_UNIX_US) {
-    _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-    return;
-  }
-
-  if (_hasValidTime && _hasBaselineRtt) {
-    int64_t outlierThresholdUs = _baselineRttUs * 2 + RTT_OUTLIER_MARGIN_US;
-    if (_bestRttUs > outlierThresholdUs && _consecutiveRttSkips < MAX_CONSECUTIVE_RTT_SKIPS) {
-      _consecutiveRttSkips++;
-      _logger.printf(
-          "NTP sync skipped (%u/%u): RTT=%.2f ms > threshold=%.2f ms (baseline=%.2f ms), retrying in 60s\n",
-          static_cast<unsigned int>(_consecutiveRttSkips),
-          static_cast<unsigned int>(MAX_CONSECUTIVE_RTT_SKIPS),
-          _bestRttUs / 1000.0,
-          outlierThresholdUs / 1000.0,
-          _baselineRttUs / 1000.0);
-      _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-      return;
-    }
-  }
-
-  bool forcedAfterMaxSkips = (_consecutiveRttSkips >= MAX_CONSECUTIVE_RTT_SKIPS);
-  _consecutiveRttSkips = 0;
-  if (!_hasBaselineRtt || forcedAfterMaxSkips) {
-    _baselineRttUs = _bestRttUs;
-    _hasBaselineRtt = true;
-  } else if (_bestRttUs < _baselineRttUs) {
-    _baselineRttUs = (_baselineRttUs + _bestRttUs * 3) / 4;
-  } else {
-    _baselineRttUs = (_baselineRttUs * 3 + _bestRttUs) / 4;
-  }
-
-  bool hadValidClockBeforeSync = currentUsBeforeSync >= MIN_VALID_UNIX_US;
-  _timeProvider.setCurrentUs(correctedUs);
-
-  _lastSuccessSyncUs = correctedUs;
-  _lastSuccessSyncMillis = _lastSyncMillis;
-  _hasLastSuccessSync = true;
-  _lastSyncServerIp = _targetIp;
-  _lastSyncServerSlot = _serverSlot;
-
-  _lastSyncRttUs = _bestRttUs;
+  lockState();
   _hasLastSyncRtt = true;
-  if (hadValidClockBeforeSync) {
-    _lastSyncOffsetUs = _bestOffsetUs;
-    _hasLastSyncOffset = true;
+  _lastSyncRttUs = best.rttUs;
+  if (accepted) {
+    _hpValid = true;
+    _hpOffsetUs = offsetUs;
+    _hasLastSuccessSync = true;
+    _lastSuccessSyncUs = syncTimeUs;
+    _lastSuccessSyncMillis = nowMillis;
+    _lastSyncServerIp = serverIp;
+    _lastSyncServerSlot = slot;
+    if (hadModel) {
+      _hasLastSyncOffset = true;
+      _lastSyncOffsetUs = offsetUs - previousOffsetUs;
+    }
   }
+  unlockState();
 
-  bool wasFirstSync = !_hasValidTime;
-  _hasValidTime = true;
+  double offsetDiffMs = hadModel ? (best.offsetUs - previousOffsetUs) / 1000.0 : 0.0;
+  _logger.printf("NTP [%u] %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms\n",
+                 static_cast<unsigned int>(slot + 1),
+                 decisionName(decision),
+                 best.rttUs / 1000.0,
+                 _filter.getMinRttUs() / 1000.0,
+                 offsetDiffMs);
 
-  if (wasFirstSync) {
-    _nextSyncIntervalMs = RETRY_INTERVAL_MS;
-  } else {
-    _nextSyncIntervalMs = static_cast<unsigned long>(_config.syncIntervalMin) * 60UL * 1000UL;
-  }
-
-  _logger.printf("NTP synced from [%u]: best RTT=%.2f ms, offset=%.2f ms\n",
-                 static_cast<unsigned int>(_serverSlot + 1),
-                 _bestRttUs / 1000.0,
-                 _bestOffsetUs / 1000.0);
-
-  if (wasFirstSync) {
-    time_t currentSec = static_cast<time_t>(correctedUs / 1000000LL);
+  if (decision == NtpFilterDecision::ACCEPTED_INITIAL) {
+    time_t currentSec = static_cast<time_t>(syncTimeUs / 1000000LL);
     struct tm timeinfo;
-    localtime_r(&currentSec, &timeinfo);
-    _logger.printf("Current time: %s", asctime(&timeinfo));
+    gmtime_r(&currentSec, &timeinfo);
+    _logger.printf("NTP High Precision time (UTC): %s", asctime(&timeinfo));
   }
+
+  if (!accepted) {
+    return FAST_SYNC_INTERVAL_MS;
+  }
+  if (_acceptedCount < FAST_SYNC_ACCEPT_COUNT) {
+    _acceptedCount++;
+  }
+  return _acceptedCount < FAST_SYNC_ACCEPT_COUNT ? FAST_SYNC_INTERVAL_MS : SYNC_INTERVAL_MS;
 }
 
-void SystemTimeModule::abortSync() {
-  stopUdp();
-  _state = SyncState::IDLE;
-  if (!_hasValidTime) {
-    _initialSyncPending = true;
+uint32_t SystemTimeModule::onBurstFailed() {
+  if (_consecutiveFailures < UINT8_MAX) {
+    _consecutiveFailures++;
   }
+  if (_consecutiveFailures == 2) {
+    // Probably a network outage: the path may differ after reconnecting, start with a fresh baseline
+    _filter.resetRttWindow();
+    _acceptedCount = 0;
+  }
+  return _consecutiveFailures <= MAX_FAST_FAILURE_RETRIES ? FAILURE_RETRY_MS : FAILURE_BACKOFF_MS;
 }
+
+void SystemTimeModule::setSyncInProgress(bool inProgress, uint32_t nextDelayMs) {
+  int64_t nextSyncMonoUs = _timeProvider.monotonicUs() + static_cast<int64_t>(nextDelayMs) * 1000LL;
+  lockState();
+  _syncInProgress = inProgress;
+  if (!inProgress) {
+    _hasNextSync = true;
+    _nextSyncMonoUs = nextSyncMonoUs;
+  }
+  unlockState();
+}
+
+// ---------------------------------------------------------------------------
+// Configuration
+// ---------------------------------------------------------------------------
 
 const char* SystemTimeModule::getConfiguredServer(uint8_t slot) const {
   switch (slot) {
@@ -364,6 +364,10 @@ void SystemTimeModule::loadFromPreferences() {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Time access and status
+// ---------------------------------------------------------------------------
+
 bool SystemTimeModule::isTimeValid() const {
   return _hasValidTime || (_timeProvider.getCurrentUs() >= MIN_VALID_UNIX_US);
 }
@@ -386,10 +390,38 @@ int SystemTimeModule::getTimeZoneOffset() const {
   return 0;
 }
 
+bool SystemTimeModule::getEpochOffsetUs(int64_t& outOffsetUs) const {
+  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+    lockState();
+    bool valid = _hpValid;
+    int64_t offsetUs = _hpOffsetUs;
+    unlockState();
+    if (valid) {
+      outOffsetUs = offsetUs;
+      return true;
+    }
+  }
+
+  // Fallback: offset of the system time (built-in SNTP), less precise
+  int64_t monoUs = _timeProvider.monotonicUs();
+  int64_t wallUs = _timeProvider.getCurrentUs();
+  if (wallUs < MIN_VALID_UNIX_US) {
+    return false;
+  }
+  outOffsetUs = wallUs - monoUs;
+  return true;
+}
+
 void SystemTimeModule::notifyBuiltinSync(int64_t syncTimeUs) {
+  if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
+    return; // sync status reflects the high precision sync
+  }
+  unsigned long nowMillis = _timeProvider.millis();
+  lockState();
   _lastSuccessSyncUs = syncTimeUs;
-  _lastSuccessSyncMillis = _timeProvider.millis();
+  _lastSuccessSyncMillis = nowMillis;
   _hasLastSuccessSync = true;
+  unlockState();
 }
 
 NtpSyncMode SystemTimeModule::getSyncMode() const {
@@ -397,15 +429,27 @@ NtpSyncMode SystemTimeModule::getSyncMode() const {
 }
 
 bool SystemTimeModule::hasLastSuccessSync() const {
-  return _hasLastSuccessSync;
+  lockState();
+  bool result = _hasLastSuccessSync;
+  unlockState();
+  return result;
 }
 
 int64_t SystemTimeModule::getLastSuccessSyncUs() const {
-  return _lastSuccessSyncUs;
+  lockState();
+  int64_t result = _lastSuccessSyncUs;
+  unlockState();
+  return result;
 }
 
 bool SystemTimeModule::isSyncInProgress() const {
-  return _config.syncMode == NtpSyncMode::HIGH_PRECISION && _state != SyncState::IDLE;
+  if (_config.syncMode != NtpSyncMode::HIGH_PRECISION) {
+    return false;
+  }
+  lockState();
+  bool result = _syncInProgress;
+  unlockState();
+  return result;
 }
 
 bool SystemTimeModule::getNextSyncInMs(unsigned long& outMs) const {
@@ -414,56 +458,87 @@ bool SystemTimeModule::getNextSyncInMs(unsigned long& outMs) const {
   }
 
   if (_config.syncMode == NtpSyncMode::HIGH_PRECISION) {
-    if (_state != SyncState::IDLE) {
+    lockState();
+    bool inProgress = _syncInProgress;
+    bool hasNextSync = _hasNextSync;
+    int64_t nextSyncMonoUs = _nextSyncMonoUs;
+    unlockState();
+
+    if (inProgress) {
       return false;
     }
-    if (_initialSyncPending) {
-      outMs = 0;
+    if (!hasNextSync) {
+      outMs = 0; // sync task is about to run the first burst
       return true;
     }
-    unsigned long elapsed = _timeProvider.millis() - _lastSyncMillis;
-    outMs = (elapsed >= _nextSyncIntervalMs) ? 0 : (_nextSyncIntervalMs - elapsed);
+    int64_t remainingUs = nextSyncMonoUs - _timeProvider.monotonicUs();
+    outMs = remainingUs > 0 ? static_cast<unsigned long>(remainingUs / 1000LL) : 0UL;
     return true;
   }
 
-  if (!_hasLastSuccessSync) {
+  lockState();
+  bool hasLastSuccessSync = _hasLastSuccessSync;
+  unsigned long lastSuccessSyncMillis = _lastSuccessSyncMillis;
+  unlockState();
+
+  if (!hasLastSuccessSync) {
     return false;
   }
   unsigned long intervalMs = static_cast<unsigned long>(_config.syncIntervalMin) * 60UL * 1000UL;
-  unsigned long elapsed = _timeProvider.millis() - _lastSuccessSyncMillis;
+  unsigned long elapsed = _timeProvider.millis() - lastSuccessSyncMillis;
   outMs = (elapsed >= intervalMs) ? 0 : (intervalMs - elapsed);
   return true;
 }
 
 bool SystemTimeModule::hasLastSyncServer() const {
-  return _lastSyncServerIp != 0;
+  return getLastSyncServerIp() != 0;
 }
 
 uint32_t SystemTimeModule::getLastSyncServerIp() const {
-  return _lastSyncServerIp;
+  lockState();
+  uint32_t result = _lastSyncServerIp;
+  unlockState();
+  return result;
 }
 
 const char* SystemTimeModule::getLastSyncServerHost() const {
-  if (_lastSyncServerIp == 0) {
+  lockState();
+  uint32_t serverIp = _lastSyncServerIp;
+  uint8_t serverSlot = _lastSyncServerSlot;
+  unlockState();
+
+  if (serverIp == 0) {
     return nullptr;
   }
-  return getConfiguredServer(_lastSyncServerSlot);
+  return getConfiguredServer(serverSlot);
 }
 
 bool SystemTimeModule::hasLastSyncRtt() const {
-  return _hasLastSyncRtt;
+  lockState();
+  bool result = _hasLastSyncRtt;
+  unlockState();
+  return result;
 }
 
 int64_t SystemTimeModule::getLastSyncRttUs() const {
-  return _lastSyncRttUs;
+  lockState();
+  int64_t result = _lastSyncRttUs;
+  unlockState();
+  return result;
 }
 
 bool SystemTimeModule::hasLastSyncOffset() const {
-  return _hasLastSyncOffset;
+  lockState();
+  bool result = _hasLastSyncOffset;
+  unlockState();
+  return result;
 }
 
 int64_t SystemTimeModule::getLastSyncOffsetUs() const {
-  return _lastSyncOffsetUs;
+  lockState();
+  int64_t result = _lastSyncOffsetUs;
+  unlockState();
+  return result;
 }
 
 int64_t SystemTimeModule::ntpBytesToUnixUs(const uint8_t* b) {
@@ -476,28 +551,11 @@ int64_t SystemTimeModule::ntpBytesToUnixUs(const uint8_t* b) {
                      (static_cast<uint32_t>(b[6]) << 8) |
                      static_cast<uint32_t>(b[7]);
 
+  // NTP era 1 starts in 2036: timestamps with MSB = 0 belong to era 1
   uint64_t fullNtpSec = (ntpSec < 0x80000000U)
                             ? (static_cast<uint64_t>(ntpSec) + 0x100000000ULL)
                             : static_cast<uint64_t>(ntpSec);
   int64_t unixSec = static_cast<int64_t>(fullNtpSec - NTP_UNIX_EPOCH_DIFF);
   int64_t usec = static_cast<int64_t>((static_cast<uint64_t>(ntpFrac) * 1000000ULL) >> 32);
   return unixSec * 1000000LL + usec;
-}
-
-void SystemTimeModule::unixUsToNtpBytes(int64_t unixUs, uint32_t seq, uint8_t* out) {
-  uint64_t unixSec = (unixUs > 0) ? static_cast<uint64_t>(unixUs / 1000000LL) : 0ULL;
-  uint64_t usec = (unixUs > 0) ? static_cast<uint64_t>(unixUs % 1000000LL) : 0ULL;
-
-  uint32_t ntpSec = static_cast<uint32_t>(unixSec + NTP_UNIX_EPOCH_DIFF);
-  uint32_t ntpFrac = static_cast<uint32_t>((usec << 32) / 1000000ULL);
-  ntpFrac = (ntpFrac & 0xFFFF0000U) | (seq & 0xFFFFU);
-
-  out[0] = static_cast<uint8_t>((ntpSec >> 24) & 0xFF);
-  out[1] = static_cast<uint8_t>((ntpSec >> 16) & 0xFF);
-  out[2] = static_cast<uint8_t>((ntpSec >> 8) & 0xFF);
-  out[3] = static_cast<uint8_t>(ntpSec & 0xFF);
-  out[4] = static_cast<uint8_t>((ntpFrac >> 24) & 0xFF);
-  out[5] = static_cast<uint8_t>((ntpFrac >> 16) & 0xFF);
-  out[6] = static_cast<uint8_t>((ntpFrac >> 8) & 0xFF);
-  out[7] = static_cast<uint8_t>(ntpFrac & 0xFF);
 }
