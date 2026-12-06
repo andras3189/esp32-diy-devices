@@ -214,6 +214,9 @@ void FileStorageModule::runUpload() {
         totalRead += bytesRead;
         setUploadRemainingBytes(contentLength - totalRead);
       }
+    } else {
+      // No data in the stream yet: yield instead of busy polling
+      taskDelay(1);
     }
     if (_timeProvider.millis() - lastTaskDelay > 200) {
       taskDelay(5);

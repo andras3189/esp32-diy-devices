@@ -393,6 +393,9 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
       } else if (_timeProvider.millis() - _lastDataAvailable >= MAX_STREAM_ZERO_READ_MS) {
         setBufferWriteError();
         break;
+      } else {
+        // No data in the stream yet: yield instead of busy polling
+        taskDelay(1);
       }
     } else {
       _lastDataAvailable = _timeProvider.millis();
