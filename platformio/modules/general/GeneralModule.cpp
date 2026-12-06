@@ -2,6 +2,8 @@
 
 #include <esp_timer.h>
 
+#include "ota/OtaAppValidator.h"
+
 GeneralModule::GeneralModule() : _config{} {}
 
 GeneralModule::GeneralModule(const GeneralConfig& config) : _config(config) {}
@@ -55,6 +57,8 @@ void GeneralModule::triggerTelemetryUpdate() {
 }
 
 void GeneralModule::restart() {
+  // A pending OTA firmware must not be rolled back by its own planned restart; MQTT worked
+  markRunningAppValid();
   if (_eventListener != nullptr) {
     _eventListener->onRestartRequested();
   }

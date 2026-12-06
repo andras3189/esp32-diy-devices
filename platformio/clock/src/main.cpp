@@ -80,6 +80,7 @@
 #include "gpio/EspAdcReader.h"
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
+#include "ota/OtaAppValidator.h"
 #include "time/EspTimeProvider.h"
 #include "watchdog/TaskWatchdog.h"
 
@@ -201,6 +202,13 @@ EspTimeProvider timeProvider;
 EspSerialLogger logger;
 EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
+OtaAppValidator otaAppValidator;
+
+// OTA rollback: keep a freshly OTA-installed firmware in "pending verify" state until otaAppValidator confirms it.
+// Without this override Arduino marks every new firmware valid right at boot.
+extern "C" bool verifyRollbackLater() {
+  return true;
+}
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval);
@@ -396,6 +404,7 @@ void setup() {
   printDeviceData();
   // aquireMacAddress();
   checkMenuconfigSettings();
+  otaAppValidator.setup();
 
   esp_err_t wdtErr = configureTaskWatchdog(taskWatchdogTimeoutMs);
   if (wdtErr != ESP_OK) {
@@ -499,6 +508,9 @@ void setup() {
 }
 
 void loop() {
+  // OTA rollback: confirm a new firmware once it has run for a while with a working settings page
+  otaAppValidator.loop(settingsModule.isServerRunning());
+
   // wifi connection check
   wifiModule.loop();
 

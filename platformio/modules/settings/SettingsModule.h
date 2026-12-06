@@ -32,6 +32,10 @@ public:
 
   void setup();
 
+  bool isServerRunning() const {
+    return _server != nullptr;
+  }
+
 private:
   static constexpr size_t POST_BUF_SIZE = MQTT_MAX_CERT_SIZE + 2560;
   static constexpr uint64_t RESTART_DELAY_US = 300000ULL;

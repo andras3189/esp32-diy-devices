@@ -7,6 +7,7 @@
 
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
+#include "ota/OtaAppValidator.h"
 #include "time/EspTimeProvider.h"
 #include "Esp32SystemTimeModule.h"
 #include "SystemTimeStatusCollector.h"
@@ -183,6 +184,14 @@ MqttGeneralEventListener mqttGeneralEventListener(
 GeneralMqttSubscriber generalMqttSubscriber(mqttModule, generalModule);
 
 // function definitions
+OtaAppValidator otaAppValidator;
+
+// OTA rollback: keep a freshly OTA-installed firmware in "pending verify" state until otaAppValidator confirms it.
+// Without this override Arduino marks every new firmware valid right at boot.
+extern "C" bool verifyRollbackLater() {
+  return true;
+}
+
 void setupMqttTopics();
 void mqttCallback(char*, byte*, unsigned int);
 void wifiConnectionCallback(WifiModule::ConnectionResult);
@@ -196,6 +205,7 @@ void buttonStateChanged(int, int, bool);
 
 void setup() {
   Serial.begin(115200);
+  otaAppValidator.setup();
 
   // pin modes
   pinMode(redLedPin, OUTPUT);
@@ -275,6 +285,9 @@ void setup() {
 }
 
 void loop() {
+  // OTA rollback: confirm a new firmware once it has run for a while with a working settings page
+  otaAppValidator.loop(settingsModule.isServerRunning());
+
   // wifi connection check
   wifiModule.loop();
 

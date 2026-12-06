@@ -6,6 +6,7 @@
 #include "http/HtmlChunkWriter.h"
 #include "http/HttpFormParser.h"
 #include "http/HttpRequestReader.h"
+#include "ota/OtaAppValidator.h"
 #include "preferences/PreferencesUpdater.h"
 
 static const char* PAGE_HEAD = R"rawhtml(<!DOCTYPE html>
@@ -102,6 +103,7 @@ void SettingsModule::setup() {
 #endif
 
   if (httpd_start(&_server, &config) != ESP_OK) {
+    _server = nullptr;
     Serial.println("Failed to start Settings HTTP server on port 80");
     return;
   }
@@ -786,6 +788,8 @@ esp_err_t SettingsModule::sendRestartWaitPage(
 }
 
 void SettingsModule::scheduleRestart() {
+  // A pending OTA firmware must not be rolled back by its own planned restart; the settings page worked
+  markRunningAppValid();
   if (_restartTimer == nullptr) {
     esp_timer_create_args_t timerArgs = {};
     timerArgs.callback = [](void*) { ESP.restart(); };
