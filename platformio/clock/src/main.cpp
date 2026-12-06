@@ -505,7 +505,6 @@ void setup() {
   attachButtonHandlers();
 
   delay(200);
-  Serial.printf("testing ota rollback (#1)\n");
 }
 
 void loop() {
