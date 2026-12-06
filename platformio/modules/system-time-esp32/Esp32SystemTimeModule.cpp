@@ -49,7 +49,7 @@ void Esp32SystemTimeModule::startSyncTask() {
     return;
   }
   xTaskCreatePinnedToCore(
-      syncTaskEntry, "ntpSync", SYNC_TASK_STACK_SIZE, this, SYNC_TASK_PRIORITY, &_syncTaskHandle, tskNO_AFFINITY);
+      syncTaskEntry, "ntpSync", SYNC_TASK_STACK_SIZE, this, SYNC_TASK_PRIORITY, &_syncTaskHandle, SYNC_TASK_CORE);
 }
 
 void Esp32SystemTimeModule::syncTaskEntry(void* arg) {

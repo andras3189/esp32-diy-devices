@@ -11,6 +11,9 @@ public:
   // Above the audio task (6), below the Wi-Fi / lwIP tasks.
   static constexpr UBaseType_t SYNC_TASK_PRIORITY = 7;
   static constexpr uint32_t SYNC_TASK_STACK_SIZE = 6144;
+  // Core 0 (with Wi-Fi / lwIP): keeps core 1 free for the audio task, so the sync task cannot delay a
+  // precisely timed playback start.
+  static constexpr BaseType_t SYNC_TASK_CORE = 0;
 
   Esp32SystemTimeModule(PreferencesStorage& preferences, TimeProvider& timeProvider, Logger& logger)
       : SystemTimeModule(preferences, timeProvider, logger) {}
