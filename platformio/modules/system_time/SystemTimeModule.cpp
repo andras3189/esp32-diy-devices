@@ -273,7 +273,10 @@ uint32_t SystemTimeModule::onBurstCompleted(uint8_t slot, uint32_t serverIp, con
     time_t currentSec = static_cast<time_t>(syncTimeUs / 1000000LL);
     struct tm timeinfo;
     gmtime_r(&currentSec, &timeinfo);
-    _logger.printf("NTP High Precision time (UTC): %s", asctime(&timeinfo));
+    // strftime into a local buffer: asctime() uses a static buffer shared with other tasks
+    char timeBuf[32];
+    strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &timeinfo);
+    _logger.printf("NTP High Precision time (UTC): %s\n", timeBuf);
   }
 
   if (!accepted) {
