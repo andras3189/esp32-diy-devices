@@ -10,6 +10,4 @@ public:
 
 private:
   const SystemTimeModule& _systemTimeModule;
-
-  static void formatCountdown(char* out, size_t outSize, unsigned long remainingMs);
 };

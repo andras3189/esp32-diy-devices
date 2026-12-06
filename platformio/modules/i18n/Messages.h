@@ -45,14 +45,14 @@ public:
   static const char* mqttCertLabel(Language lang);
   
   static const char* ntpHeader(Language lang);
-  static const char* ntpSyncModeLabel(Language lang);
-  static const char* ntpSyncModeBuiltin(Language lang);
-  static const char* ntpSyncModeHighPrecision(Language lang);
   static const char* ntpServer1Label(Language lang);
   static const char* ntpServer2Label(Language lang);
   static const char* ntpServer3Label(Language lang);
   static const char* ntpTimezoneLabel(Language lang);
   static const char* ntpSyncIntervalLabel(Language lang);
+  static const char* hpSyncHeader(Language lang);
+  static const char* hpSyncActiveLabel(Language lang);
+  static const char* hpSyncServerLabel(Language lang);
   
   static const char* audioHeader(Language lang);
   static const char* audioHostPrebufferSizeLabel(Language lang);
@@ -92,6 +92,7 @@ public:
   static const char* flashFilesystemHeader(Language lang);
   static const char* wifiInfoHeader(Language lang);
   static const char* ntpInfoHeader(Language lang);
+  static const char* hpSyncInfoHeader(Language lang);
 
   static const char* chipModelLabel(Language lang);
   static const char* deviceModelLabel(Language lang);
@@ -147,6 +148,8 @@ public:
   static const char* ntpServerLabel(Language lang);
   static const char* ntpRttLabel(Language lang);
   static const char* ntpOffsetLabel(Language lang);
+  static const char* hpSyncStatusLabel(Language lang);
+  static const char* hpSyncDisabledText(Language lang);
 
   // OTA Update Strings
   static const char* otaBtn(Language lang);

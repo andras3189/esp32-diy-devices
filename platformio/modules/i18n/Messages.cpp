@@ -32,14 +32,14 @@ static const char* const STR_MQTT_BUFFER_SIZE[]       = { "Buffer Size (bytes)",
 static const char* const STR_MQTT_CERT[]              = { "CA Certificate (PEM)", "CA Tanúsítvány (PEM)" };
 
 static const char* const STR_NTP_HEADER[]             = { "NTP Settings", "NTP Beállítások" };
-static const char* const STR_NTP_SYNC_MODE[]          = { "Synchronization Mode", "Szinkronizáció módja" };
-static const char* const STR_NTP_MODE_BUILTIN[]       = { "Built-in", "Beépített" };
-static const char* const STR_NTP_MODE_HIGH_PREC[]     = { "High Precision", "Nagy pontosságú" };
 static const char* const STR_NTP_SERVER1[]            = { "NTP Server 1", "NTP Szerver 1" };
 static const char* const STR_NTP_SERVER2[]            = { "NTP Server 2", "NTP Szerver 2" };
 static const char* const STR_NTP_SERVER3[]            = { "NTP Server 3", "NTP Szerver 3" };
 static const char* const STR_NTP_TIMEZONE[]           = { "Timezone (POSIX TZ format)", "Időzóna (POSIX TZ formátum)" };
 static const char* const STR_NTP_SYNC_INTERVAL[]      = { "NTP Sync Interval (minutes)", "NTP Szinkronizálási Időköz (perc)" };
+static const char* const STR_HP_SYNC_HEADER[]         = { "High Precision Time Sync", "Nagy pontosságú időszinkron" };
+static const char* const STR_HP_SYNC_ACTIVE[]         = { "High Precision Sync Enabled", "Nagy pontosságú szinkron bekapcsolva" };
+static const char* const STR_HP_SYNC_SERVER[]         = { "NTP Server (local recommended)", "NTP Szerver (lokális ajánlott)" };
  
 static const char* const STR_AUDIO_HEADER[]           = { "Audio Settings", "Audio Beállítások" };
 static const char* const STR_AUDIO_HOST_PREBUFFER_SIZE[] = { "URL stream prebuffer (ms)", "Hálózati indító puffer (ms)" };
@@ -80,6 +80,7 @@ static const char* const STR_PSRAM_HEADER[]           = { "PSRAM (External RAM)"
 static const char* const STR_FLASH_FS_HEADER[]        = { "Flash & Filesystem", "Flash & Fájlrendszer" };
 static const char* const STR_WIFI_INFO_HEADER[]       = { "Wi-Fi Information", "Wi-Fi Információk" };
 static const char* const STR_NTP_INFO_HEADER[]        = { "NTP Information", "NTP Információk" };
+static const char* const STR_HP_SYNC_INFO_HEADER[]    = { "High Precision Time Sync", "Nagy pontosságú időszinkron" };
 
 static const char* const STR_CHIP_MODEL[]             = { "Chip Model & Rev", "Chip modell & revízió" };
 static const char* const STR_DEVICE_MODEL[]           = { "Device Model", "Eszköz Modell" };
@@ -135,6 +136,8 @@ static const char* const STR_NTP_SYNC_IN_PROGRESS[]   = { "In progress", "Folyam
 static const char* const STR_NTP_SERVER[]             = { "Server", "Szerver" };
 static const char* const STR_NTP_RTT[]                = { "RTT", "RTT" };
 static const char* const STR_NTP_OFFSET[]             = { "Time Offset (td)", "Időeltérés (td)" };
+static const char* const STR_HP_SYNC_STATUS[]         = { "Status", "Állapot" };
+static const char* const STR_HP_SYNC_DISABLED[]       = { "Disabled", "Kikapcsolva" };
 
 static const char* const STR_OTA_BTN[]               = { "Firmware Update", "Firmware Frissítés" };
 static const char* const STR_DOCUMENTATION_BTN[]      = { "Documentation", "Dokumentáció" };
@@ -192,14 +195,14 @@ const char* Messages::mqttBufferSizeLabel(Language lang) { return STR_MQTT_BUFFE
 const char* Messages::mqttCertLabel(Language lang) { return STR_MQTT_CERT[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::ntpHeader(Language lang) { return STR_NTP_HEADER[static_cast<uint8_t>(lang)]; }
-const char* Messages::ntpSyncModeLabel(Language lang) { return STR_NTP_SYNC_MODE[static_cast<uint8_t>(lang)]; }
-const char* Messages::ntpSyncModeBuiltin(Language lang) { return STR_NTP_MODE_BUILTIN[static_cast<uint8_t>(lang)]; }
-const char* Messages::ntpSyncModeHighPrecision(Language lang) { return STR_NTP_MODE_HIGH_PREC[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer1Label(Language lang) { return STR_NTP_SERVER1[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer2Label(Language lang) { return STR_NTP_SERVER2[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpServer3Label(Language lang) { return STR_NTP_SERVER3[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpTimezoneLabel(Language lang) { return STR_NTP_TIMEZONE[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpSyncIntervalLabel(Language lang) { return STR_NTP_SYNC_INTERVAL[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncHeader(Language lang) { return STR_HP_SYNC_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncActiveLabel(Language lang) { return STR_HP_SYNC_ACTIVE[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncServerLabel(Language lang) { return STR_HP_SYNC_SERVER[static_cast<uint8_t>(lang)]; }
  
 const char* Messages::audioHeader(Language lang) { return STR_AUDIO_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::audioHostPrebufferSizeLabel(Language lang) { return STR_AUDIO_HOST_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
@@ -238,6 +241,7 @@ const char* Messages::psramHeader(Language lang) { return STR_PSRAM_HEADER[stati
 const char* Messages::flashFilesystemHeader(Language lang) { return STR_FLASH_FS_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::wifiInfoHeader(Language lang) { return STR_WIFI_INFO_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpInfoHeader(Language lang) { return STR_NTP_INFO_HEADER[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncInfoHeader(Language lang) { return STR_HP_SYNC_INFO_HEADER[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::chipModelLabel(Language lang) { return STR_CHIP_MODEL[static_cast<uint8_t>(lang)]; }
 const char* Messages::deviceModelLabel(Language lang) { return STR_DEVICE_MODEL[static_cast<uint8_t>(lang)]; }
@@ -293,6 +297,8 @@ const char* Messages::ntpSyncInProgressText(Language lang) { return STR_NTP_SYNC
 const char* Messages::ntpServerLabel(Language lang) { return STR_NTP_SERVER[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpRttLabel(Language lang) { return STR_NTP_RTT[static_cast<uint8_t>(lang)]; }
 const char* Messages::ntpOffsetLabel(Language lang) { return STR_NTP_OFFSET[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncStatusLabel(Language lang) { return STR_HP_SYNC_STATUS[static_cast<uint8_t>(lang)]; }
+const char* Messages::hpSyncDisabledText(Language lang) { return STR_HP_SYNC_DISABLED[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::otaBtn(Language lang) { return STR_OTA_BTN[static_cast<uint8_t>(lang)]; }
 const char* Messages::documentationBtn(Language lang) { return STR_DOCUMENTATION_BTN[static_cast<uint8_t>(lang)]; }

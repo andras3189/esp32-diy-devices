@@ -113,10 +113,10 @@
 #include "Sht40TelemetryCollector.h"
 #endif
 
+#include "Esp32HighPrecisionTimeModule.h"
 #include "Esp32SystemTimeModule.h"
-#include "SystemTimeConfig.h"
+#include "HighPrecisionTimeTelemetryCollector.h"
 #include "SystemTimeStatusCollector.h"
-#include "SystemTimeTelemetryCollector.h"
 #include "WifiModule.h"
 #include "WifiTelemetryCollector.h"
 #include "MqttTelemetryCollector.h"
@@ -125,6 +125,8 @@
 #include "AuthSettingsSection.h"
 #include "http/BasicAuthenticator.h"
 #include "MqttSettingsSection.h"
+#include "HighPrecisionTimeInfoSection.h"
+#include "HighPrecisionTimeSettingsSection.h"
 #include "NtpInfoSection.h"
 #include "NtpSettingsSection.h"
 #include "SettingsModule.h"
@@ -202,7 +204,10 @@ WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 // system time module
 Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
-SystemTimeTelemetryCollector systemTimeTelemetryCollector(systemTimeModule);
+
+// high precision time sync (synchronized audio start)
+Esp32HighPrecisionTimeModule highPrecisionTimeModule(preferencesStorage, timeProvider, logger);
+HighPrecisionTimeTelemetryCollector highPrecisionTimeTelemetryCollector(highPrecisionTimeModule);
 
 // mqtt module
 WiFiClient espClient; // mqtt - no ssl
@@ -290,22 +295,26 @@ FactoryResetModule factoryResetModule(greenLedPin, 10000);
 WifiSettingsSection wifiSettingsSection;
 MqttSettingsSection mqttSettingsSection;
 NtpSettingsSection ntpSettingsSection;
+HighPrecisionTimeSettingsSection highPrecisionTimeSettingsSection;
 AudioSettingsSection audioSettingsSection;
 AuthSettingsSection authSettingsSection;
 SettingsSection* settingsSections[] = {
     &wifiSettingsSection,
     &mqttSettingsSection,
     &ntpSettingsSection,
+    &highPrecisionTimeSettingsSection,
     &audioSettingsSection,
     &authSettingsSection,
 };
 SystemInfoSection systemInfoSection;
 WifiInfoSection wifiInfoSection;
 NtpInfoSection ntpInfoSection(systemTimeModule);
+HighPrecisionTimeInfoSection highPrecisionTimeInfoSection(highPrecisionTimeModule);
 InfoSection* infoSections[] = {
     &systemInfoSection,
     &wifiInfoSection,
     &ntpInfoSection,
+    &highPrecisionTimeInfoSection,
 };
 BasicAuthenticator basicAuthenticator;
 SettingsModule settingsModule(
@@ -344,7 +353,7 @@ TelemetryCollector* telemetryCollectors[] = {
     &generalTelemetryCollector,
     &mqttTelemetryCollector,
     &wifiTelemetryCollector,
-    &systemTimeTelemetryCollector,
+    &highPrecisionTimeTelemetryCollector,
     &audioTelemetryCollector,
 #if SHT40_ENABLED == 1
     &sht40TelemetryCollector,
@@ -423,6 +432,7 @@ void setup() {
 
   // system time
   systemTimeModule.setup(wifiModule.isAPMode());
+  highPrecisionTimeModule.setup(wifiModule.isAPMode());
 
   // mqtt
   mqttModule.setup(espClient, espClientSsl);
@@ -460,7 +470,7 @@ void setup() {
   // audio
   audioModule.addDecoder(wavDecoder);
   audioModule.addDecoder(mp3Decoder);
-  audioModule.setSyncClock(&systemTimeModule);
+  audioModule.setSyncClock(&highPrecisionTimeModule);
   audioModule.setup();
   audioModule.setEventListener(&audioEventListener);
 

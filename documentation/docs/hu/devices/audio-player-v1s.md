@@ -20,6 +20,7 @@ Az eszköz a következő szoftveres és hardveres modulokat tartalmazza (az SHT4
 * [Audio](../modules/audio.md) (WAV és MP3 lejátszó 10 sinkkel)
 * [RGB LED](../modules/rgb-led.md)
 * [Time](../modules/time.md) (hálózati időszinkronizáció)
+* [High precision time](../modules/high-precision-time.md) (nagy pontosságú időszinkron több eszközös audio indításhoz)
 * [WiFi](../modules/wifi.md) (Wi-Fi kapcsolatkezelő)
 * [MQTT](../modules/mqtt.md) (üzenetküldés és parancsvezérlés)
 * [Factory reset](../modules/factory-reset.md) (gyári visszaállítás)

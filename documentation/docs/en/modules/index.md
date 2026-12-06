@@ -14,6 +14,7 @@ The ESP32 firmware features a modular architecture: every smart device model is 
 * [**Settings**](settings.md): Built-in asynchronous HTTP webserver for browser-based module and hardware configuration.
 * [**SHT40**](sht40.md): Sensirion digital temperature and relative humidity measurements with telemetry error tracking.
 * [**Time**](time.md): Network NTP synchronization, POSIX timezone support, and Unix timestamp publishing.
+* [**High precision time**](high-precision-time.md): High precision time measurement from a local NTP server for synchronized audio start across multiple devices.
 * [**WiFi**](wifi.md): AP setup mode, STA client networking, and boot-time strongest signal mesh connection locking.
 * [**Button**](button.md): Momentary pushbutton driver with single-click, double-click, and long-press event detection.
 * [**Button matrix**](button-matrix.md): Multiplexed keypad driver (e.g. 16-key console) with a dedicated hardware reboot trigger.

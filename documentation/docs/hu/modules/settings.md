@@ -20,5 +20,6 @@ A konfigurációs felületen megjelenő egyes beállítási mezők részletes le
 * [**General beállítások**](general.md#beallitasok): Eszköz megjelenített neve, UI nyelve.
 * [**Audio beállítások**](audio.md#beallitasok): Fájl és hálózati indítási pufferméretek (prebuffer).
 * [**MQTT beállítások**](mqtt.md#beallitasok): Broker elérhetőség, SSL és CA tanúsítványok, topicok, pufferméretek.
-* [**Time beállítások**](time.md#beallitasok): Szinkronizálási mód, NTP időszerverek, POSIX időzóna, szinkronizálási intervallum.
+* [**Time beállítások**](time.md#beallitasok): NTP időszerverek, POSIX időzóna, szinkronizálási intervallum.
+* [**High precision time beállítások**](high-precision-time.md#beallitasok): Nagy pontosságú időszinkron be/ki, NTP szerver.
 * [**WiFi beállítások**](wifi.md#beallitasok): Wi-Fi hálózati adatok (SSID, jelszó, Wi-Fi alvó mód).

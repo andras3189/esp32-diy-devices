@@ -23,12 +23,7 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   size_t ntpServer3Read = _preferences.getBytes("server3", ntpServer3Buf, sizeof(ntpServer3Buf) - 1);
   size_t ntpTimeZoneRead = _preferences.getBytes("tz", ntpTimeZoneBuf, sizeof(ntpTimeZoneBuf) - 1);
   uint32_t ntpSyncInterval = _preferences.getUInt("syncInt", 15);
-  uint8_t ntpSyncModeVal = _preferences.getUChar("syncMode", static_cast<uint8_t>(NTP_SYNC_MODE_DEFAULT));
   _preferences.end();
-
-  NtpSyncMode ntpSyncMode = (ntpSyncModeVal == static_cast<uint8_t>(NtpSyncMode::HIGH_PRECISION))
-                                ? NtpSyncMode::HIGH_PRECISION
-                                : NtpSyncMode::BUILTIN;
 
   if (ntpServer1Read > 0) {
     strncpy(ntpServer1, ntpServer1Buf, sizeof(ntpServer1) - 1);
@@ -51,26 +46,6 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
       <h3>)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::ntpHeader(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</h3>
-      <label for="ntp_sync_mode">)rawhtml");
-  HtmlChunkWriter::sendChunk(req, Messages::ntpSyncModeLabel(lang));
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
-      <select id="ntp_sync_mode" name="ntp_sync_mode">
-        <option value="0")rawhtml");
-  if (ntpSyncMode == NtpSyncMode::BUILTIN) {
-    HtmlChunkWriter::sendChunk(req, " selected");
-  }
-  HtmlChunkWriter::sendChunk(req, ">");
-  HtmlChunkWriter::sendChunk(req, Messages::ntpSyncModeBuiltin(lang));
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</option>
-        <option value="1")rawhtml");
-  if (ntpSyncMode == NtpSyncMode::HIGH_PRECISION) {
-    HtmlChunkWriter::sendChunk(req, " selected");
-  }
-  HtmlChunkWriter::sendChunk(req, ">");
-  HtmlChunkWriter::sendChunk(req, Messages::ntpSyncModeHighPrecision(lang));
-  HtmlChunkWriter::sendChunk(req, R"rawhtml(</option>
-      </select>
-
       <label for="ntp_server1">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::ntpServer1Label(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
@@ -116,13 +91,7 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
 
 void NtpSettingsSection::save(const HttpFormParser& form) {
   _preferences.begin("ntp", false);
-  if (form.hasArg("ntp_sync_mode")) {
-    int modeInt = atoi(form.getArg("ntp_sync_mode"));
-    uint8_t modeVal = (modeInt == static_cast<int>(NtpSyncMode::HIGH_PRECISION))
-                          ? static_cast<uint8_t>(NtpSyncMode::HIGH_PRECISION)
-                          : static_cast<uint8_t>(NtpSyncMode::BUILTIN);
-    PreferencesUpdater::putUCharIfChanged(_preferences, "syncMode", modeVal);
-  }
+  PreferencesUpdater::removeIfExists(_preferences, "syncMode"); // obsolete: replaced by the high precision sync section
   const char* ntp1 = form.getArg("ntp_server1");
   PreferencesUpdater::putStringBytesIfChanged(_preferences, "server1", ntp1);
   const char* ntp2 = form.getArg("ntp_server2");

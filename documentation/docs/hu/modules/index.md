@@ -14,6 +14,7 @@ Az ESP32 firmware moduláris felépítésű: minden eszköz az alábbi specializ
 * [**Settings**](settings.md): Beépített aszinkron webszerver a modulok és eszközök böngészős konfigurálásához.
 * [**SHT40**](sht40.md): Sensirion digitális hőmérséklet- és relatív páratartalom-érzékelő mérései és hibakövetése.
 * [**Time**](time.md): Hálózati NTP időszinkronizáció, POSIX időzónakezelés és Unix időbélyeg publikálás.
+* [**High precision time**](high-precision-time.md): Nagy pontosságú időmérés egy lokális NTP szerverről több eszköz közötti szinkronizált audio indításhoz.
 * [**WiFi**](wifi.md): AP (konfigurációs) és STA (kliens) módok kezelése, mesh hálózati jelerősség alapú csatlakozás.
 * [**Gomb**](gomb.md): Nyomógombok kezelése szimpla, dupla és hosszú gombnyomás eseményekkel.
 * [**Gomb mátrix**](gomb-matrix.md): Multiplexelt gombmátrixok kezelése (pl. 16 gombos felületen) és hardveres vészkapcsoló újraindítás.

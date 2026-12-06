@@ -48,6 +48,7 @@ nav:
       - Settings: modules/settings.md
       - SHT40: modules/sht40.md
       - Time: modules/time.md
+      - High precision time: modules/high-precision-time.md
       - WiFi: modules/wifi.md
       - Button: modules/button.md
       - Button matrix: modules/button-matrix.md

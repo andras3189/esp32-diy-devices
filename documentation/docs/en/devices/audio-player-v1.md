@@ -21,6 +21,7 @@ This device includes the following hardware and software modules:
 * [Audio](../modules/audio.md) (WAV & MP3 player with 10 sinks)
 * [RGB LED](../modules/rgb-led.md)
 * [Time](../modules/time.md) (network time synchronization)
+* [High precision time](../modules/high-precision-time.md) (high precision time sync for multi-device audio start)
 * [WiFi](../modules/wifi.md) (wireless networking)
 * [MQTT](../modules/mqtt.md) (telemetry and command interface)
 * [Factory reset](../modules/factory-reset.md) (factory restore handling)
