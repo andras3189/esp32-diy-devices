@@ -27,11 +27,18 @@ protected:
   void initTasks() override;
   void notifyTasks() override;
   void taskDelay(uint32_t ms) override;
+  void lockState() const override {
+    portENTER_CRITICAL(&_stateMux);
+  }
+  void unlockState() const override {
+    portEXIT_CRITICAL(&_stateMux);
+  }
 
 private:
   EspRingBuffer _ringBuffer;
   TaskHandle_t _downloadTaskHandle = NULL;
   TaskHandle_t _audioTaskHandle = NULL;
+  mutable portMUX_TYPE _stateMux = portMUX_INITIALIZER_UNLOCKED;
 
   void downloadTask(void* arg);
   void audioTask(void* arg);

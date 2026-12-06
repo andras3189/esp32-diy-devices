@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+
 #include "AudioEventListener.h"
 #include "AudioStatusCollector.h"
 #include "mqtt/MqttPublisher.h"
@@ -17,8 +19,9 @@ private:
   MqttPublisher& _mqttPublisher;
   AudioStatusCollector& _audioStatusCollector;
   TimeProvider& _timeProvider;
-  volatile unsigned long lastStatusUpdateScheduleMillis = 0;
-  volatile bool sendStatusUpdateScheduled = false;
+  // Written from the audio and download tasks (listener callbacks), read in loop() on the main loop
+  std::atomic<unsigned long> lastStatusUpdateScheduleMillis{0};
+  std::atomic<bool> sendStatusUpdateScheduled{false};
   unsigned long statusUpdateDebounceMs = 500;
   void scheduleSendStatusUpdate();
   void sendStatusUpdate();

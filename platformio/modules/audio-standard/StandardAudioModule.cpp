@@ -270,33 +270,47 @@ void StandardAudioModule::decreaseVolume(int sinkIndex) {
 }
 
 void StandardAudioModule::setPlayState(AudioTaskState playState) {
+  // Check and write atomically: the main loop and the audio task can change the state at the same time
+  lockState();
   bool validChange = AudioTaskStateUtil::isValidStateChange(_playState, playState);
   if (validChange) {
     _playState = playState;
   }
-  if (_eventListener && validChange) {
-    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(_playState));
+  unlockState();
+
+  if (!validChange) {
+    return;
   }
-  if (validChange) {
+  // Outside the lock: the listener and the logger must not run in a critical section.
+  // Uses the parameter: _playState may have changed again since the unlock.
+  if (_eventListener) {
+    _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(playState));
+  }
 #if DEBUG_AUDIO == 1
-    _logger.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
+  _logger.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
 #endif
-  }
 }
 
 void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
+  // Check and write atomically: the main loop and the download task can change the state at the same time
+  lockState();
   bool validChange = DownloadTaskStateUtil::isValidStateChange(_downloadState, downloadState);
   if (validChange) {
     _downloadState = downloadState;
   }
-  if (_eventListener && validChange) {
-    _eventListener->onDownloadStateChanged(DownloadTaskStateUtil::getTaskStateName(_downloadState));
+  unlockState();
+
+  if (!validChange) {
+    return;
   }
-  if (validChange) {
+  // Outside the lock: the listener and the logger must not run in a critical section.
+  // Uses the parameter: _downloadState may have changed again since the unlock.
+  if (_eventListener) {
+    _eventListener->onDownloadStateChanged(DownloadTaskStateUtil::getTaskStateName(downloadState));
+  }
 #if DEBUG_AUDIO == 1
-    _logger.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
+  _logger.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
 #endif
-  }
 }
 
 size_t StandardAudioModule::calculatePrebufferSize() const {
@@ -330,8 +344,8 @@ size_t StandardAudioModule::calculateMaxFade(uint32_t sampleRate, uint8_t channe
 
 void StandardAudioModule::runDownloadTaskIteration() {
   if (_pathBuf[0] == '\0') {
-    setDownloadState(DownloadTaskState::STOPPED);
     setBufferWriteError();
+    setDownloadState(DownloadTaskState::STOPPED);
     return;
   }
 
@@ -343,10 +357,12 @@ void StandardAudioModule::runDownloadTaskIteration() {
     downloadFromStream(*dataStream);
   }
 
-  setDownloadState(DownloadTaskState::STOPPED);
+  // Buffer state first: once the download state is STOPPED, the main loop may start the next playback (playNext()),
+  // which sets the buffer state to PROCESSING. Writing the buffer state after that would overwrite it.
   if (_bufferWriteState != BufferState::ERROR) {
     _bufferWriteState = BufferState::STOPPED;
   }
+  setDownloadState(DownloadTaskState::STOPPED);
 }
 
 void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
@@ -499,10 +515,11 @@ void StandardAudioModule::runAudioTaskIteration() {
 
   _output.disable();
 
-  setPlayState(AudioTaskState::STOPPED);
+  // Buffer state first, see runDownloadTaskIteration()
   if (_bufferReadState != BufferState::ERROR) {
     _bufferReadState = BufferState::STOPPED;
   }
+  setPlayState(AudioTaskState::STOPPED);
 }
 
 void StandardAudioModule::waitForPlayStartTime(uint64_t playStartMs) {
