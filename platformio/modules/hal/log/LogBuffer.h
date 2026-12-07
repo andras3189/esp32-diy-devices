@@ -22,8 +22,14 @@ public:
   void append(LogLevel level, const char* message);
 
   // Copies the stored messages from the oldest one as "[L] text\n" lines into out, null terminated.
-  // Only whole lines are copied: it stops at the first one that does not fit. Returns the copied length.
+  // Only whole lines are copied: it stops at the first one that does not fit, except when not even the first line
+  // fits: that one is truncated, so the reader always gets past it. Returns the copied length.
   size_t read(char* out, size_t outSize);
+
+  // Same as read(), but starts with the message fromSequence. If that one was already dropped, or fromSequence is
+  // newer than getNextSequence() (the buffer was restarted), it starts with the oldest stored message.
+  // nextSequence is set to the sequence the next call should start with.
+  size_t readFrom(uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence);
 
   size_t getEntryCount();
 

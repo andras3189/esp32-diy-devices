@@ -61,21 +61,42 @@ void LogBuffer::append(LogLevel level, const char* message) {
 }
 
 size_t LogBuffer::read(char* out, size_t outSize) {
+  uint64_t nextSequence = 0;
+  return readFrom(0, out, outSize, nextSequence);
+}
+
+size_t LogBuffer::readFrom(uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence) {
+  nextSequence = fromSequence;
   if (out == nullptr || outSize == 0) {
     return 0;
   }
   size_t outLength = 0;
 
   lock();
+  // Older than the oldest stored one: those were dropped, continue with the oldest.
+  // Newer than the next one: the buffer was restarted (e.g. reboot), start again from the oldest.
+  uint64_t sequence = fromSequence;
+  if (sequence < _firstSequence || sequence > _nextSequence) {
+    sequence = _firstSequence;
+  }
   size_t position = _head;
-  size_t entryCount = static_cast<size_t>(_nextSequence - _firstSequence);
-  for (size_t i = 0; i < entryCount; i++) {
+  for (uint64_t skipped = _firstSequence; skipped < sequence; skipped++) {
+    position = advance(position, ENTRY_HEADER_SIZE + readTextLength(position));
+  }
+
+  for (; sequence < _nextSequence; sequence++) {
     uint8_t level = 0;
     readBytes(position, &level, 1);
-    size_t textLength = readTextLength(position);
+    size_t entryTextLength = readTextLength(position);
+    size_t textLength = entryTextLength;
     // + 1 for the new line, + 1 for the null terminator
     if (outLength + LINE_PREFIX_LENGTH + textLength + 1 + 1 > outSize) {
-      break;
+      // A line longer than the whole output is truncated, otherwise the reader could never get past it
+      bool firstLine = (outLength == 0);
+      if (!firstLine || outSize <= LINE_PREFIX_LENGTH + 1 + 1) {
+        break;
+      }
+      textLength = outSize - (LINE_PREFIX_LENGTH + 1 + 1);
     }
     out[outLength++] = '[';
     out[outLength++] = Logger::getLevelChar(static_cast<LogLevel>(level));
@@ -84,8 +105,9 @@ size_t LogBuffer::read(char* out, size_t outSize) {
     readBytes(advance(position, ENTRY_HEADER_SIZE), reinterpret_cast<uint8_t*>(out + outLength), textLength);
     outLength += textLength;
     out[outLength++] = '\n';
-    position = advance(position, ENTRY_HEADER_SIZE + textLength);
+    position = advance(position, ENTRY_HEADER_SIZE + entryTextLength);
   }
+  nextSequence = sequence;
   unlock();
 
   out[outLength] = '\0';

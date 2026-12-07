@@ -153,7 +153,18 @@ TEST(LogBufferTest, Read_CopiesOnlyWholeLinesThatFit) {
 
   // "[I] first\n" is 10 characters, + null terminator = 11; the second line does not fit
   EXPECT_EQ(readAll(buffer, 11), "[I] first\n");
-  EXPECT_EQ(readAll(buffer, 10), "");
+}
+
+TEST(LogBufferTest, Read_TruncatesFirstLineWhenNotEvenThatFits) {
+  uint8_t storage[256];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "first");
+
+  EXPECT_EQ(readAll(buffer, 10), "[I] firs\n");
+  // "[I] \n" + null terminator: no room for any text, nothing is copied
+  EXPECT_EQ(readAll(buffer, 6), "");
+  EXPECT_EQ(readAll(buffer, 7), "[I] f\n");
 }
 
 TEST(LogBufferTest, Read_ZeroSizeOutputReturnsZero) {
@@ -230,6 +241,127 @@ TEST(LogBufferTest, Init_ResetsSequence) {
 
   EXPECT_EQ(buffer.getFirstSequence(), 0u);
   EXPECT_EQ(buffer.getNextSequence(), 0u);
+}
+
+TEST(LogBufferTest, ReadFrom_ReturnsMessagesFromGivenSequence) {
+  uint8_t storage[256];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "m0");
+  buffer.append(LogLevel::WARN, "m1");
+  buffer.append(LogLevel::ERROR, "m2");
+
+  char out[256];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(1, out, sizeof(out), next);
+
+  EXPECT_EQ(std::string(out, length), "[W] m1\n[E] m2\n");
+  EXPECT_EQ(next, 3u);
+}
+
+TEST(LogBufferTest, ReadFrom_NextSequenceReturnsOnlyNewMessages) {
+  uint8_t storage[256];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  char out[256];
+  uint64_t next = 0;
+
+  buffer.append(LogLevel::INFO, "m0");
+  buffer.readFrom(0, out, sizeof(out), next);
+  EXPECT_EQ(next, 1u);
+
+  size_t length = buffer.readFrom(next, out, sizeof(out), next);
+  EXPECT_EQ(length, 0u);
+  EXPECT_STREQ(out, "");
+  EXPECT_EQ(next, 1u);
+
+  buffer.append(LogLevel::INFO, "m1");
+  length = buffer.readFrom(next, out, sizeof(out), next);
+  EXPECT_EQ(std::string(out, length), "[I] m1\n");
+  EXPECT_EQ(next, 2u);
+}
+
+TEST(LogBufferTest, ReadFrom_DroppedSequenceStartsWithOldest) {
+  // Room for exactly two "msgN" entries
+  uint8_t storage[2 * (LogBuffer::ENTRY_HEADER_SIZE + 4)];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  for (int i = 0; i < 5; i++) {
+    std::string text = "msg" + std::to_string(i);
+    buffer.append(LogLevel::INFO, text.c_str());
+  }
+
+  char out[256];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(1, out, sizeof(out), next);
+
+  EXPECT_EQ(std::string(out, length), "[I] msg3\n[I] msg4\n");
+  EXPECT_EQ(next, 5u);
+}
+
+TEST(LogBufferTest, ReadFrom_SequenceNewerThanNextStartsWithOldest) {
+  uint8_t storage[256];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "after reboot");
+
+  char out[256];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(1000, out, sizeof(out), next);
+
+  EXPECT_EQ(std::string(out, length), "[I] after reboot\n");
+  EXPECT_EQ(next, 1u);
+}
+
+TEST(LogBufferTest, ReadFrom_SmallOutputContinuesWhereItStopped) {
+  uint8_t storage[256];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "aaaa");
+  buffer.append(LogLevel::INFO, "bbbb");
+  buffer.append(LogLevel::INFO, "cccc");
+
+  // One "[I] xxxx\n" line is 9 characters, + null terminator: one line per call
+  char out[12];
+  uint64_t next = 0;
+  std::string all;
+  for (int i = 0; i < 3; i++) {
+    size_t length = buffer.readFrom(next, out, sizeof(out), next);
+    EXPECT_EQ(length, 9u);
+    all += std::string(out, length);
+  }
+
+  EXPECT_EQ(all, "[I] aaaa\n[I] bbbb\n[I] cccc\n");
+  EXPECT_EQ(next, 3u);
+}
+
+TEST(LogBufferTest, ReadFrom_AfterWrapAroundFindsGivenSequence) {
+  uint8_t storage[23];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  for (int i = 0; i < 50; i++) {
+    std::string text = "m" + std::to_string(i);
+    buffer.append(LogLevel::INFO, text.c_str());
+  }
+
+  char out[64];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(buffer.getNextSequence() - 1, out, sizeof(out), next);
+
+  EXPECT_EQ(std::string(out, length), "[I] m49\n");
+  EXPECT_EQ(next, 50u);
+}
+
+TEST(LogBufferTest, ReadFrom_ZeroSizeOutputKeepsSequence) {
+  uint8_t storage[64];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "x");
+
+  char out[1];
+  uint64_t next = 99;
+  EXPECT_EQ(buffer.readFrom(0, out, 0, next), 0u);
+  EXPECT_EQ(next, 0u);
 }
 
 namespace {
