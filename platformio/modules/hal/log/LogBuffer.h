@@ -7,18 +7,22 @@
 
 // Keeps the latest log messages in fixed size slots; when all slots are used, the oldest message is overwritten.
 // The storage is given by the caller (no allocation here), so the platform decides where it lives (e.g. PSRAM).
-// Slot layout: [level: 1 byte][text length: 1 byte][text], the trailing new line is not stored.
+// Slot layout: [level: 1 byte][uptime ms: 8 bytes][text length: 1 byte][text], the trailing new line is not stored.
 // Every stored message gets the next sequence number, and message N is always in slot N % slot count: a message
 // is found without searching, and every lock only covers one slot.
 class LogBuffer {
 public:
-  static constexpr size_t SLOT_HEADER_SIZE = 2;
+  // Level, uptime ms and text length
+  static constexpr size_t SLOT_HEADER_SIZE = 1 + 8 + 1;
   // Longest stored text: the longest message the Logger formats
   static constexpr size_t MAX_TEXT_LENGTH = Logger::MAX_MESSAGE_SIZE - 1;
   static constexpr size_t SLOT_SIZE = SLOT_HEADER_SIZE + MAX_TEXT_LENGTH;
   static_assert(MAX_TEXT_LENGTH <= UINT8_MAX, "the text length is stored in 1 byte");
-  // Smallest output of read() / readFrom() that always fits the longest line: "[L] " + text + "\n" + null terminator
-  static constexpr size_t MIN_READ_SIZE = 4 + MAX_TEXT_LENGTH + 1 + 1;
+  // Longest "<seconds>.<ms> " uptime prefix: 17 digits of UINT64_MAX / 1000, "." + 3 digits, " "
+  static constexpr size_t MAX_UPTIME_LENGTH = 17 + 4 + 1;
+  // Smallest output of read() / readFrom() that always fits the longest line:
+  // "[L] " + uptime + text + "\n" + null terminator
+  static constexpr size_t MIN_READ_SIZE = 4 + MAX_UPTIME_LENGTH + MAX_TEXT_LENGTH + 1 + 1;
 
   virtual ~LogBuffer() = default;
 
@@ -26,10 +30,11 @@ public:
   // Until it is called (or with nullptr / smaller size than one slot), append() and read() do nothing.
   void init(uint8_t* storage, size_t size);
 
-  // Longer texts are truncated to MAX_TEXT_LENGTH
-  void append(LogLevel level, const char* message);
+  // uptimeMs: time since boot when the message was logged. Longer texts are truncated to MAX_TEXT_LENGTH.
+  void append(LogLevel level, uint64_t uptimeMs, const char* message);
 
-  // Copies the stored messages from the oldest one as "[L] text\n" lines into out, null terminated.
+  // Copies the stored messages from the oldest one as "[L] <seconds>.<ms> text\n" lines (e.g. "[I] 12.345 text")
+  // into out, null terminated.
   // Only whole lines are copied: it stops at the first one that does not fit. Returns the copied length.
   // outSize must be at least MIN_READ_SIZE, otherwise nothing is copied (and out is left unchanged).
   size_t read(char* out, size_t outSize);
