@@ -17,7 +17,8 @@ void LogBuffer::init(uint8_t* storage, size_t size) {
   }
   _head = 0;
   _used = 0;
-  _entryCount = 0;
+  _firstSequence = 0;
+  _nextSequence = 0;
   unlock();
 }
 
@@ -55,7 +56,7 @@ void LogBuffer::append(LogLevel level, const char* message) {
   writeBytes(tail, header, ENTRY_HEADER_SIZE);
   writeBytes(advance(tail, ENTRY_HEADER_SIZE), reinterpret_cast<const uint8_t*>(message), textLength);
   _used += entrySize;
-  _entryCount++;
+  _nextSequence++;
   unlock();
 }
 
@@ -67,7 +68,8 @@ size_t LogBuffer::read(char* out, size_t outSize) {
 
   lock();
   size_t position = _head;
-  for (size_t i = 0; i < _entryCount; i++) {
+  size_t entryCount = static_cast<size_t>(_nextSequence - _firstSequence);
+  for (size_t i = 0; i < entryCount; i++) {
     uint8_t level = 0;
     readBytes(position, &level, 1);
     size_t textLength = readTextLength(position);
@@ -92,16 +94,30 @@ size_t LogBuffer::read(char* out, size_t outSize) {
 
 size_t LogBuffer::getEntryCount() {
   lock();
-  size_t count = _entryCount;
+  size_t count = static_cast<size_t>(_nextSequence - _firstSequence);
   unlock();
   return count;
+}
+
+uint64_t LogBuffer::getFirstSequence() {
+  lock();
+  uint64_t sequence = _firstSequence;
+  unlock();
+  return sequence;
+}
+
+uint64_t LogBuffer::getNextSequence() {
+  lock();
+  uint64_t sequence = _nextSequence;
+  unlock();
+  return sequence;
 }
 
 void LogBuffer::dropOldestEntry() {
   size_t entrySize = ENTRY_HEADER_SIZE + readTextLength(_head);
   _head = advance(_head, entrySize);
   _used -= entrySize;
-  _entryCount--;
+  _firstSequence++;
 }
 
 void LogBuffer::writeBytes(size_t position, const uint8_t* data, size_t length) {

@@ -179,6 +179,59 @@ TEST(LogBufferTest, Init_ClearsStoredMessages) {
   EXPECT_EQ(readAll(buffer), "");
 }
 
+TEST(LogBufferTest, Sequence_StartsAtZeroAndIncrementsPerStoredMessage) {
+  uint8_t storage[64];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  EXPECT_EQ(buffer.getFirstSequence(), 0u);
+  EXPECT_EQ(buffer.getNextSequence(), 0u);
+
+  buffer.append(LogLevel::INFO, "a");
+  buffer.append(LogLevel::INFO, "b");
+
+  EXPECT_EQ(buffer.getFirstSequence(), 0u);
+  EXPECT_EQ(buffer.getNextSequence(), 2u);
+}
+
+TEST(LogBufferTest, Sequence_FirstFollowsDroppedMessages) {
+  // Room for exactly two "msgN" entries
+  uint8_t storage[2 * (LogBuffer::ENTRY_HEADER_SIZE + 4)];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+
+  for (int i = 0; i < 5; i++) {
+    buffer.append(LogLevel::INFO, "msgX");
+  }
+
+  EXPECT_EQ(buffer.getFirstSequence(), 3u);
+  EXPECT_EQ(buffer.getNextSequence(), 5u);
+  EXPECT_EQ(buffer.getEntryCount(), 2u);
+}
+
+TEST(LogBufferTest, Sequence_NotIncrementedWhenMessageIsNotStored) {
+  LogBuffer withoutStorage;
+  withoutStorage.append(LogLevel::INFO, "x");
+  EXPECT_EQ(withoutStorage.getNextSequence(), 0u);
+
+  uint8_t storage[64];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, nullptr);
+  EXPECT_EQ(buffer.getNextSequence(), 0u);
+}
+
+TEST(LogBufferTest, Init_ResetsSequence) {
+  uint8_t storage[64];
+  LogBuffer buffer;
+  buffer.init(storage, sizeof(storage));
+  buffer.append(LogLevel::INFO, "x");
+
+  buffer.init(storage, sizeof(storage));
+
+  EXPECT_EQ(buffer.getFirstSequence(), 0u);
+  EXPECT_EQ(buffer.getNextSequence(), 0u);
+}
+
 namespace {
 
 class CountingLogBuffer : public LogBuffer {

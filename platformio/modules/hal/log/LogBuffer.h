@@ -8,6 +8,8 @@
 // Keeps the latest log messages in a fixed size byte ring; when it is full, the oldest messages are dropped.
 // The storage is given by the caller (no allocation here), so the platform decides where it lives (e.g. PSRAM).
 // Entry layout: [level: 1 byte][text length: 2 bytes][text], the trailing new line is not stored.
+// Every stored message gets the next sequence number. Entries are contiguous, so only the sequence number of the
+// oldest stored entry is kept: the i-th entry from the oldest has getFirstSequence() + i.
 class LogBuffer {
 public:
   static constexpr size_t ENTRY_HEADER_SIZE = 3;
@@ -25,6 +27,11 @@ public:
 
   size_t getEntryCount();
 
+  // Sequence number of the oldest stored message; equals getNextSequence() when the buffer is empty
+  uint64_t getFirstSequence();
+  // Sequence number the next stored message gets
+  uint64_t getNextSequence();
+
 protected:
   // Protects the ring from concurrent append / read calls. Nothing else may run inside.
   virtual void lock() {}
@@ -41,5 +48,7 @@ private:
   size_t _size = 0;
   size_t _head = 0; // position of the oldest entry
   size_t _used = 0;
-  size_t _entryCount = 0;
+  // 64 bit: never wraps around, even with heavy logging over years of uptime
+  uint64_t _firstSequence = 0;
+  uint64_t _nextSequence = 0;
 };
