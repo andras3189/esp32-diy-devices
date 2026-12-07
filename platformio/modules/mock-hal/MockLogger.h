@@ -5,5 +5,5 @@
 
 class MockLogger : public Logger {
 public:
-  MOCK_METHOD(void, log, (const char* message), (override));
+  MOCK_METHOD(void, log, (LogLevel level, const char* message), (override));
 };

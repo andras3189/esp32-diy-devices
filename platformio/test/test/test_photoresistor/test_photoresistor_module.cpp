@@ -145,7 +145,7 @@ TEST_F(PhotoresistorModuleTest, PrintToSerial_LogsFormattedMessageWhenEnabled) {
   config.printToSerial = true;
   ON_CALL(mockAdc, read(config.inputPin)).WillByDefault(Return(500));
 
-  EXPECT_CALL(mockLogger, log(HasSubstr("Photoresistor raw value"))).Times(::testing::AtLeast(1));
+  EXPECT_CALL(mockLogger, log(_, HasSubstr("Photoresistor raw value"))).Times(::testing::AtLeast(1));
 
   PhotoresistorModule module(config, mockAdc, fakeTime, mockLogger);
   module.loop(); // Init
