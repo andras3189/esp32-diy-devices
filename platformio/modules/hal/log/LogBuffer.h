@@ -5,29 +5,37 @@
 
 #include "log/Logger.h"
 
-// Keeps the latest log messages in a fixed size byte ring; when it is full, the oldest messages are dropped.
+// Keeps the latest log messages in fixed size slots; when all slots are used, the oldest message is overwritten.
 // The storage is given by the caller (no allocation here), so the platform decides where it lives (e.g. PSRAM).
-// Entry layout: [level: 1 byte][text length: 2 bytes][text], the trailing new line is not stored.
-// Every stored message gets the next sequence number. Entries are contiguous, so only the sequence number of the
-// oldest stored entry is kept: the i-th entry from the oldest has getFirstSequence() + i.
+// Slot layout: [level: 1 byte][text length: 1 byte][text], the trailing new line is not stored.
+// Every stored message gets the next sequence number, and message N is always in slot N % slot count: a message
+// is found without searching, and every lock only covers one slot.
 class LogBuffer {
 public:
-  static constexpr size_t ENTRY_HEADER_SIZE = 3;
+  static constexpr size_t SLOT_HEADER_SIZE = 2;
+  // Longest stored text: the longest message the Logger formats
+  static constexpr size_t MAX_TEXT_LENGTH = Logger::MAX_MESSAGE_SIZE - 1;
+  static constexpr size_t SLOT_SIZE = SLOT_HEADER_SIZE + MAX_TEXT_LENGTH;
+  static_assert(MAX_TEXT_LENGTH <= UINT8_MAX, "the text length is stored in 1 byte");
+  // Smallest output of read() / readFrom() that always fits the longest line: "[L] " + text + "\n" + null terminator
+  static constexpr size_t MIN_READ_SIZE = 4 + MAX_TEXT_LENGTH + 1 + 1;
 
   virtual ~LogBuffer() = default;
 
-  // Until it is called (or with nullptr / too small size), append() and read() do nothing.
+  // Uses size / SLOT_SIZE slots, the remainder at the end is not used.
+  // Until it is called (or with nullptr / smaller size than one slot), append() and read() do nothing.
   void init(uint8_t* storage, size_t size);
 
+  // Longer texts are truncated to MAX_TEXT_LENGTH
   void append(LogLevel level, const char* message);
 
   // Copies the stored messages from the oldest one as "[L] text\n" lines into out, null terminated.
-  // Only whole lines are copied: it stops at the first one that does not fit, except when not even the first line
-  // fits: that one is truncated, so the reader always gets past it. Returns the copied length.
+  // Only whole lines are copied: it stops at the first one that does not fit. Returns the copied length.
+  // outSize must be at least MIN_READ_SIZE, otherwise nothing is copied (and out is left unchanged).
   size_t read(char* out, size_t outSize);
 
-  // Same as read(), but starts with the message fromSequence. If that one was already dropped, or fromSequence is
-  // newer than getNextSequence() (the buffer was restarted), it starts with the oldest stored message.
+  // Same as read(), but starts with the message fromSequence. If that one was already overwritten, or fromSequence
+  // is newer than getNextSequence() (the buffer was restarted), it starts with the oldest stored message.
   // nextSequence is set to the sequence the next call should start with.
   size_t readFrom(uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence);
 
@@ -39,22 +47,17 @@ public:
   uint64_t getNextSequence();
 
 protected:
-  // Protects the ring from concurrent append / read calls. Nothing else may run inside.
+  // Protects the slots and the sequence from concurrent calls. Nothing else may run inside.
   virtual void lock() {}
   virtual void unlock() {}
 
 private:
-  void dropOldestEntry();
-  void writeBytes(size_t position, const uint8_t* data, size_t length);
-  void readBytes(size_t position, uint8_t* data, size_t length) const;
-  size_t readTextLength(size_t entryPosition) const;
-  size_t advance(size_t position, size_t length) const;
+  // Must be called with the lock held
+  uint64_t firstSequenceLocked() const;
+  uint8_t* slotOf(uint64_t sequence) const;
 
   uint8_t* _storage = nullptr;
-  size_t _size = 0;
-  size_t _head = 0; // position of the oldest entry
-  size_t _used = 0;
+  size_t _slotCount = 0;
   // 64 bit: never wraps around, even with heavy logging over years of uptime
-  uint64_t _firstSequence = 0;
   uint64_t _nextSequence = 0;
 };

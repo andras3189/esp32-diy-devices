@@ -2,21 +2,30 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "log/LogBuffer.h"
 
 namespace {
 
-std::string readAll(LogBuffer& buffer, size_t outSize = 4096) {
+std::string readAll(LogBuffer& buffer, size_t outSize = 8192) {
   std::string out(outSize, '\0');
   size_t length = buffer.read(&out[0], outSize);
   EXPECT_EQ(out[length], '\0');
   return out.substr(0, length);
 }
 
-size_t entrySize(const std::string& text) {
-  return LogBuffer::ENTRY_HEADER_SIZE + text.size();
-}
+// Storage for slotCount slots, initialized in the buffer
+class SlotStorage {
+public:
+  SlotStorage(LogBuffer& buffer, size_t slotCount, size_t extraBytes = 0)
+      : _storage(slotCount * LogBuffer::SLOT_SIZE + extraBytes) {
+    buffer.init(_storage.data(), _storage.size());
+  }
+
+private:
+  std::vector<uint8_t> _storage;
+};
 
 } // namespace
 
@@ -27,18 +36,30 @@ TEST(LogBufferTest, WithoutInit_AppendAndReadDoNothing) {
   EXPECT_EQ(readAll(buffer), "");
 }
 
-TEST(LogBufferTest, InitWithTooSmallSize_AppendDoesNothing) {
-  uint8_t storage[LogBuffer::ENTRY_HEADER_SIZE];
+TEST(LogBufferTest, InitWithLessThanOneSlot_AppendDoesNothing) {
+  std::vector<uint8_t> storage(LogBuffer::SLOT_SIZE - 1);
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  buffer.init(storage.data(), storage.size());
   buffer.append(LogLevel::INFO, "x");
   EXPECT_EQ(buffer.getEntryCount(), 0u);
+  EXPECT_EQ(readAll(buffer), "");
+}
+
+TEST(LogBufferTest, Init_RemainderSmallerThanSlotIsNotUsed) {
+  LogBuffer buffer;
+  SlotStorage storage(buffer, 2, LogBuffer::SLOT_SIZE - 1);
+
+  buffer.append(LogLevel::INFO, "a");
+  buffer.append(LogLevel::INFO, "b");
+  buffer.append(LogLevel::INFO, "c");
+
+  EXPECT_EQ(buffer.getEntryCount(), 2u);
+  EXPECT_EQ(readAll(buffer), "[I] b\n[I] c\n");
 }
 
 TEST(LogBufferTest, Read_ReturnsMessagesFromOldestWithLevel) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
 
   buffer.append(LogLevel::INFO, "first\n");
   buffer.append(LogLevel::ERROR, "second\n");
@@ -49,9 +70,8 @@ TEST(LogBufferTest, Read_ReturnsMessagesFromOldestWithLevel) {
 }
 
 TEST(LogBufferTest, Read_DoesNotRemoveMessages) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::WARN, "kept");
 
   EXPECT_EQ(readAll(buffer), "[W] kept\n");
@@ -59,9 +79,8 @@ TEST(LogBufferTest, Read_DoesNotRemoveMessages) {
 }
 
 TEST(LogBufferTest, Append_StripsTrailingNewLinesOnly) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
 
   buffer.append(LogLevel::INFO, "a\nb\r\n\n");
   buffer.append(LogLevel::INFO, "\n");
@@ -70,18 +89,15 @@ TEST(LogBufferTest, Append_StripsTrailingNewLinesOnly) {
 }
 
 TEST(LogBufferTest, Append_NullMessageIsIgnored) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, nullptr);
   EXPECT_EQ(buffer.getEntryCount(), 0u);
 }
 
-TEST(LogBufferTest, Full_DropsOldestMessages) {
-  // Room for exactly two "msgN" entries
-  uint8_t storage[2 * (LogBuffer::ENTRY_HEADER_SIZE + 4)];
+TEST(LogBufferTest, Full_OverwritesOldestMessages) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 2);
 
   buffer.append(LogLevel::INFO, "msg1");
   buffer.append(LogLevel::INFO, "msg2");
@@ -91,109 +107,81 @@ TEST(LogBufferTest, Full_DropsOldestMessages) {
   EXPECT_EQ(readAll(buffer), "[I] msg2\n[I] msg3\n");
 }
 
-TEST(LogBufferTest, LongMessage_DropsAsManyOldMessagesAsNeeded) {
-  uint8_t storage[40];
+TEST(LogBufferTest, WrapAround_KeepsLatestMessagesInOrder) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 3);
 
-  buffer.append(LogLevel::INFO, "aaaa");
-  buffer.append(LogLevel::INFO, "bbbb");
-  buffer.append(LogLevel::INFO, "cccc");
-  std::string longText(30, 'x');
-  buffer.append(LogLevel::WARN, longText.c_str());
-
-  // 40 - 33 = 7 bytes left: only "cccc" (7 bytes) fits next to it
-  EXPECT_EQ(buffer.getEntryCount(), 2u);
-  EXPECT_EQ(readAll(buffer), "[I] cccc\n[W] " + longText + "\n");
-}
-
-TEST(LogBufferTest, WrapAround_KeepsMessagesIntact) {
-  // Odd size, so entries and headers are split at the end of the storage in many different ways
-  uint8_t storage[23];
-  LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
-
-  std::string expectedLast;
-  std::string expectedPrevious;
   for (int i = 0; i < 100; i++) {
     std::string text = "m" + std::to_string(i);
     buffer.append(LogLevel::INFO, text.c_str());
-    expectedPrevious = expectedLast;
-    expectedLast = text;
-
-    std::string expected = "[I] " + expectedLast + "\n";
-    if (!expectedPrevious.empty() && entrySize(expectedPrevious) + entrySize(expectedLast) <= sizeof(storage)) {
-      expected = "[I] " + expectedPrevious + "\n" + expected;
-    }
-    std::string actual = readAll(buffer);
-    // Three short entries may fit as well: compare the end
-    ASSERT_GE(actual.size(), expected.size()) << "i=" << i;
-    EXPECT_EQ(actual.substr(actual.size() - expected.size()), expected) << "i=" << i;
   }
+
+  EXPECT_EQ(buffer.getEntryCount(), 3u);
+  EXPECT_EQ(readAll(buffer), "[I] m97\n[I] m98\n[I] m99\n");
 }
 
-TEST(LogBufferTest, MessageLongerThanBuffer_IsTruncatedToFit) {
-  uint8_t storage[16];
+TEST(LogBufferTest, MessageLongerThanSlot_IsTruncatedToMaxTextLength) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 2);
+  std::string longText(LogBuffer::MAX_TEXT_LENGTH + 20, 'x');
 
-  buffer.append(LogLevel::INFO, "old");
-  buffer.append(LogLevel::ERROR, "0123456789abcdefghij");
+  buffer.append(LogLevel::INFO, "before");
+  buffer.append(LogLevel::ERROR, longText.c_str());
 
-  EXPECT_EQ(buffer.getEntryCount(), 1u);
-  EXPECT_EQ(readAll(buffer), "[E] 0123456789abc\n");
+  EXPECT_EQ(buffer.getEntryCount(), 2u);
+  EXPECT_EQ(readAll(buffer), "[I] before\n[E] " + longText.substr(0, LogBuffer::MAX_TEXT_LENGTH) + "\n");
 }
 
 TEST(LogBufferTest, Read_CopiesOnlyWholeLinesThatFit) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
-  buffer.append(LogLevel::INFO, "first");
-  buffer.append(LogLevel::INFO, "second");
+  SlotStorage storage(buffer, 4);
+  std::string first(200, 'a');
+  std::string second(200, 'b');
+  buffer.append(LogLevel::INFO, first.c_str());
+  buffer.append(LogLevel::INFO, second.c_str());
 
-  // "[I] first\n" is 10 characters, + null terminator = 11; the second line does not fit
-  EXPECT_EQ(readAll(buffer, 11), "[I] first\n");
+  // One line is 205 characters: the second one does not fit next to the first one
+  EXPECT_EQ(readAll(buffer, LogBuffer::MIN_READ_SIZE), "[I] " + first + "\n");
 }
 
-TEST(LogBufferTest, Read_TruncatesFirstLineWhenNotEvenThatFits) {
-  uint8_t storage[256];
+TEST(LogBufferTest, Read_MinReadSizeFitsLongestLine) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
-  buffer.append(LogLevel::INFO, "first");
+  SlotStorage storage(buffer, 4);
+  std::string longest(LogBuffer::MAX_TEXT_LENGTH, 'x');
+  buffer.append(LogLevel::INFO, longest.c_str());
 
-  EXPECT_EQ(readAll(buffer, 10), "[I] firs\n");
-  // "[I] \n" + null terminator: no room for any text, nothing is copied
-  EXPECT_EQ(readAll(buffer, 6), "");
-  EXPECT_EQ(readAll(buffer, 7), "[I] f\n");
+  EXPECT_EQ(readAll(buffer, LogBuffer::MIN_READ_SIZE), "[I] " + longest + "\n");
 }
 
-TEST(LogBufferTest, Read_ZeroSizeOutputReturnsZero) {
-  uint8_t storage[64];
+TEST(LogBufferTest, Read_OutputSmallerThanMinReadSizeCopiesNothing) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, "x");
 
-  char out[1] = {'z'};
-  EXPECT_EQ(buffer.read(out, 0), 0u);
-  EXPECT_EQ(out[0], 'z');
+  std::string out(LogBuffer::MIN_READ_SIZE - 1, 'z');
+  EXPECT_EQ(buffer.read(&out[0], out.size()), 0u);
+  EXPECT_EQ(out, std::string(LogBuffer::MIN_READ_SIZE - 1, 'z'));
+
+  char empty[1] = {'z'};
+  EXPECT_EQ(buffer.read(empty, 0), 0u);
+  EXPECT_EQ(empty[0], 'z');
 }
 
 TEST(LogBufferTest, Init_ClearsStoredMessages) {
-  uint8_t storage[64];
+  std::vector<uint8_t> storage(4 * LogBuffer::SLOT_SIZE);
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  buffer.init(storage.data(), storage.size());
   buffer.append(LogLevel::INFO, "x");
 
-  buffer.init(storage, sizeof(storage));
+  buffer.init(storage.data(), storage.size());
 
   EXPECT_EQ(buffer.getEntryCount(), 0u);
   EXPECT_EQ(readAll(buffer), "");
 }
 
 TEST(LogBufferTest, Sequence_StartsAtZeroAndIncrementsPerStoredMessage) {
-  uint8_t storage[64];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   EXPECT_EQ(buffer.getFirstSequence(), 0u);
   EXPECT_EQ(buffer.getNextSequence(), 0u);
 
@@ -204,11 +192,9 @@ TEST(LogBufferTest, Sequence_StartsAtZeroAndIncrementsPerStoredMessage) {
   EXPECT_EQ(buffer.getNextSequence(), 2u);
 }
 
-TEST(LogBufferTest, Sequence_FirstFollowsDroppedMessages) {
-  // Room for exactly two "msgN" entries
-  uint8_t storage[2 * (LogBuffer::ENTRY_HEADER_SIZE + 4)];
+TEST(LogBufferTest, Sequence_FirstFollowsOverwrittenMessages) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 2);
 
   for (int i = 0; i < 5; i++) {
     buffer.append(LogLevel::INFO, "msgX");
@@ -224,34 +210,32 @@ TEST(LogBufferTest, Sequence_NotIncrementedWhenMessageIsNotStored) {
   withoutStorage.append(LogLevel::INFO, "x");
   EXPECT_EQ(withoutStorage.getNextSequence(), 0u);
 
-  uint8_t storage[64];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, nullptr);
   EXPECT_EQ(buffer.getNextSequence(), 0u);
 }
 
 TEST(LogBufferTest, Init_ResetsSequence) {
-  uint8_t storage[64];
+  std::vector<uint8_t> storage(4 * LogBuffer::SLOT_SIZE);
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  buffer.init(storage.data(), storage.size());
   buffer.append(LogLevel::INFO, "x");
 
-  buffer.init(storage, sizeof(storage));
+  buffer.init(storage.data(), storage.size());
 
   EXPECT_EQ(buffer.getFirstSequence(), 0u);
   EXPECT_EQ(buffer.getNextSequence(), 0u);
 }
 
 TEST(LogBufferTest, ReadFrom_ReturnsMessagesFromGivenSequence) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, "m0");
   buffer.append(LogLevel::WARN, "m1");
   buffer.append(LogLevel::ERROR, "m2");
 
-  char out[256];
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   uint64_t next = 0;
   size_t length = buffer.readFrom(1, out, sizeof(out), next);
 
@@ -260,10 +244,9 @@ TEST(LogBufferTest, ReadFrom_ReturnsMessagesFromGivenSequence) {
 }
 
 TEST(LogBufferTest, ReadFrom_NextSequenceReturnsOnlyNewMessages) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
-  char out[256];
+  SlotStorage storage(buffer, 4);
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   uint64_t next = 0;
 
   buffer.append(LogLevel::INFO, "m0");
@@ -281,17 +264,15 @@ TEST(LogBufferTest, ReadFrom_NextSequenceReturnsOnlyNewMessages) {
   EXPECT_EQ(next, 2u);
 }
 
-TEST(LogBufferTest, ReadFrom_DroppedSequenceStartsWithOldest) {
-  // Room for exactly two "msgN" entries
-  uint8_t storage[2 * (LogBuffer::ENTRY_HEADER_SIZE + 4)];
+TEST(LogBufferTest, ReadFrom_OverwrittenSequenceStartsWithOldest) {
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 2);
   for (int i = 0; i < 5; i++) {
     std::string text = "msg" + std::to_string(i);
     buffer.append(LogLevel::INFO, text.c_str());
   }
 
-  char out[256];
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   uint64_t next = 0;
   size_t length = buffer.readFrom(1, out, sizeof(out), next);
 
@@ -300,12 +281,11 @@ TEST(LogBufferTest, ReadFrom_DroppedSequenceStartsWithOldest) {
 }
 
 TEST(LogBufferTest, ReadFrom_SequenceNewerThanNextStartsWithOldest) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, "after reboot");
 
-  char out[256];
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   uint64_t next = 0;
   size_t length = buffer.readFrom(1000, out, sizeof(out), next);
 
@@ -314,48 +294,48 @@ TEST(LogBufferTest, ReadFrom_SequenceNewerThanNextStartsWithOldest) {
 }
 
 TEST(LogBufferTest, ReadFrom_SmallOutputContinuesWhereItStopped) {
-  uint8_t storage[256];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
-  buffer.append(LogLevel::INFO, "aaaa");
-  buffer.append(LogLevel::INFO, "bbbb");
-  buffer.append(LogLevel::INFO, "cccc");
+  SlotStorage storage(buffer, 4);
+  std::string a(200, 'a');
+  std::string b(200, 'b');
+  std::string c(200, 'c');
+  buffer.append(LogLevel::INFO, a.c_str());
+  buffer.append(LogLevel::INFO, b.c_str());
+  buffer.append(LogLevel::INFO, c.c_str());
 
-  // One "[I] xxxx\n" line is 9 characters, + null terminator: one line per call
-  char out[12];
+  // Two 200 character lines do not fit in MIN_READ_SIZE: one line per call
+  char out[LogBuffer::MIN_READ_SIZE];
   uint64_t next = 0;
   std::string all;
   for (int i = 0; i < 3; i++) {
     size_t length = buffer.readFrom(next, out, sizeof(out), next);
-    EXPECT_EQ(length, 9u);
+    EXPECT_EQ(length, 205u);
     all += std::string(out, length);
   }
 
-  EXPECT_EQ(all, "[I] aaaa\n[I] bbbb\n[I] cccc\n");
+  EXPECT_EQ(all, "[I] " + a + "\n[I] " + b + "\n[I] " + c + "\n");
   EXPECT_EQ(next, 3u);
 }
 
 TEST(LogBufferTest, ReadFrom_AfterWrapAroundFindsGivenSequence) {
-  uint8_t storage[23];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 3);
   for (int i = 0; i < 50; i++) {
     std::string text = "m" + std::to_string(i);
     buffer.append(LogLevel::INFO, text.c_str());
   }
 
-  char out[64];
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   uint64_t next = 0;
-  size_t length = buffer.readFrom(buffer.getNextSequence() - 1, out, sizeof(out), next);
+  size_t length = buffer.readFrom(48, out, sizeof(out), next);
 
-  EXPECT_EQ(std::string(out, length), "[I] m49\n");
+  EXPECT_EQ(std::string(out, length), "[I] m48\n[I] m49\n");
   EXPECT_EQ(next, 50u);
 }
 
 TEST(LogBufferTest, ReadFrom_ZeroSizeOutputKeepsSequence) {
-  uint8_t storage[64];
   LogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, "x");
 
   char out[1];
@@ -366,11 +346,13 @@ TEST(LogBufferTest, ReadFrom_ZeroSizeOutputKeepsSequence) {
 
 namespace {
 
-class CountingLogBuffer : public LogBuffer {
+// Checks the lock usage, and appends one message after every unlock (also during a read), as a concurrent task would
+class TestLogBuffer : public LogBuffer {
 public:
   int lockCount = 0;
   int unlockCount = 0;
   bool locked = false;
+  int appendOnUnlockCount = 0;
 
 protected:
   void lock() override {
@@ -382,20 +364,51 @@ protected:
     EXPECT_TRUE(locked);
     locked = false;
     unlockCount++;
+    if (appendOnUnlockCount > 0 && !_appending) {
+      appendOnUnlockCount--;
+      std::string text = "new" + std::to_string(appendOnUnlockCount);
+      _appending = true;
+      append(LogLevel::INFO, text.c_str());
+      _appending = false;
+    }
   }
+
+private:
+  bool _appending = false;
 };
 
 } // namespace
 
-TEST(LogBufferTest, AppendAndRead_AreLocked) {
-  uint8_t storage[64];
-  CountingLogBuffer buffer;
-  buffer.init(storage, sizeof(storage));
+TEST(LogBufferTest, AppendAndRead_LocksAreBalancedAndNotNested) {
+  TestLogBuffer buffer;
+  SlotStorage storage(buffer, 4);
   buffer.append(LogLevel::INFO, "x");
-  char out[64];
+  buffer.append(LogLevel::INFO, "y");
+  char out[LogBuffer::MIN_READ_SIZE * 2];
   buffer.read(out, sizeof(out));
 
-  EXPECT_EQ(buffer.lockCount, 3);
-  EXPECT_EQ(buffer.unlockCount, 3);
+  EXPECT_GT(buffer.lockCount, 0);
+  EXPECT_EQ(buffer.lockCount, buffer.unlockCount);
+  EXPECT_FALSE(buffer.locked);
+}
+
+TEST(LogBufferTest, ReadFrom_MessagesOverwrittenDuringReadAreSkipped) {
+  TestLogBuffer buffer;
+  SlotStorage storage(buffer, 3);
+  buffer.append(LogLevel::INFO, "old0");
+  buffer.append(LogLevel::INFO, "old1");
+  buffer.append(LogLevel::INFO, "old2");
+
+  // After every unlock of the read one new message is appended (new3, new2, new1, new0):
+  // - start check, then new3 overwrites old0 -> the read starts with old1
+  // - old1 copied, then new2 overwrites old1; old2 copied, then new1 overwrites old2
+  // - new3 copied, then new0 is appended; the rest is read as it is
+  buffer.appendOnUnlockCount = 4;
+  char out[LogBuffer::MIN_READ_SIZE * 2];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(0, out, sizeof(out), next);
+
+  EXPECT_EQ(std::string(out, length), "[I] old1\n[I] old2\n[I] new3\n[I] new2\n[I] new1\n[I] new0\n");
+  EXPECT_EQ(next, 7u);
   EXPECT_FALSE(buffer.locked);
 }
