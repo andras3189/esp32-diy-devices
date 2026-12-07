@@ -400,11 +400,11 @@ void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
   case WifiModule::ConnectionResult::CONNECTED:
     digitalWrite(redLedPin, 0);
-    Serial.println("red off");
+    Serial.println("WiFi connected");
     break;
   case WifiModule::ConnectionResult::NOT_CONNECTED:
     digitalWrite(redLedPin, 1);
-    Serial.println("red on");
+    Serial.println("WiFi disconnected");
     break;
   }
 }
@@ -413,11 +413,11 @@ void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
   case MqttModule::ConnectionResult::CONNECTED:
     digitalWrite(yellowLedPin, 0);
-    Serial.println("yellow off");
+    Serial.println("MQTT connected");
     break;
   case MqttModule::ConnectionResult::NOT_CONNECTED:
     digitalWrite(yellowLedPin, 1);
-    Serial.println("yellow on");
+    Serial.println("MQTT disconnected");
     break;
   }
 }
@@ -425,12 +425,10 @@ void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
 void mqttMessageSendCallback(bool success) {
   if (success) {
     greenLedTurnOn();
-    Serial.println("green on");
   } else {
     digitalWrite(yellowLedPin, 1);
     greenLedTurnOff();
-    Serial.println("yellow on");
-    Serial.println("green off");
+    Serial.println("MQTT publish failed");
   }
 }
 
