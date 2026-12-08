@@ -298,7 +298,7 @@ MqttFileStorageEventListener fileStorageEventListener(mqttModule, fileStorageSta
 
 #if NEOPIXEL == 1
 RgbLedModule onBoardRgbLedModule(1, 48, "rgbLed");
-RgbLedMqttSubscriber onBoardRgbLedMqttSubsriber(mqttModule, onBoardRgbLedModule);
+RgbLedMqttSubscriber onBoardRgbLedMqttSubsriber(mqttModule, onBoardRgbLedModule, logger);
 RgbLedStatusCollector onBoardRgbLedStatusCollector(onBoardRgbLedModule);
 MqttRgbLedEventListener onBoardRgbLedEventListener(mqttModule, onBoardRgbLedStatusCollector);
 #endif

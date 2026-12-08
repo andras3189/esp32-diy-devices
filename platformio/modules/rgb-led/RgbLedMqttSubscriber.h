@@ -2,11 +2,12 @@
 
 #include "RgbLedModule.h"
 #include "MqttModule.h"
+#include "log/Logger.h"
 #include "mqtt/MqttSubscriber.h"
 
 class RgbLedMqttSubscriber : public MqttSubscriber {
 public:
-  explicit RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule);
+  RgbLedMqttSubscriber(MqttModule& mqttModule, RgbLedModule& rgbLedModule, Logger& logger);
 
   void setup(const char* baseTopic) override;
 
@@ -17,6 +18,7 @@ public:
 protected:
   MqttModule& _mqttModule;
   RgbLedModule& _rgbLedModule;
+  Logger& _logger;
   const char* _baseTopic;
 
   static constexpr size_t MAX_TOPICS = 3; // change this when adding new topics which are subscribed
