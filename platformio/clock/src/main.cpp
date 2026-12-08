@@ -78,6 +78,7 @@
 
 #include "fileSystem/EspFileSystem.h"
 #include "gpio/EspAdcReader.h"
+#include "log/EspLogBuffer.h"
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "ota/OtaAppValidator.h"
@@ -199,7 +200,8 @@ const uint32_t taskWatchdogTimeoutMs = 30000;
 // esp32-hal
 EspAdcReader adcReader;
 EspTimeProvider timeProvider;
-EspSerialLogger logger;
+EspLogBuffer logBuffer;
+EspSerialLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
 OtaAppValidator otaAppValidator;
@@ -398,8 +400,11 @@ static void handleDoubleClick(int);
 static void handleLongPressStart(int);
 void checkMenuconfigSettings();
 
+void setupLogBuffer();
+
 void setup() {
   Serial.begin(115200);
+  setupLogBuffer();
   delay(100);
   printDeviceData();
   // aquireMacAddress();
@@ -505,6 +510,17 @@ void setup() {
   attachButtonHandlers();
 
   delay(200);
+}
+
+// Allocates the log buffer shown on the settings web page; messages logged before it are only on Serial
+void setupLogBuffer() {
+  if (!logBuffer.begin()) {
+    logger.error("Log buffer allocation failed (%u bytes, %s), the web log is empty\n",
+                 static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE), EspLogBuffer::STORAGE_NAME);
+    return;
+  }
+  logger.info("Log buffer: %u bytes in %s, %u lines\n", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
+              EspLogBuffer::STORAGE_NAME, static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE / LogBuffer::SLOT_SIZE));
 }
 
 void loop() {

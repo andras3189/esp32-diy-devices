@@ -5,6 +5,7 @@
 
 #include <esp_system.h>
 
+#include "log/EspLogBuffer.h"
 #include "log/EspSerialLogger.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "ota/OtaAppValidator.h"
@@ -112,7 +113,8 @@ WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // esp32-hal
 EspTimeProvider timeProvider;
-EspSerialLogger logger;
+EspLogBuffer logBuffer;
+EspSerialLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
 
 // system time module
@@ -200,8 +202,11 @@ void greenLedTurnOn();
 void greenLedTurnOff();
 void buttonStateChanged(int, int, bool);
 
+void setupLogBuffer();
+
 void setup() {
   Serial.begin(115200);
+  setupLogBuffer();
   otaAppValidator.setup();
 
   // pin modes
@@ -279,6 +284,17 @@ void setup() {
   generalStatusCollector.setResetReason(esp_reset_reason());
 
   delay(200);
+}
+
+// Allocates the log buffer shown on the settings web page; messages logged before it are only on Serial
+void setupLogBuffer() {
+  if (!logBuffer.begin()) {
+    logger.error("Log buffer allocation failed (%u bytes, %s), the web log is empty\n",
+                 static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE), EspLogBuffer::STORAGE_NAME);
+    return;
+  }
+  logger.info("Log buffer: %u bytes in %s, %u lines\n", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
+              EspLogBuffer::STORAGE_NAME, static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE / LogBuffer::SLOT_SIZE));
 }
 
 void loop() {
