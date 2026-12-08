@@ -31,17 +31,17 @@ const char* stateName(esp_ota_img_states_t state) {
 
 } // namespace
 
-bool markRunningAppValid() {
+bool markRunningAppValid(Logger& logger) {
   esp_ota_img_states_t state;
   if (!getRunningAppState(state) || state != ESP_OTA_IMG_PENDING_VERIFY) {
     return true;
   }
   esp_err_t err = esp_ota_mark_app_valid_cancel_rollback();
   if (err != ESP_OK) {
-    Serial.printf("OTA: marking firmware valid failed: %s\n", esp_err_to_name(err));
+    logger.error("OTA: marking firmware valid failed: %s\n", esp_err_to_name(err));
     return false;
   }
-  Serial.println("OTA: firmware marked valid, rollback cancelled");
+  logger.info("OTA: firmware marked valid, rollback cancelled\n");
   return true;
 }
 
@@ -50,11 +50,11 @@ void OtaAppValidator::setup() {
   esp_ota_img_states_t state;
   if (running == nullptr || esp_ota_get_state_partition(running, &state) != ESP_OK) {
     _pendingVerify = false;
-    Serial.println("OTA: running firmware has no OTA state (serial flash), rollback not applicable");
+    _logger.info("OTA: running firmware has no OTA state (serial flash), rollback not applicable\n");
     return;
   }
   _pendingVerify = state == ESP_OTA_IMG_PENDING_VERIFY;
-  Serial.printf("OTA: running partition %s, state: %s\n", running->label, stateName(state));
+  _logger.info("OTA: running partition %s, state: %s\n", running->label, stateName(state));
 }
 
 void OtaAppValidator::loop(bool isHealthy) {
@@ -66,5 +66,5 @@ void OtaAppValidator::loop(bool isHealthy) {
   }
   // One attempt only: a failure is logged, retrying it from every loop iteration would flood the log
   _pendingVerify = false;
-  markRunningAppValid();
+  markRunningAppValid(_logger);
 }

@@ -5,11 +5,11 @@
 
 #include "GeneralConfig.h"
 #include "GeneralEventListener.h"
+#include "log/Logger.h"
 
 class GeneralModule {
 public:
-  GeneralModule();
-  explicit GeneralModule(const GeneralConfig& config);
+  GeneralModule(const GeneralConfig& config, Logger& logger);
 
   void setup();
   void loop(bool isMqttConnected = true);
@@ -24,6 +24,7 @@ public:
 
 private:
   GeneralConfig _config;
+  Logger& _logger;
   GeneralEventListener* _eventListener = nullptr;
 
   unsigned long _lastTelemetrySendMillis = 0;

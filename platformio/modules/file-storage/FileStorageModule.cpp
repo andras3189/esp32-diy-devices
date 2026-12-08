@@ -176,6 +176,7 @@ void FileStorageModule::runUpload() {
     setResult(false);
     return;
   }
+  _logger.debug("FileStorageModule: stream size: %d\n", contentLength);
   size_t freeSpace = _fileSystem.totalBytes() - _fileSystem.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
     _logger.printf("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);

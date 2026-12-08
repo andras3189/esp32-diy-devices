@@ -14,8 +14,6 @@ int FileDataStream::openStream(int startOffset) {
   }
 
   size_t fileSize = _file.size();
-  Serial.printf("File size: %i\n", fileSize);
-
   if (startOffset > 0) {
     _file.seek(startOffset);
   }

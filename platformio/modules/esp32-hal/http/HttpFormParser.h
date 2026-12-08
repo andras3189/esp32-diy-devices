@@ -2,6 +2,8 @@
 
 #include <stddef.h>
 
+#include "log/Logger.h"
+
 #ifndef HTTP_MAX_FORM_FIELDS
 #define HTTP_MAX_FORM_FIELDS 64
 #endif
@@ -15,6 +17,8 @@ public:
     const char* value;
   };
 
+  explicit HttpFormParser(Logger& logger) : _logger(logger) {}
+
   size_t parse(char* body);
   bool hasArg(const char* key) const;
   const char* getArg(const char* key) const;
@@ -22,6 +26,7 @@ public:
   static void urlDecodeInPlace(char* str);
 
 private:
+  Logger& _logger;
   FormField _fields[MAX_FORM_FIELDS];
   size_t _count = 0;
 

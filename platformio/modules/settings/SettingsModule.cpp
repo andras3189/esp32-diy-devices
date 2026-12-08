@@ -383,7 +383,7 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
     return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid or oversized form data");
   }
 
-  HttpFormParser form;
+  HttpFormParser form(_logger);
   form.parse(_postBuf);
 
   _preferences.begin("sys", false);
@@ -792,7 +792,7 @@ esp_err_t SettingsModule::sendRestartWaitPage(
 
 void SettingsModule::scheduleRestart() {
   // A pending OTA firmware must not be rolled back by its own planned restart; the settings page worked
-  markRunningAppValid();
+  markRunningAppValid(_logger);
   if (_restartTimer == nullptr) {
     esp_timer_create_args_t timerArgs = {};
     timerArgs.callback = [](void*) { ESP.restart(); };

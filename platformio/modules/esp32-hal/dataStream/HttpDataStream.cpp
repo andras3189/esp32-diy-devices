@@ -35,7 +35,6 @@ int HttpDataStream::openStream(int startOffset) {
     _http.end();
     return 0;
   }
-  Serial.printf("http stream size = %i\n", len);
   return (httpCode == HTTP_CODE_PARTIAL_CONTENT && len > 0) ? (len + startOffset) : len;
 }
 

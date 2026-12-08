@@ -160,7 +160,7 @@ SettingsModule settingsModule(
 GeneralConfig generalConfig{
     .telemetrySendFrequency = 120000 // ms
 };
-GeneralModule generalModule(generalConfig);
+GeneralModule generalModule(generalConfig, logger);
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector(generalModule);
 
@@ -184,7 +184,7 @@ MqttGeneralEventListener mqttGeneralEventListener(
 GeneralMqttSubscriber generalMqttSubscriber(mqttModule, generalModule);
 
 // function definitions
-OtaAppValidator otaAppValidator;
+OtaAppValidator otaAppValidator(logger);
 
 // OTA rollback: keep a freshly OTA-installed firmware in "pending verify" state until otaAppValidator confirms it.
 // Without this override Arduino marks every new firmware valid right at boot.

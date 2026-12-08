@@ -384,6 +384,7 @@ void StandardAudioModule::downloadFromStream(DataStream& dataStream) {
     setBufferWriteError();
     return;
   }
+  _logger.debug("Audio stream size: %d\n", _fileSize);
 
   setDownloadState(DownloadTaskState::RUNNING);
   size_t iteration = 0;

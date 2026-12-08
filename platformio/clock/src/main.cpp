@@ -204,7 +204,7 @@ EspLogBuffer logBuffer;
 EspLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
-OtaAppValidator otaAppValidator;
+OtaAppValidator otaAppValidator(logger);
 
 // OTA rollback: keep a freshly OTA-installed firmware in "pending verify" state until otaAppValidator confirms it.
 // Without this override Arduino marks every new firmware valid right at boot.
@@ -342,7 +342,7 @@ SettingsModule settingsModule(
 GeneralConfig generalConfig{
     .telemetrySendFrequency = 120000 // ms
 };
-GeneralModule generalModule(generalConfig);
+GeneralModule generalModule(generalConfig, logger);
 GeneralStatusCollector generalStatusCollector;
 GeneralTelemetryCollector generalTelemetryCollector(generalModule);
 

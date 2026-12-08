@@ -27,7 +27,7 @@ size_t HttpFormParser::parse(char* body) {
     cursor = (nextAmp != nullptr) ? (nextAmp + 1) : nullptr;
   }
   if (cursor != nullptr && *cursor != '\0') {
-    Serial.println("HttpFormParser: MAX_FORM_FIELDS reached, form truncated!");
+    _logger.warn("HttpFormParser: MAX_FORM_FIELDS reached, form truncated\n");
   }
   return _count;
 }
