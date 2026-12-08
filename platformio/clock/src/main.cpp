@@ -227,7 +227,7 @@ HighPrecisionTimeTelemetryCollector highPrecisionTimeTelemetryCollector(highPrec
 // mqtt module
 WiFiClient espClient;          // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
-MqttModule mqttModule(mqttLoopInterval);
+MqttModule mqttModule(mqttLoopInterval, logger);
 MqttTelemetryCollector mqttTelemetryCollector(mqttModule);
 
 // clock module

@@ -8,6 +8,7 @@
 #include <LittleFS.h>
 
 #include "MqttConfig.h"
+#include "log/Logger.h"
 #include "mqtt/MqttPublisher.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
@@ -24,7 +25,7 @@ public:
   using MqttCallback = void (*)(char*, byte*, unsigned int);
   using MessageSendCallback = void (*)(bool);
 
-  explicit MqttModule(unsigned long loopInterval);
+  MqttModule(unsigned long loopInterval, Logger& logger);
 
   void setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl);
   void setMqttCallback(MqttCallback callback);
@@ -57,6 +58,7 @@ private:
   void loadFromPreferences();
 
   unsigned long _loopInterval;
+  Logger& _logger;
   unsigned long _lastMqttLoop = 0;
   unsigned long _lastReconnectAttempt = 0;
   uint32_t _mqttErrorCount = 0;

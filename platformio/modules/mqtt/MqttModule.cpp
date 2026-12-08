@@ -2,7 +2,7 @@
 
 #include <WiFi.h>
 
-MqttModule::MqttModule(unsigned long loopInterval) : _loopInterval(loopInterval) {
+MqttModule::MqttModule(unsigned long loopInterval, Logger& logger) : _loopInterval(loopInterval), _logger(logger) {
   memset(_caCertBuffer, 0, sizeof(_caCertBuffer));
 }
 
@@ -14,7 +14,7 @@ void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
   if (_config.ssl) {
     if (_config.sslInsecure) {
       espClientSsl.setInsecure();
-      Serial.println("MQTT SSL: Insecure mode (certificate validation disabled)");
+      _logger.info("MQTT SSL: insecure mode (certificate validation disabled)\n");
     } else {
       memset(_caCertBuffer, 0, sizeof(_caCertBuffer));
 
@@ -33,10 +33,10 @@ void MqttModule::setup(WiFiClient& espClient, WiFiClientSecure& espClientSsl) {
 
       if (strlen(_caCertBuffer) > 0) {
         espClientSsl.setCACert(_caCertBuffer);
-        Serial.println("MQTT SSL: Using custom CA certificate from file system");
+        _logger.info("MQTT SSL: using custom CA certificate from file system\n");
       } else {
         espClientSsl.setInsecure();
-        Serial.println("MQTT SSL: No CA certificate configured, falling back to insecure mode");
+        _logger.warn("MQTT SSL: no CA certificate configured, falling back to insecure mode\n");
       }
     }
     _client.setClient(espClientSsl);
@@ -106,12 +106,12 @@ void MqttModule::connectToMqttBroker() {
   if (!_config.active) {
     return;
   }
-  Serial.println("Connecting to MQTT broker...");
+  _logger.info("Connecting to MQTT broker\n");
   char onlineTopic[50];
   getMqttTopic(onlineTopic, sizeof(onlineTopic), "online");
   if (_client.connect(_config.clientId, _config.user, _config.password, onlineTopic, 1, true, "false")) {
     _client.publish(onlineTopic, "true", true);
-    Serial.println("Connected to MQTT broker");
+    _logger.info("Connected to MQTT broker\n");
 
     for (size_t i = 0; i < _topicCount; i++) {
       _client.subscribe(_topics[i]);
@@ -121,7 +121,7 @@ void MqttModule::connectToMqttBroker() {
       _connectionCallback(ConnectionResult::CONNECTED);
     }
   } else {
-    Serial.printf("Connecting to mqtt broker failed with state: %d\n", _client.state());
+    _logger.warn("Connecting to MQTT broker failed, state: %d\n", _client.state());
   }
   _lastReconnectAttempt = millis();
 }
@@ -133,7 +133,7 @@ void MqttModule::loopMqtt(bool isAPMode) {
   if (millis() - _lastMqttLoop > _loopInterval) {
     if (!_client.connected()) {
       if (_connected) {
-        Serial.println("MQTT connection is lost");
+        _logger.warn("MQTT connection lost\n");
         _connected = false;
         if (_connectionCallback) {
           _connectionCallback(ConnectionResult::NOT_CONNECTED);
@@ -156,16 +156,12 @@ void MqttModule::sendMqttMessage(const char* topicSuffix, const char* message) {
   char fullTopic[100];
   getMqttTopic(fullTopic, sizeof(fullTopic), topicSuffix);
   if (_client.publish(fullTopic, message)) {
-    Serial.print("Mqtt sent: ");
-    Serial.print("topic: ");
-    Serial.print(fullTopic);
-    Serial.print(" message: ");
-    Serial.println(message);
+    _logger.debug("MQTT sent, topic: %s message: %s\n", fullTopic, message);
     if (_messageSendCallback) {
       _messageSendCallback(true);
     }
   } else {
-    Serial.println("Failed to send message");
+    _logger.warn("MQTT publish failed, topic: %s\n", fullTopic);
     if (_messageSendCallback) {
       _messageSendCallback(false);
     }
