@@ -274,10 +274,12 @@ TEST(FileStorageModuleTest, Upload_NewFile_MultiChunkLargerThanDownloadBuffer_Wr
   TestableFileStorageModule module(mockFs, fakeTime, mockLogger);
 
   FakeDataStream* streamPtr = nullptr;
+  bool streamClosed = false;
   module.setStreamFactory([&](const char* url) {
     EXPECT_STREQ(url, "http://192.168.1.10/music.mp3");
     auto stream = std::make_unique<FakeDataStream>(expectedData);
     streamPtr = stream.get();
+    stream->setOnClose([&streamClosed] { streamClosed = true; });
     return stream;
   });
 
@@ -300,7 +302,7 @@ TEST(FileStorageModuleTest, Upload_NewFile_MultiChunkLargerThanDownloadBuffer_Wr
   module.runTaskIteration();
 
   ASSERT_NE(streamPtr, nullptr);
-  EXPECT_TRUE(streamPtr->wasCloseStreamCalled());
+  EXPECT_TRUE(streamClosed);
   EXPECT_EQ(writeChunkSizes.size(), 3u);
   EXPECT_EQ(writeChunkSizes[0], FileStorageModule::DOWNLOAD_BUF_SIZE);
   EXPECT_EQ(writeChunkSizes[1], FileStorageModule::DOWNLOAD_BUF_SIZE);
@@ -446,9 +448,11 @@ TEST(FileStorageModuleTest, Upload_WhenFileSystemWriteReturnsShortCount_AbortsCl
   TestableFileStorageModule module(mockFs, fakeTime, mockLogger);
 
   FakeDataStream* streamPtr = nullptr;
+  bool streamClosed = false;
   module.setStreamFactory([&](const char*) {
     auto stream = std::make_unique<FakeDataStream>(streamData);
     streamPtr = stream.get();
+    stream->setOnClose([&streamClosed] { streamClosed = true; });
     return stream;
   });
 
@@ -469,7 +473,7 @@ TEST(FileStorageModuleTest, Upload_WhenFileSystemWriteReturnsShortCount_AbortsCl
   module.runTaskIteration();
 
   ASSERT_NE(streamPtr, nullptr);
-  EXPECT_TRUE(streamPtr->wasCloseStreamCalled());
+  EXPECT_TRUE(streamClosed);
   EXPECT_STREQ(module.getLastResult(), "ERROR");
   EXPECT_EQ(module.getState(), FileStorageTaskState::IDLE);
 }
@@ -484,9 +488,11 @@ TEST(FileStorageModuleTest, Upload_WhenStreamDisconnectsPrematurely_ClosesAndRem
   TestableFileStorageModule module(mockFs, fakeTime, mockLogger);
 
   FakeDataStream* streamPtr = nullptr;
+  bool streamClosed = false;
   module.setStreamFactory([&](const char*) {
     auto stream = std::make_unique<FakeDataStream>(streamData, 2000);
     streamPtr = stream.get();
+    stream->setOnClose([&streamClosed] { streamClosed = true; });
     stream->setOnRead([streamPtr](size_t) {
       streamPtr->disconnect();
     });
@@ -509,7 +515,7 @@ TEST(FileStorageModuleTest, Upload_WhenStreamDisconnectsPrematurely_ClosesAndRem
   module.runTaskIteration();
 
   ASSERT_NE(streamPtr, nullptr);
-  EXPECT_TRUE(streamPtr->wasCloseStreamCalled());
+  EXPECT_TRUE(streamClosed);
   EXPECT_EQ(module.getUploadRemainingBytes(), 4000);
   EXPECT_STREQ(module.getLastResult(), "ERROR");
   EXPECT_EQ(module.getState(), FileStorageTaskState::IDLE);
@@ -527,11 +533,13 @@ TEST(FileStorageModuleTest, Upload_WhenStreamStallsForMaxZeroReadMs_TimesOutClos
   unsigned long stallStartMs = 0;
   size_t stalledPolls = 0;
   FakeDataStream* streamPtr = nullptr;
+  bool streamClosed = false;
 
   module.setStreamFactory([&](const char*) {
     // only 2000 bytes available because setAvailableBytes is never called in test later
     auto stream = std::make_unique<FakeDataStream>(streamData, 2000);
     streamPtr = stream.get();
+    stream->setOnClose([&streamClosed] { streamClosed = true; });
     stream->setOnGetAvailable([&]() {
       // Once the initial 2000 B have been read, advance time on each zero-available poll
       if (module.getUploadRemainingBytes() == 4000) {
@@ -565,7 +573,7 @@ TEST(FileStorageModuleTest, Upload_WhenStreamStallsForMaxZeroReadMs_TimesOutClos
   module.runTaskIteration();
 
   ASSERT_NE(streamPtr, nullptr);
-  EXPECT_TRUE(streamPtr->wasCloseStreamCalled());
+  EXPECT_TRUE(streamClosed);
   EXPECT_GE(fakeTime.millis() - stallStartMs, FileStorageModule::MAX_STREAM_ZERO_READ_MS);
   EXPECT_GT(stalledPolls, 1u);
   EXPECT_STREQ(module.getLastResult(), "ERROR");

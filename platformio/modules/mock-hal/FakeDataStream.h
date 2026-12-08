@@ -58,8 +58,9 @@ public:
     _onRead = std::move(hook);
   }
 
-  bool wasCloseStreamCalled() const {
-    return _closeStreamCalled;
+  // Called from closeStream(): the owner may delete the stream right after closing it
+  void setOnClose(std::function<void()> hook) {
+    _onClose = std::move(hook);
   }
 
   bool isConnected() override {
@@ -92,7 +93,9 @@ public:
 
   void closeStream() override {
     _connected = false;
-    _closeStreamCalled = true;
+    if (_onClose) {
+      _onClose();
+    }
   }
 
 private:
@@ -103,7 +106,7 @@ private:
   size_t _availableBytes = 0;
   bool _hasCustomInitialAvailable = false;
   bool _connected = false;
-  bool _closeStreamCalled = false;
   std::function<void()> _onGetAvailable;
   std::function<void(size_t)> _onRead;
+  std::function<void()> _onClose;
 };
