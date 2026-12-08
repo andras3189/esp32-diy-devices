@@ -34,6 +34,13 @@ StandardAudioModule::StandardAudioModule(
   }
 }
 
+StandardAudioModule::~StandardAudioModule() {
+  free(_buf);
+  free(_inBuf);
+  free(_zeroBuf);
+  free(_pcmOutBuf);
+}
+
 void StandardAudioModule::setup() {
   getRingBuffer().create(_config.ringBufSize);
   _maxFade = calculateMaxFade(_sampleRate, _channels);

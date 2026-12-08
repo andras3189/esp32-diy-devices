@@ -27,6 +27,11 @@ public:
       PreferencesStorage& preferences,
       TimeProvider& timeProvider,
       Logger& logger);
+  // On the device the module lives until restart; the buffers are freed for the unit tests
+  ~StandardAudioModule() override;
+  // Owns the buffers allocated in the constructor
+  StandardAudioModule(const StandardAudioModule&) = delete;
+  StandardAudioModule& operator=(const StandardAudioModule&) = delete;
   virtual void setup();
   void loop();
   void addDecoder(AudioDecoder& decoder);
