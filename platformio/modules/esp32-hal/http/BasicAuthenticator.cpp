@@ -20,11 +20,11 @@ void BasicAuthenticator::setup() {
       strcpy(_expectedAuthHeader, "Basic ");
       size_t outLen = 0;
       int rc = mbedtls_base64_encode(
-        reinterpret_cast<unsigned char*>(_expectedAuthHeader + 6),
-        sizeof(_expectedAuthHeader) - 6,
-        &outLen,
-        reinterpret_cast<const unsigned char*>(credentials),
-        static_cast<size_t>(credLen));
+          reinterpret_cast<unsigned char*>(_expectedAuthHeader + 6),
+          sizeof(_expectedAuthHeader) - 6,
+          &outLen,
+          reinterpret_cast<const unsigned char*>(credentials),
+          static_cast<size_t>(credLen));
       if (rc == 0) {
         _expectedAuthHeader[6 + outLen] = '\0';
         _enabled = true;

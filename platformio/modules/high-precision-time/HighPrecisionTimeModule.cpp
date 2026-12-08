@@ -369,9 +369,7 @@ int64_t HighPrecisionTimeModule::ntpBytesToUnixUs(const uint8_t* b) {
                      static_cast<uint32_t>(b[7]);
 
   // NTP era 1 starts in 2036: timestamps with MSB = 0 belong to era 1
-  uint64_t fullNtpSec = (ntpSec < 0x80000000U)
-                            ? (static_cast<uint64_t>(ntpSec) + 0x100000000ULL)
-                            : static_cast<uint64_t>(ntpSec);
+  uint64_t fullNtpSec = (ntpSec < 0x80000000U) ? (static_cast<uint64_t>(ntpSec) + 0x100000000ULL) : static_cast<uint64_t>(ntpSec);
   int64_t unixSec = static_cast<int64_t>(fullNtpSec - NTP_UNIX_EPOCH_DIFF);
   int64_t usec = static_cast<int64_t>((static_cast<uint64_t>(ntpFrac) * 1000000ULL) >> 32);
   return unixSec * 1000000LL + usec;

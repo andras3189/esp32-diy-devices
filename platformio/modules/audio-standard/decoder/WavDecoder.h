@@ -22,9 +22,8 @@ public:
   const AudioInfo& getFormat() const { return _format; }
 
 private:
-
   size_t _processBytes = 0; // useful bytes left to read in current chunk. does not include leftover and padding
-  size_t _skipBytes = 0; // useless bytes left to skip in current chunk. useless part of header, padding, unknown chunks
+  size_t _skipBytes = 0;    // useless bytes left to skip in current chunk. useless part of header, padding, unknown chunks
   uint32_t _chunkSize = 0;
   bool _headerParsed = false;
   bool _isFloat = false;

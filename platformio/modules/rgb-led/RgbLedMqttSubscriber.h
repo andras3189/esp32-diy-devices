@@ -25,6 +25,7 @@ protected:
   char _rootTopic[50];
   char _setOfflineBrightnessTopic[50];
   char _setColorTopic[50];
+
 private:
   int getLedIndex(const char* topic, const char* baseTopic);
 };

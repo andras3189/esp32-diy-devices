@@ -111,7 +111,7 @@ void NtpSettingsSection::save(const HttpFormParser& form) {
   if (form.hasArg("ntp_sync_interval")) {
     int syncInt = atoi(form.getArg("ntp_sync_interval"));
     PreferencesUpdater::putUIntIfChanged(
-      _preferences, "syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
+        _preferences, "syncInt", syncInt > 0 ? static_cast<uint32_t>(syncInt) : 15);
   }
   _preferences.end();
 }

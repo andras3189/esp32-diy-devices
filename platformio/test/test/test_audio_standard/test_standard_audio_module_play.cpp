@@ -634,7 +634,11 @@ TEST_P(StandardAudioModulePlayTest, Underrun_TemporaryRingBufferEmpty_PlaysZeros
   module.runAudioIteration();
 
   // 4 startup zeros, data, 3 underrun zeros, data, 8 shutdown zeros
-  EXPECT_EQ(writeKinds, "ZZZZ" "D" "ZZZ" "D" "ZZZZZZZZ");
+  EXPECT_EQ(writeKinds, "ZZZZ"
+                        "D"
+                        "ZZZ"
+                        "D"
+                        "ZZZZZZZZ");
   // fade-in restarts after the underrun: bytesPlayed is reset to 0 for the data following the silence
   EXPECT_EQ(recordedBytesPlayed, (std::vector<int>{0, 0}));
   EXPECT_EQ(recordedBytesLeftToPlay, (std::vector<int>{-1, -1}));
@@ -719,8 +723,8 @@ TEST_P(StandardAudioModulePlayTest, OutputWriteFails_StopsPlaybackAndStillShutsD
 
   module.runAudioIteration();
 
-  EXPECT_EQ(processSamplesCalls, 1U);     // playback stopped after the failed write
-  EXPECT_EQ(writeCalls, 4U + 1U + 8U);    // startup zeros, the failed write, shutdown zeros (still sent)
+  EXPECT_EQ(processSamplesCalls, 1U);  // playback stopped after the failed write
+  EXPECT_EQ(writeCalls, 4U + 1U + 8U); // startup zeros, the failed write, shutdown zeros (still sent)
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
 }
 
@@ -764,7 +768,9 @@ TEST_P(StandardAudioModulePlayTest, DecoderSkipsNonAudioData_DoesNotPlayZerosOrF
 
   EXPECT_EQ(playedBytes, kAudioSize);
   // no silence is inserted for the skipped metadata: startup zeros, one data write, shutdown zeros
-  EXPECT_EQ(writeKinds, "ZZZZ" "D" "ZZZZZZZZ");
+  EXPECT_EQ(writeKinds, "ZZZZ"
+                        "D"
+                        "ZZZZZZZZ");
   EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }
 
@@ -1043,7 +1049,8 @@ TEST_P(StandardAudioModulePlayTest, NoDecoderAvailable_OnlySendsSilenceAndStops)
 
   module.runAudioIteration();
 
-  EXPECT_EQ(writeKinds, "ZZZZ" "ZZZZZZZZ");
+  EXPECT_EQ(writeKinds, "ZZZZ"
+                        "ZZZZZZZZ");
   EXPECT_STREQ(module.getPlayState(), "STOPPED");
   EXPECT_EQ(module.getBufferReadState(), BufferState::STOPPED);
 }

@@ -1,5 +1,6 @@
 #include "Messages.h"
 
+// clang-format off
 // Indexing: [0 = EN, 1 = HU]
 static const char* const STR_DEVICE_MENU_TITLE[]      = { "Device Menu", "Eszköz Menü" };
 static const char* const STR_SETTINGS_BTN[]            = { "Settings", "Beállítások" };
@@ -163,6 +164,7 @@ static const char* const STR_RST_WDT[]                = { "Other Watchdog", "Egy
 static const char* const STR_RST_DEEPSLEEP[]          = { "Deep Sleep Wakeup", "Mély alvásból ébredés" };
 static const char* const STR_RST_BROWNOUT[]           = { "Brownout Reset", "Feszültségesés Reset" };
 static const char* const STR_RST_SDIO[]               = { "SDIO Reset", "SDIO Reset" };
+// clang-format on
 
 const char* Messages::deviceMenuTitle(Language lang) { return STR_DEVICE_MENU_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::settingsBtn(Language lang) { return STR_SETTINGS_BTN[static_cast<uint8_t>(lang)]; }
@@ -203,7 +205,7 @@ const char* Messages::ntpSyncIntervalLabel(Language lang) { return STR_NTP_SYNC_
 const char* Messages::hpSyncHeader(Language lang) { return STR_HP_SYNC_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::hpSyncActiveLabel(Language lang) { return STR_HP_SYNC_ACTIVE[static_cast<uint8_t>(lang)]; }
 const char* Messages::hpSyncServerLabel(Language lang) { return STR_HP_SYNC_SERVER[static_cast<uint8_t>(lang)]; }
- 
+
 const char* Messages::audioHeader(Language lang) { return STR_AUDIO_HEADER[static_cast<uint8_t>(lang)]; }
 const char* Messages::audioHostPrebufferSizeLabel(Language lang) { return STR_AUDIO_HOST_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
 const char* Messages::audioFilePrebufferSizeLabel(Language lang) { return STR_AUDIO_FILE_PREBUFFER_SIZE[static_cast<uint8_t>(lang)]; }
@@ -305,11 +307,11 @@ const char* Messages::documentationBtn(Language lang) { return STR_DOCUMENTATION
 
 const char* Messages::languageCode(Language lang) {
   switch (lang) {
-    case Language::HU:
-      return "hu";
-    case Language::EN:
-    default:
-      return "en";
+  case Language::HU:
+    return "hu";
+  case Language::EN:
+  default:
+    return "en";
   }
 }
 const char* Messages::otaPageTitle(Language lang) { return STR_OTA_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
@@ -326,17 +328,16 @@ const char* Messages::otaTryAgainBtn(Language lang) { return STR_OTA_TRY_AGAIN_B
 const char* Messages::resetReasonText(esp_reset_reason_t reason, Language lang) {
   uint8_t l = static_cast<uint8_t>(lang);
   switch (reason) {
-    case ESP_RST_POWERON:   return STR_RST_POWERON[l];
-    case ESP_RST_EXT:       return STR_RST_EXT[l];
-    case ESP_RST_SW:        return STR_RST_SW[l];
-    case ESP_RST_PANIC:     return STR_RST_PANIC[l];
-    case ESP_RST_INT_WDT:   return STR_RST_INT_WDT[l];
-    case ESP_RST_TASK_WDT:  return STR_RST_TASK_WDT[l];
-    case ESP_RST_WDT:       return STR_RST_WDT[l];
-    case ESP_RST_DEEPSLEEP: return STR_RST_DEEPSLEEP[l];
-    case ESP_RST_BROWNOUT:  return STR_RST_BROWNOUT[l];
-    case ESP_RST_SDIO:      return STR_RST_SDIO[l];
-    default:                return STR_RST_UNKNOWN[l];
+  case ESP_RST_POWERON:   return STR_RST_POWERON[l];
+  case ESP_RST_EXT:       return STR_RST_EXT[l];
+  case ESP_RST_SW:        return STR_RST_SW[l];
+  case ESP_RST_PANIC:     return STR_RST_PANIC[l];
+  case ESP_RST_INT_WDT:   return STR_RST_INT_WDT[l];
+  case ESP_RST_TASK_WDT:  return STR_RST_TASK_WDT[l];
+  case ESP_RST_WDT:       return STR_RST_WDT[l];
+  case ESP_RST_DEEPSLEEP: return STR_RST_DEEPSLEEP[l];
+  case ESP_RST_BROWNOUT:  return STR_RST_BROWNOUT[l];
+  case ESP_RST_SDIO:      return STR_RST_SDIO[l];
+  default:                return STR_RST_UNKNOWN[l];
   }
 }
-

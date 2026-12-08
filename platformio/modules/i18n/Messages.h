@@ -21,14 +21,14 @@ public:
   static const char* restartDeviceBtn(Language lang);
   static const char* restartingMsgTitle(Language lang);
   static const char* restartingMsgText(Language lang);
-  
+
   static const char* deviceSetupTitle(Language lang);
   static const char* deviceNameLabel(Language lang);
   static const char* wifiHeader(Language lang);
   static const char* wifiSsidLabel(Language lang);
   static const char* wifiPwLabel(Language lang);
   static const char* wifiSleepLabel(Language lang);
-  
+
   static const char* mqttHeader(Language lang);
   static const char* mqttActiveLabel(Language lang);
   static const char* mqttBrokerLabel(Language lang);
@@ -43,7 +43,7 @@ public:
   static const char* mqttKeepAliveLabel(Language lang);
   static const char* mqttBufferSizeLabel(Language lang);
   static const char* mqttCertLabel(Language lang);
-  
+
   static const char* ntpHeader(Language lang);
   static const char* ntpServer1Label(Language lang);
   static const char* ntpServer2Label(Language lang);
@@ -53,7 +53,7 @@ public:
   static const char* hpSyncHeader(Language lang);
   static const char* hpSyncActiveLabel(Language lang);
   static const char* hpSyncServerLabel(Language lang);
-  
+
   static const char* audioHeader(Language lang);
   static const char* audioHostPrebufferSizeLabel(Language lang);
   static const char* audioFilePrebufferSizeLabel(Language lang);
@@ -62,25 +62,25 @@ public:
   static const char* authActiveLabel(Language lang);
   static const char* authUserLabel(Language lang);
   static const char* authPasswordLabel(Language lang);
-  
+
   static const char* languageLabel(Language lang);
   static const char* saveAndRestartBtn(Language lang);
   static const char* backToMenuBtn(Language lang);
   static const char* savingMsgTitle(Language lang);
   static const char* savingMsgText(Language lang);
-  
+
   static const char* settingsSavedTitle(Language lang);
   static const char* deviceRestartedText(Language lang);
   static const char* refreshBtn(Language lang);
-  
+
   static const char* factoryResetConfirmTitle(Language lang);
   static const char* factoryResetConfirmText(Language lang);
   static const char* factoryResetConfirmQuestion(Language lang);
-  
+
   static const char* factoryResetCompleteTitle(Language lang);
   static const char* factoryResetCompleteText(Language lang);
   static const char* factoryResetApNotice(Language lang);
-  
+
   static const char* deviceRestartedTitle(Language lang);
   static const char* restartConfirmQuestion(Language lang);
 

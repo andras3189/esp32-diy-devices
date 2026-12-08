@@ -6,7 +6,7 @@ AudioStatusCollector::AudioStatusCollector(AudioModule& audioModule) : _audioMod
 void AudioStatusCollector::getStatus(JsonDocument& doc) {
   JsonObject audio = doc["audio"].to<JsonObject>();
   JsonArray volumeArray = audio["volume"].to<JsonArray>();
-  
+
   for (uint8_t i = 0; i < _audioModule.getSinkCount(); i++) {
     volumeArray.add(_audioModule.getVolume(i));
   }

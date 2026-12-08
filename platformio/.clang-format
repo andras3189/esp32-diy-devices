@@ -14,3 +14,7 @@ BraceWrapping:
 ColumnLimit: 0
 PointerAlignment: Left
 SortIncludes: Never
+BreakBeforeTernaryOperators: false
+AllowShortCaseLabelsOnASingleLine: true
+AlignConsecutiveShortCaseStatements:
+  Enabled: true

@@ -123,10 +123,11 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
   snprintf(buf, sizeof(buf), "%.2f MB", ESP.getFlashChipSize() / (1024.0 * 1024.0));
   sendRow(req, Messages::flashSizeLabel(lang), buf);
 
-  const char* modeStr = (ESP.getFlashChipMode() == FM_QIO) ? "QIO" :
+  const char* modeStr = (ESP.getFlashChipMode() == FM_QIO)  ? "QIO" :
                         (ESP.getFlashChipMode() == FM_QOUT) ? "QOUT" :
-                        (ESP.getFlashChipMode() == FM_DIO) ? "DIO" :
-                        (ESP.getFlashChipMode() == FM_DOUT) ? "DOUT" : "UNKNOWN";
+                        (ESP.getFlashChipMode() == FM_DIO)  ? "DIO" :
+                        (ESP.getFlashChipMode() == FM_DOUT) ? "DOUT" :
+                                                              "UNKNOWN";
   snprintf(buf, sizeof(buf), "%u MHz (%s)", ESP.getFlashChipSpeed() / 1000000, modeStr);
   sendRow(req, Messages::flashSpeedLabel(lang), buf);
 

@@ -25,6 +25,7 @@ public:
   void setEventListener(RgbLedEventListener* listener) {
     _eventListener = listener;
   }
+
 private:
   Preferences _preferences;
   RgbLedEventListener* _eventListener = nullptr;

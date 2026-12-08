@@ -23,12 +23,12 @@
 class SettingsModule {
 public:
   SettingsModule(
-    FactoryResetModule& factoryResetModule,
-    SettingsSection** sections = nullptr,
-    size_t sectionCount = 0,
-    InfoSection** infoSections = nullptr,
-    size_t infoSectionCount = 0,
-    HttpAuthenticator* authenticator = nullptr);
+      FactoryResetModule& factoryResetModule,
+      SettingsSection** sections = nullptr,
+      size_t sectionCount = 0,
+      InfoSection** infoSections = nullptr,
+      size_t infoSectionCount = 0,
+      HttpAuthenticator* authenticator = nullptr);
 
   void setup();
 

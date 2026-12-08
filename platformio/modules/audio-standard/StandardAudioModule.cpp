@@ -691,4 +691,3 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
 
   return totalBytesRead;
 }
-

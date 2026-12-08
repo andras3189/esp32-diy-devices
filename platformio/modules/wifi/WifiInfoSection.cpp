@@ -9,9 +9,10 @@ void WifiInfoSection::renderHtml(httpd_req_t* req, Language lang) {
   sendSectionHeader(req, Messages::wifiInfoHeader(lang));
 
   wifi_mode_t mode = WiFi.getMode();
-  const char* modeText = (mode == WIFI_STA) ? "STA (Station)" :
-                         (mode == WIFI_AP) ? "AP (Access Point)" :
-                         (mode == WIFI_AP_STA) ? "AP + STA" : "OFF";
+  const char* modeText = (mode == WIFI_STA)    ? "STA (Station)" :
+                         (mode == WIFI_AP)     ? "AP (Access Point)" :
+                         (mode == WIFI_AP_STA) ? "AP + STA" :
+                                                 "OFF";
   sendRow(req, Messages::wifiModeLabel(lang), modeText);
 
   if (mode == WIFI_STA || mode == WIFI_AP_STA) {

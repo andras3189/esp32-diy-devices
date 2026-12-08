@@ -66,18 +66,18 @@ static const char* PAGE_FOOTER = R"rawhtml(
 )rawhtml";
 
 SettingsModule::SettingsModule(
-  FactoryResetModule& factoryResetModule,
-  SettingsSection** sections,
-  size_t sectionCount,
-  InfoSection** infoSections,
-  size_t infoSectionCount,
-  HttpAuthenticator* authenticator)
-  : _factoryResetModule(factoryResetModule),
-    _sections(sections),
-    _sectionCount(sectionCount),
-    _infoSections(infoSections),
-    _infoSectionCount(infoSectionCount),
-    _authenticator(authenticator) {}
+    FactoryResetModule& factoryResetModule,
+    SettingsSection** sections,
+    size_t sectionCount,
+    InfoSection** infoSections,
+    size_t infoSectionCount,
+    HttpAuthenticator* authenticator)
+    : _factoryResetModule(factoryResetModule),
+      _sections(sections),
+      _sectionCount(sectionCount),
+      _infoSections(infoSections),
+      _infoSectionCount(infoSectionCount),
+      _authenticator(authenticator) {}
 
 void SettingsModule::setup() {
   _bootId = esp_random();
@@ -116,11 +116,11 @@ void SettingsModule::setup() {
   });
   registerUri("/settings", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /settings", &SettingsModule::handleRoot);
+        ->handleRequest(req, "GET /settings", &SettingsModule::handleRoot);
   });
   registerUri("/config", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /config", &SettingsModule::handleRoot);
+        ->handleRequest(req, "GET /config", &SettingsModule::handleRoot);
   });
   registerUri("/save", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "POST /save", &SettingsModule::handleSave);
@@ -130,31 +130,31 @@ void SettingsModule::setup() {
   });
   registerUri("/factory-reset", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
+        ->handleRequest(req, "GET /factory-reset", &SettingsModule::handleFactoryResetConfirm);
   });
   registerUri("/factory-reset", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "POST /factory-reset", &SettingsModule::handleFactoryReset);
+        ->handleRequest(req, "POST /factory-reset", &SettingsModule::handleFactoryReset);
   });
   registerUri("/restart", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "POST /restart", &SettingsModule::handleRestart);
+        ->handleRequest(req, "POST /restart", &SettingsModule::handleRestart);
   });
   registerUri("/restarted", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /restarted", &SettingsModule::handleRestarted);
+        ->handleRequest(req, "GET /restarted", &SettingsModule::handleRestarted);
   });
   registerUri("/update", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /update", &SettingsModule::handleUpdateForm);
+        ->handleRequest(req, "GET /update", &SettingsModule::handleUpdateForm);
   });
   registerUri("/update", HTTP_POST, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "POST /update", &SettingsModule::handleUpdateUpload);
+        ->handleRequest(req, "POST /update", &SettingsModule::handleUpdateUpload);
   });
   registerUri("/favicon.ico", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
-      ->handleRequest(req, "GET /favicon.ico", &SettingsModule::handleFavicon);
+        ->handleRequest(req, "GET /favicon.ico", &SettingsModule::handleFavicon);
   });
   registerUri("/ping", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)->handlePing(req);
@@ -178,7 +178,7 @@ void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err
 }
 
 esp_err_t SettingsModule::handleRequest(
-  httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
+    httpd_req_t* req, const char* label, esp_err_t (SettingsModule::*handler)(httpd_req_t*)) {
 #if DEBUG_HTTP_SERVER == 1
   unsigned long startMs = millis();
   int fd = httpd_req_to_sockfd(req);
@@ -242,9 +242,9 @@ esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
       <button type="button" class="btn-secondary" onclick="if(confirm(')rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::restartConfirmQuestion(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(')){)rawhtml"
-                 R"rawhtml(document.getElementById('menuContent').style.display='none';)rawhtml"
-                 R"rawhtml(document.getElementById('restartingMsg').style.display='block';)rawhtml"
-                 R"rawhtml(document.getElementById('restartForm').submit();}">)rawhtml");
+                                  R"rawhtml(document.getElementById('menuContent').style.display='none';)rawhtml"
+                                  R"rawhtml(document.getElementById('restartingMsg').style.display='block';)rawhtml"
+                                  R"rawhtml(document.getElementById('restartForm').submit();}">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::restartDeviceBtn(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</button>
     </form>
@@ -318,8 +318,8 @@ esp_err_t SettingsModule::handleRoot(httpd_req_t* req) {
   sendDeviceName(req);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
     <form action="/save" method="POST" onsubmit=")rawhtml"
-                 R"rawhtml(document.getElementById('settingsForm').style.display='none';)rawhtml"
-                 R"rawhtml(document.getElementById('savingMsg').style.display='block';">
+                                  R"rawhtml(document.getElementById('settingsForm').style.display='none';)rawhtml"
+                                  R"rawhtml(document.getElementById('savingMsg').style.display='block';">
       <label for="sys_name">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::deviceNameLabel(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
@@ -402,7 +402,7 @@ esp_err_t SettingsModule::handleSave(httpd_req_t* req) {
 
   Language lang = getLanguage();
   esp_err_t res = sendRestartWaitPage(
-    req, Messages::savingMsgTitle(lang), Messages::savingMsgText(lang), "/saved");
+      req, Messages::savingMsgTitle(lang), Messages::savingMsgText(lang), "/saved");
   scheduleRestart();
   return res;
 }
@@ -492,7 +492,7 @@ esp_err_t SettingsModule::handleFactoryReset(httpd_req_t* req) {
 esp_err_t SettingsModule::handleRestart(httpd_req_t* req) {
   Language lang = getLanguage();
   esp_err_t res = sendRestartWaitPage(
-    req, Messages::restartingMsgTitle(lang), Messages::restartingMsgText(lang), "/restarted");
+      req, Messages::restartingMsgTitle(lang), Messages::restartingMsgText(lang), "/restarted");
   scheduleRestart();
   return res;
 }
@@ -767,7 +767,7 @@ void SettingsModule::sendRebootPollScript(httpd_req_t* req, const char* targetUr
 }
 
 esp_err_t SettingsModule::sendRestartWaitPage(
-  httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
+    httpd_req_t* req, const char* title, const char* text, const char* targetUrl) {
   HtmlChunkWriter::beginHtmlResponse(req);
   HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(

@@ -12,22 +12,21 @@
 
 #include <ArduinoJson.h>
 
-using ::testing::Return;
 using ::testing::_;
-using ::testing::NiceMock;
 using ::testing::HasSubstr;
+using ::testing::NiceMock;
+using ::testing::Return;
 
 class PhotoresistorModuleTest : public ::testing::Test {
 protected:
   PhotoresistorConfig config{
-    .inputPin = 34,
-    .loopInterval = 50,
-    .minDebounceMs = 200,
-    .maxDebounceMs = 1000,
-    .changeThreshold = 50,
-    .eventListenerCallDebounceMs = 1000,
-    .printToSerial = false
-  };
+      .inputPin = 34,
+      .loopInterval = 50,
+      .minDebounceMs = 200,
+      .maxDebounceMs = 1000,
+      .changeThreshold = 50,
+      .eventListenerCallDebounceMs = 1000,
+      .printToSerial = false};
 
   NiceMock<MockAdcReader> mockAdc;
   FakeTimeProvider fakeTime;
@@ -176,8 +175,7 @@ TEST_F(PhotoresistorModuleTest, MqttEventListener_SendsStatusMessageOnCommit) {
   module.loop();
 }
 
-int main(int argc, char **argv) {
+int main(int argc, char** argv) {
   ::testing::InitGoogleMock(&argc, argv);
   return RUN_ALL_TESTS();
 }
-

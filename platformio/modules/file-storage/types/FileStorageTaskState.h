@@ -10,7 +10,7 @@ struct FileStorageTaskStateUtil {
     switch (state) {
     case FileStorageTaskState::IDLE:    return "IDLE";
     case FileStorageTaskState::RUNNING: return "RUNNING";
-    default:                           return "UNKNOWN";
+    default:                            return "UNKNOWN";
     }
   }
 };

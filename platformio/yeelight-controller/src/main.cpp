@@ -53,7 +53,7 @@ const int cols[4] = {26, 25, 33, 32};
 // rotary encoders
 const int rotaryEncoderCount = 4;
 unsigned long encoderMqttSendFrequency[4] = {750, 450, 450, 450}; // 750 for yeelight, 50 for led
-unsigned long encoderChangeDelay[4] = {250, 150, 150, 150}; // 250 for yeelight, 25 for led
+unsigned long encoderChangeDelay[4] = {250, 150, 150, 150};       // 250 for yeelight, 25 for led
 unsigned long lastEncoderMqttSendMillis[4] = {0, 0, 0, 0};
 int lastEncoderMqttSentValue[4] = {0, 0, 0, 0};
 int lastEncoderValue[4] = {0, 0, 0, 0};
@@ -63,23 +63,20 @@ unsigned long lastEncoderValueChangeMillis[4] = {0, 0, 0, 0};
 const int rowCount = 4;
 const int columnCount = 4;
 bool buttonStates[4][4] = {
-  {false, false, false, false},
-  {false, false, false, false},
-  {false, false, false, false},
-  {false, false, false, false}
-};
+    {false, false, false, false},
+    {false, false, false, false},
+    {false, false, false, false},
+    {false, false, false, false}};
 unsigned long buttonOffStartTime[4][4] = {
-  {0, 0, 0, 0},
-  {0, 0, 0, 0},
-  {0, 0, 0, 0},
-  {0, 0, 0, 0}
-};
+    {0, 0, 0, 0},
+    {0, 0, 0, 0},
+    {0, 0, 0, 0},
+    {0, 0, 0, 0}};
 bool buttonOffTimeSet[4][4] = {
-  {false, false, false, false},
-  {false, false, false, false},
-  {false, false, false, false},
-  {false, false, false, false}
-};
+    {false, false, false, false},
+    {false, false, false, false},
+    {false, false, false, false},
+    {false, false, false, false}};
 const unsigned long buttonDebounceMillis = 200;
 
 // leds
@@ -91,7 +88,7 @@ const unsigned long greenLedKeepOnTime = 500;
 const unsigned long wifiLoopInterval = 5000;
 const unsigned long mqttLoopInterval = 2500;
 
-RotaryEncoder *encoders[4] = { nullptr, nullptr, nullptr, nullptr };
+RotaryEncoder* encoders[4] = {nullptr, nullptr, nullptr, nullptr};
 
 void IRAM_ATTR checkEncoder0Position() {
   encoders[0]->tick();
@@ -123,7 +120,7 @@ Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger)
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module
-WiFiClient espClient; // mqtt - no ssl
+WiFiClient espClient;          // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttLoopInterval);
 MqttTelemetryCollector mqttTelemetryCollector(mqttModule);

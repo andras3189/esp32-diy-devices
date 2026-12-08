@@ -4,11 +4,7 @@ PhotoresistorModule::PhotoresistorModule(const PhotoresistorConfig& config,
                                          AdcReader& adcReader,
                                          TimeProvider& timeProvider,
                                          Logger& logger)
-    : _config(config)
-    , _adcReader(adcReader)
-    , _timeProvider(timeProvider)
-    , _logger(logger)
-{}
+    : _config(config), _adcReader(adcReader), _timeProvider(timeProvider), _logger(logger) {}
 
 void PhotoresistorModule::loop() {
   unsigned long now = _timeProvider.millis();

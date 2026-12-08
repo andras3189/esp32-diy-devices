@@ -7,16 +7,16 @@
 
 class HttpDataStream : public DataStream {
 public:
-    HttpDataStream(const char* url);
+  HttpDataStream(const char* url);
 
-    int openStream(int startOffset) override;
-    bool isConnected() override;
-    size_t getAvailable() const override;
-    int read(uint8_t* target, size_t bytesToRead) override;
-    void closeStream() override;
+  int openStream(int startOffset) override;
+  bool isConnected() override;
+  size_t getAvailable() const override;
+  int read(uint8_t* target, size_t bytesToRead) override;
+  void closeStream() override;
 
 private:
-    const char* _url;
-    HTTPClient _http;
-    WiFiClient* _stream = nullptr;
+  const char* _url;
+  HTTPClient _http;
+  WiFiClient* _stream = nullptr;
 };

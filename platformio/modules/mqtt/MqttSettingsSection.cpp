@@ -163,10 +163,10 @@ void MqttSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   HtmlChunkWriter::sendChunk(req, Messages::mqttCertLabel(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <textarea id="mqtt_cert" name="mqtt_cert" rows="6" )rawhtml"
-                 R"rawhtml(placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" )rawhtml"
-                 R"rawhtml(style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;)rawhtml"
-                 R"rawhtml(background-color:#2c2c2c;color:#fff;box-sizing:border-box;)rawhtml"
-                 R"rawhtml(font-family:monospace;font-size:12px;">)rawhtml");
+                                  R"rawhtml(placeholder="-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----" )rawhtml"
+                                  R"rawhtml(style="width:100%;padding:10px;border-radius:6px;border:1px solid #333;)rawhtml"
+                                  R"rawhtml(background-color:#2c2c2c;color:#fff;box-sizing:border-box;)rawhtml"
+                                  R"rawhtml(font-family:monospace;font-size:12px;">)rawhtml");
 
   HtmlChunkWriter::sendEscaped(req, _mqttCaCert);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</textarea>)rawhtml");

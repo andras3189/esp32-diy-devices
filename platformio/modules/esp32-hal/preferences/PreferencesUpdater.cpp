@@ -3,7 +3,7 @@
 #include <string.h>
 
 bool PreferencesUpdater::putStringBytesIfChanged(
-  Preferences& prefs, const char* key, const char* newVal) {
+    Preferences& prefs, const char* key, const char* newVal) {
   if (newVal == nullptr) {
     return false;
   }

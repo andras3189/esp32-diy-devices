@@ -37,7 +37,7 @@ private:
   bool _apMode = false;
   bool _sleep = WIFI_SLEEP_DEFAULT;
   Preferences _preferences;
-  DNSServer _dnsServer; 
+  DNSServer _dnsServer;
 
   void startAP();
   void connectToWifi();

@@ -24,7 +24,7 @@ void WifiModule::startAP() {
   WiFi.mode(WIFI_AP);
 
   uint64_t chipId = ESP.getEfuseMac();
-  uint16_t uniqueId = (uint16_t)(chipId >> 32); 
+  uint16_t uniqueId = (uint16_t)(chipId >> 32);
 
   char apSSID[32];
   snprintf(apSSID, sizeof(apSSID), "ESP32_AP_%04X", uniqueId);

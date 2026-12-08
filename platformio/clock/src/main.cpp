@@ -64,7 +64,7 @@
 #endif
 
 #define MINIMP3_ONLY_MP3
-#define MINIMP3_IMPLEMENTATION   // csak egyszer, egy .cpp fájlban!
+#define MINIMP3_IMPLEMENTATION // csak egyszer, egy .cpp fájlban!
 
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -223,7 +223,7 @@ Esp32HighPrecisionTimeModule highPrecisionTimeModule(preferencesStorage, timePro
 HighPrecisionTimeTelemetryCollector highPrecisionTimeTelemetryCollector(highPrecisionTimeModule);
 
 // mqtt module
-WiFiClient espClient; // mqtt - no ssl
+WiFiClient espClient;          // mqtt - no ssl
 WiFiClientSecure espClientSsl; // mqtt + ssl
 MqttModule mqttModule(mqttLoopInterval);
 MqttTelemetryCollector mqttTelemetryCollector(mqttModule);

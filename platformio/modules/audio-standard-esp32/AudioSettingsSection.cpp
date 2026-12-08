@@ -53,7 +53,7 @@ void AudioSettingsSection::save(const HttpFormParser& form) {
       long val = atol(filePrebuf);
       if (val >= 0) {
         PreferencesUpdater::putUIntIfChanged(
-          _preferences, "filePrebufferMs", static_cast<uint32_t>(val));
+            _preferences, "filePrebufferMs", static_cast<uint32_t>(val));
       }
     } else {
       PreferencesUpdater::removeIfExists(_preferences, "filePrebufferMs");
@@ -66,7 +66,7 @@ void AudioSettingsSection::save(const HttpFormParser& form) {
       long val = atol(hostPrebuf);
       if (val >= 0) {
         PreferencesUpdater::putUIntIfChanged(
-          _preferences, "hostPrebufferMs", static_cast<uint32_t>(val));
+            _preferences, "hostPrebufferMs", static_cast<uint32_t>(val));
       }
     } else {
       PreferencesUpdater::removeIfExists(_preferences, "hostPrebufferMs");
