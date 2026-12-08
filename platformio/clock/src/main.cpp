@@ -213,7 +213,7 @@ extern "C" bool verifyRollbackLater() {
 }
 
 // wifi module
-WifiModule wifiModule(wifiLoopInterval);
+WifiModule wifiModule(wifiLoopInterval, logger);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module

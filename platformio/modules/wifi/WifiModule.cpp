@@ -1,6 +1,7 @@
 #include "WifiModule.h"
 
-WifiModule::WifiModule(unsigned long wifiLoopInterval) : _wifiLoopInterval(wifiLoopInterval) {}
+WifiModule::WifiModule(unsigned long wifiLoopInterval, Logger& logger)
+    : _wifiLoopInterval(wifiLoopInterval), _logger(logger) {}
 
 void WifiModule::setup(bool forceAPMode) {
   _preferences.begin("wifi", true);
@@ -34,11 +35,9 @@ void WifiModule::startAP() {
 }
 
 void WifiModule::connectToWifi() {
-
-  Serial.println("Connecting to WiFi");
+  _logger.info("Connecting to WiFi, sleep %s\n", _sleep ? "enabled" : "disabled");
   WiFi.mode(WIFI_MODE_STA);
   WiFi.setSleep(_sleep);
-  Serial.printf("WiFi sleep: %s\n", _sleep ? "enabled" : "disabled");
   if (scanForBestBssid()) {
     WiFi.begin(_ssid, _password, 0, _bestBssid);
   } else {
@@ -64,9 +63,8 @@ void WifiModule::loopWifi() {
 
     if (status == WL_CONNECTED) {
       if (!_connected) {
-        Serial.println("WiFi connected");
-        Serial.print("IP address: ");
-        Serial.println(WiFi.localIP());
+        IPAddress ip = WiFi.localIP();
+        _logger.info("WiFi connected, IP address: %u.%u.%u.%u\n", ip[0], ip[1], ip[2], ip[3]);
         _connected = true;
         if (_connectionCallback) {
           _connectionCallback(ConnectionResult::CONNECTED);
@@ -74,7 +72,7 @@ void WifiModule::loopWifi() {
       }
     } else {
       if (_connected) {
-        Serial.printf("Wifi connection failed with state %d\n", status);
+        _logger.warn("WiFi connection lost, status: %d\n", status);
         _wifiErrorCount++;
         _connected = false;
         if (_connectionCallback) {
@@ -86,7 +84,7 @@ void WifiModule::loopWifi() {
       unsigned long timeout = (status == WL_IDLE_STATUS) ? 60000 : 30000;
 
       if (millis() - _lastConnectAttempt > timeout) {
-        Serial.printf("Reconnecting to WiFi (status: %d)...\n", status);
+        _logger.info("Reconnecting to WiFi, status: %d\n", status);
         WiFi.disconnect();
         connectToWifi();
       }
@@ -100,32 +98,20 @@ void WifiModule::setConnectionCallback(ConnectionCallback connectionCallback) {
 }
 
 bool WifiModule::scanForBestBssid() {
-  Serial.println("Scanning wifi networks...");
-
   int n = WiFi.scanNetworks(false, true, false, 300, 0, _ssid);
-  Serial.println("Wifi scan finished");
 
   int bestRssi = -100;
   bool found = false;
 
   if (n <= 0) {
-    Serial.println("No networks found.");
+    _logger.warn("WiFi scan: no networks found\n");
     return false;
   } else {
-    Serial.printf("%i networks found:\n", n);
+    _logger.info("WiFi scan: %d networks found\n", n);
     for (int i = 0; i < n; ++i) {
-      Serial.print(i);
-      Serial.print(": ");
-      Serial.print(WiFi.SSID(i));
-      Serial.print(" (");
-      Serial.print(WiFi.RSSI(i));
-      Serial.print(")");
-      Serial.print(" BSSID:");
-      Serial.print(WiFi.BSSIDstr(i).c_str());
-      Serial.println((WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? " " : "*");
-      delay(10);
+      _logger.debug("  %d: %s (%d) BSSID: %s%s\n", i, WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.BSSIDstr(i).c_str(),
+                    (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "" : " *");
     }
-    Serial.println("");
   }
 
   for (int i = 0; i < n; ++i) {
@@ -144,17 +130,8 @@ bool WifiModule::scanForBestBssid() {
   WiFi.scanDelete();
 
   if (found) {
-    Serial.print("Best BSSID: ");
-    for (int i = 0; i < 6; i++) {
-      if (_bestBssid[i] < 0x10) {
-        Serial.print("0");
-      }
-      Serial.print(_bestBssid[i], HEX);
-      if (i < 5) {
-        Serial.print(":");
-      }
-    }
-    Serial.println();
+    _logger.info("Best BSSID: %02X:%02X:%02X:%02X:%02X:%02X\n", _bestBssid[0], _bestBssid[1], _bestBssid[2],
+                 _bestBssid[3], _bestBssid[4], _bestBssid[5]);
   }
   return found;
 }

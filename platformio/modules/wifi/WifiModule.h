@@ -5,6 +5,7 @@
 #include <DNSServer.h>
 
 #include "WifiConfig.h"
+#include "log/Logger.h"
 
 class WifiModule {
 public:
@@ -15,7 +16,7 @@ public:
 
   using ConnectionCallback = void (*)(ConnectionResult);
 
-  WifiModule(unsigned long wifiLoopInterval);
+  WifiModule(unsigned long wifiLoopInterval, Logger& logger);
 
   void setup(bool forceAPMode);
   void loop();
@@ -29,6 +30,7 @@ private:
   char _password[65];
   uint8_t _bestBssid[6];
   unsigned long _wifiLoopInterval;
+  Logger& _logger;
   unsigned long _lastWifiLoop = 0;
   unsigned long _lastConnectAttempt = 0;
   uint32_t _wifiErrorCount = 0;

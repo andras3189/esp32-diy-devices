@@ -107,15 +107,15 @@ void IRAM_ATTR checkEncoder3Position() {
   encoders[3]->tick();
 }
 
-// wifi module
-WifiModule wifiModule(wifiLoopInterval);
-WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
-
 // esp32-hal
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
 EspLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
+
+// wifi module
+WifiModule wifiModule(wifiLoopInterval, logger);
+WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
 Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
