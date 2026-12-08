@@ -22,13 +22,14 @@ void Sht40Module::loop() {
       if (_sht4.getEvent(&humiditySHT, &temperatureSHT)) {
         _temperature = temperatureSHT.temperature;
         _humidity = humiditySHT.relative_humidity;
+        logRecovery();
 
         if (_config.printToSerial) {
           printToSerial();
         }
 
       } else {
-        _logger.warn("SHT40 read failed\n");
+        logError("SHT40 read failed");
         _errorCount++;
       }
     }
@@ -38,11 +39,25 @@ void Sht40Module::loop() {
 
 void Sht40Module::initialize() {
   if (!_sht4.begin()) {
-    _logger.warn("SHT40 not found\n");
+    logError("SHT40 not found");
   } else {
     _sht4.setPrecision(SHT4X_HIGH_PRECISION);
     _sht4.setHeater(SHT4X_NO_HEATER);
     _initialized = true;
+  }
+}
+
+void Sht40Module::logError(const char* message) {
+  if (!_errorLogged) {
+    _logger.warn("%s, further errors are not logged until it recovers\n", message);
+    _errorLogged = true;
+  }
+}
+
+void Sht40Module::logRecovery() {
+  if (_errorLogged) {
+    _logger.info("SHT40 recovered, read succeeded\n");
+    _errorLogged = false;
   }
 }
 

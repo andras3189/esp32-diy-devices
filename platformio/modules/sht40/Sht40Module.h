@@ -25,8 +25,12 @@ private:
   float _humidity = NAN;
 
   uint32_t _errorCount = 0;
+  // Only the first error of a series is logged, the sensor would flood the log on every loop otherwise
+  bool _errorLogged = false;
   Adafruit_SHT4x _sht4;
 
   void initialize();
+  void logError(const char* message);
+  void logRecovery();
   void printToSerial();
 };
