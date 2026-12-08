@@ -3,8 +3,8 @@
 #include <LittleFS.h>
 #include <nvs_flash.h>
 
-FactoryResetModule::FactoryResetModule(uint8_t ledPin, unsigned long millisToRestart)
-    : _ledPin(ledPin), _millisToRestart(millisToRestart) {}
+FactoryResetModule::FactoryResetModule(uint8_t ledPin, unsigned long millisToRestart, Logger& logger)
+    : _ledPin(ledPin), _millisToRestart(millisToRestart), _logger(logger) {}
 
 void FactoryResetModule::checkAndPerformFactoryReset(int buttonPin) {
   unsigned long startMillis = millis();
@@ -30,13 +30,13 @@ void FactoryResetModule::checkAndPerformFactoryReset(int buttonPin) {
 }
 
 void FactoryResetModule::factoryReset() {
-  Serial.println("Performing factory reset");
+  _logger.info("Performing factory reset\n");
 
   nvs_flash_erase();
   nvs_flash_init();
 
   if (LittleFS.begin(true)) {
-    Serial.println("Formatting LittleFS...");
+    _logger.info("Formatting LittleFS\n");
     LittleFS.format();
   }
 

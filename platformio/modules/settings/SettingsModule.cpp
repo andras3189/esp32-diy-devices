@@ -67,6 +67,7 @@ static const char* PAGE_FOOTER = R"rawhtml(
 
 SettingsModule::SettingsModule(
     FactoryResetModule& factoryResetModule,
+    Logger& logger,
     SettingsSection** sections,
     size_t sectionCount,
     InfoSection** infoSections,
@@ -77,7 +78,8 @@ SettingsModule::SettingsModule(
       _sectionCount(sectionCount),
       _infoSections(infoSections),
       _infoSectionCount(infoSectionCount),
-      _authenticator(authenticator) {}
+      _authenticator(authenticator),
+      _logger(logger) {}
 
 void SettingsModule::setup() {
   _bootId = esp_random();
@@ -96,15 +98,16 @@ void SettingsModule::setup() {
   config.global_user_ctx = this;
   config.global_user_ctx_free_fn = [](void*) {};
 #if DEBUG_HTTP_SERVER == 1
-  config.open_fn = [](httpd_handle_t, int sockfd) -> esp_err_t {
-    Serial.printf("[HTTP %lums] ACCEPT fd=%d\n", millis(), sockfd);
+  config.open_fn = [](httpd_handle_t handle, int sockfd) -> esp_err_t {
+    auto* self = static_cast<SettingsModule*>(httpd_get_global_user_ctx(handle));
+    self->_logger.debug("[HTTP %lums] ACCEPT fd=%d\n", millis(), sockfd);
     return ESP_OK;
   };
 #endif
 
   if (httpd_start(&_server, &config) != ESP_OK) {
     _server = nullptr;
-    Serial.println("Failed to start Settings HTTP server on port 80");
+    _logger.error("Failed to start Settings HTTP server on port 80\n");
     return;
   }
 
@@ -165,7 +168,7 @@ void SettingsModule::setup() {
     return self->handleRequest(req, "NOT_FOUND", &SettingsModule::handleNotFound);
   });
 
-  Serial.println("Settings HTTP server started on port 80");
+  _logger.info("Settings HTTP server started on port 80\n");
 }
 
 void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
@@ -182,18 +185,18 @@ esp_err_t SettingsModule::handleRequest(
 #if DEBUG_HTTP_SERVER == 1
   unsigned long startMs = millis();
   int fd = httpd_req_to_sockfd(req);
-  Serial.printf("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
+  _logger.debug("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
 
   if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
     unsigned long endMs = millis();
-    Serial.printf("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
+    _logger.debug("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
     return ESP_OK;
   }
 
   esp_err_t res = (this->*handler)(req);
 
   unsigned long endMs = millis();
-  Serial.printf("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
+  _logger.debug("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
   return res;
 #else
   (void)label;
@@ -613,11 +616,11 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
   size_t totalLen = req->content_len;
-  Serial.printf("OTA Update Start: %u B\n", static_cast<unsigned int>(totalLen));
+  _logger.info("OTA update started: %u B\n", static_cast<unsigned int>(totalLen));
 
   bool ok = (totalLen > 0) && Update.begin(totalLen);
   if (!ok) {
-    Update.printError(Serial);
+    _logger.error("OTA update cannot start: %s\n", Update.errorString());
   }
 
   uint8_t buf[1024];
@@ -633,14 +636,14 @@ esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
       if (ok) {
         Update.abort();
       }
-      Serial.println("OTA Update Aborted");
+      _logger.error("OTA update aborted, receiving failed: %d\n", ret);
       return ESP_FAIL;
     }
     timeouts = 0;
 
     if (ok) {
       if (Update.write(buf, static_cast<size_t>(ret)) != static_cast<size_t>(ret)) {
-        Update.printError(Serial);
+        _logger.error("OTA update write failed: %s\n", Update.errorString());
         Update.abort();
         ok = false;
       }
@@ -650,9 +653,9 @@ esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
 
   if (ok) {
     if (Update.end(true)) {
-      Serial.printf("OTA Update Success: %u B\n", static_cast<unsigned int>(totalLen));
+      _logger.info("OTA update succeeded: %u B\n", static_cast<unsigned int>(totalLen));
     } else {
-      Update.printError(Serial);
+      _logger.error("OTA update finishing failed: %s\n", Update.errorString());
       ok = false;
     }
   }
@@ -687,7 +690,7 @@ esp_err_t SettingsModule::handleFavicon(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleNotFound(httpd_req_t* req) {
 #if DEBUG_HTTP_SERVER == 1
-  Serial.printf("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
+  _logger.debug("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
 #endif
   return handleMenu(req);
 }

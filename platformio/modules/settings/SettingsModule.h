@@ -11,6 +11,7 @@
 #include "http/HttpAuthenticator.h"
 #include "http/InfoSection.h"
 #include "http/SettingsSection.h"
+#include "log/Logger.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
 #define MQTT_MAX_CERT_SIZE 4096
@@ -24,6 +25,7 @@ class SettingsModule {
 public:
   SettingsModule(
       FactoryResetModule& factoryResetModule,
+      Logger& logger,
       SettingsSection** sections = nullptr,
       size_t sectionCount = 0,
       InfoSection** infoSections = nullptr,
@@ -50,6 +52,7 @@ private:
   InfoSection** _infoSections = nullptr;
   size_t _infoSectionCount = 0;
   HttpAuthenticator* _authenticator = nullptr;
+  Logger& _logger;
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));

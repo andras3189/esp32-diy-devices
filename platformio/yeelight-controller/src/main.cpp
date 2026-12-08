@@ -128,7 +128,7 @@ MqttModule mqttModule(mqttLoopInterval, logger);
 MqttTelemetryCollector mqttTelemetryCollector(mqttModule);
 
 // factory reset module
-FactoryResetModule factoryResetModule(greenLedPin, 10000);
+FactoryResetModule factoryResetModule(greenLedPin, 10000, logger);
 
 // settings module
 WifiSettingsSection wifiSettingsSection;
@@ -152,6 +152,7 @@ InfoSection* infoSections[] = {
 BasicAuthenticator basicAuthenticator;
 SettingsModule settingsModule(
     factoryResetModule,
+    logger,
     settingsSections, std::size(settingsSections),
     infoSections, std::size(infoSections),
     &basicAuthenticator);
