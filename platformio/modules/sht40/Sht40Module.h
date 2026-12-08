@@ -3,10 +3,11 @@
 #include <Adafruit_SHT4x.h>
 
 #include "Sht40Config.h"
+#include "log/Logger.h"
 
 class Sht40Module {
 public:
-  Sht40Module(const Sht40Config& config);
+  Sht40Module(const Sht40Config& config, Logger& logger);
   void setup();
   void loop();
 
@@ -16,6 +17,7 @@ public:
 
 private:
   Sht40Config _config;
+  Logger& _logger;
   unsigned long _lastSensorLoop = 0;
 
   bool _initialized = false;

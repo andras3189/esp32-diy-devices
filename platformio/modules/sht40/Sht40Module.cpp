@@ -2,8 +2,7 @@
 
 #include <Wire.h>
 
-Sht40Module::Sht40Module(const Sht40Config& config) : _config(config) {
-}
+Sht40Module::Sht40Module(const Sht40Config& config, Logger& logger) : _config(config), _logger(logger) {}
 
 void Sht40Module::setup() {
   Wire.begin(_config.sdaPin, _config.sclPin);
@@ -29,7 +28,7 @@ void Sht40Module::loop() {
         }
 
       } else {
-        Serial.println("SHT40 read failed");
+        _logger.warn("SHT40 read failed\n");
         _errorCount++;
       }
     }
@@ -39,7 +38,7 @@ void Sht40Module::loop() {
 
 void Sht40Module::initialize() {
   if (!_sht4.begin()) {
-    Serial.println("SHT40 not found");
+    _logger.warn("SHT40 not found\n");
   } else {
     _sht4.setPrecision(SHT4X_HIGH_PRECISION);
     _sht4.setHeater(SHT4X_NO_HEATER);
@@ -48,11 +47,5 @@ void Sht40Module::initialize() {
 }
 
 void Sht40Module::printToSerial() {
-  Serial.print("SHT40 Temperature: ");
-  Serial.print(_temperature);
-  Serial.println(" °C");
-
-  Serial.print("SHT40 Humidity: ");
-  Serial.print(_humidity);
-  Serial.println(" %");
+  _logger.debug("SHT40 temperature: %.2f °C, humidity: %.2f %%\n", _temperature, _humidity);
 }

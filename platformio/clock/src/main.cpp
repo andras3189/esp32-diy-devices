@@ -249,7 +249,7 @@ Sht40Config sht40Config{
     .sclPin = sht40SclPin,
     .loopInterval = sht40LoopInterval,
     .printToSerial = false};
-Sht40Module sht40Module(sht40Config);
+Sht40Module sht40Module(sht40Config, logger);
 Sht40StatusCollector sht40StatusCollector(sht40Module);
 Sht40TelemetryCollector sht40TelemetryCollector(sht40Module);
 #endif
