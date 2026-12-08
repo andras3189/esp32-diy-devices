@@ -404,17 +404,7 @@ void setupLogBuffer();
 
 void setup() {
   Serial.begin(115200);
-  setupLogBuffer();
   delay(100);
-  printDeviceData();
-  // aquireMacAddress();
-  checkMenuconfigSettings();
-  otaAppValidator.setup();
-
-  esp_err_t wdtErr = configureTaskWatchdog(taskWatchdogTimeoutMs);
-  if (wdtErr != ESP_OK) {
-    Serial.printf("Task watchdog reconfigure failed: %s\n", esp_err_to_name(wdtErr));
-  }
 
   // pin modes
   // pinMode(redLedPin, OUTPUT);
@@ -433,6 +423,17 @@ void setup() {
 
   if (button0PressedAtStartUp) {
     factoryResetModule.checkAndPerformFactoryReset(buttonPins[0]);
+  }
+
+  setupLogBuffer();
+  printDeviceData();
+  // aquireMacAddress();
+  checkMenuconfigSettings();
+  otaAppValidator.setup();
+
+  esp_err_t wdtErr = configureTaskWatchdog(taskWatchdogTimeoutMs);
+  if (wdtErr != ESP_OK) {
+    Serial.printf("Task watchdog reconfigure failed: %s\n", esp_err_to_name(wdtErr));
   }
 
 #if NEOPIXEL == 1

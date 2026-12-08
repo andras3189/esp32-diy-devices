@@ -206,8 +206,6 @@ void setupLogBuffer();
 
 void setup() {
   Serial.begin(115200);
-  setupLogBuffer();
-  otaAppValidator.setup();
 
   // pin modes
   pinMode(redLedPin, OUTPUT);
@@ -257,6 +255,9 @@ void setup() {
     }
     digitalWrite(rows[0], HIGH);
   }
+
+  setupLogBuffer();
+  otaAppValidator.setup();
 
   // wifi
   wifiModule.setConnectionCallback(wifiConnectionCallback);
