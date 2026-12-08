@@ -79,7 +79,7 @@
 #include "fileSystem/EspFileSystem.h"
 #include "gpio/EspAdcReader.h"
 #include "log/EspLogBuffer.h"
-#include "log/EspSerialLogger.h"
+#include "log/EspLogger.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "ota/OtaAppValidator.h"
 #include "time/EspTimeProvider.h"
@@ -201,7 +201,7 @@ const uint32_t taskWatchdogTimeoutMs = 30000;
 EspAdcReader adcReader;
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
-EspSerialLogger logger(logBuffer);
+EspLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
 OtaAppValidator otaAppValidator;

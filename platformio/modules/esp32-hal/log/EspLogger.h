@@ -7,11 +7,11 @@
 #include <esp_timer.h>
 
 // Writes every level to Serial, and the levels up to the buffer level into the LogBuffer (shown on the web page)
-class EspSerialLogger : public Logger {
+class EspLogger : public Logger {
 public:
   static constexpr LogLevel DEFAULT_BUFFER_LEVEL = LogLevel::INFO;
 
-  explicit EspSerialLogger(LogBuffer& buffer) : _buffer(buffer) {}
+  explicit EspLogger(LogBuffer& buffer) : _buffer(buffer) {}
 
   void log(LogLevel level, const char* message) override {
     writeToSerial(level, message);

@@ -6,7 +6,7 @@
 #include <esp_system.h>
 
 #include "log/EspLogBuffer.h"
-#include "log/EspSerialLogger.h"
+#include "log/EspLogger.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "ota/OtaAppValidator.h"
 #include "time/EspTimeProvider.h"
@@ -114,7 +114,7 @@ WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 // esp32-hal
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
-EspSerialLogger logger(logBuffer);
+EspLogger logger(logBuffer);
 EspPreferencesStorage preferencesStorage;
 
 // system time module
