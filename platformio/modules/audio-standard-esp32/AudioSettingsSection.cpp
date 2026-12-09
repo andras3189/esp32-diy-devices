@@ -1,4 +1,5 @@
 #include "AudioSettingsSection.h"
+#include <cinttypes>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -30,7 +31,7 @@ void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_file_prebuffer_size" name="audio_file_prebuffer_size" min="0" value=")rawhtml");
 
-  snprintf(numBuf, sizeof(numBuf), "%u", audioFilePrebufferMs);
+  snprintf(numBuf, sizeof(numBuf), "%" PRIu32, audioFilePrebufferMs);
   HtmlChunkWriter::sendChunk(req, numBuf);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(">
 
@@ -39,7 +40,7 @@ void AudioSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
       <input type="number" id="audio_host_prebuffer_size" name="audio_host_prebuffer_size" min="0" value=")rawhtml");
 
-  snprintf(numBuf, sizeof(numBuf), "%u", audioHostPrebufferMs);
+  snprintf(numBuf, sizeof(numBuf), "%" PRIu32, audioHostPrebufferMs);
   HtmlChunkWriter::sendChunk(req, numBuf);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(">)rawhtml");
 }

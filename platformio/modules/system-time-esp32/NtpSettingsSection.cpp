@@ -1,4 +1,5 @@
 #include "NtpSettingsSection.h"
+#include <cinttypes>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -84,7 +85,7 @@ void NtpSettingsSection::renderHtml(httpd_req_t* req, Language lang) {
       <input type="number" id="ntp_sync_interval" name="ntp_sync_interval" min="1" value=")rawhtml");
 
   char numBuf[16];
-  snprintf(numBuf, sizeof(numBuf), "%u", ntpSyncInterval);
+  snprintf(numBuf, sizeof(numBuf), "%" PRIu32, ntpSyncInterval);
   HtmlChunkWriter::sendChunk(req, numBuf);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(" required>)rawhtml");
 }

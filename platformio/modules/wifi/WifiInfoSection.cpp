@@ -1,4 +1,5 @@
 #include "WifiInfoSection.h"
+#include <cinttypes>
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -56,7 +57,7 @@ void WifiInfoSection::renderHtml(httpd_req_t* req, Language lang) {
       sendRow(req, Messages::macAddressLabel(lang), WiFi.macAddress().c_str());
       sendRow(req, Messages::bssidLabel(lang), WiFi.BSSIDstr().c_str());
 
-      snprintf(buf, sizeof(buf), "%d", WiFi.channel());
+      snprintf(buf, sizeof(buf), "%" PRId32, WiFi.channel());
       sendRow(req, Messages::channelLabel(lang), buf);
 
       sendRow(req, Messages::hostnameLabel(lang), WiFi.getHostname());

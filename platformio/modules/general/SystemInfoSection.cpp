@@ -1,4 +1,5 @@
 #include "SystemInfoSection.h"
+#include <cinttypes>
 
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -40,7 +41,7 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
     sendRow(req, Messages::chipTempLabel(lang), buf);
   }
 
-  snprintf(buf, sizeof(buf), "%u MHz", ESP.getCpuFreqMHz());
+  snprintf(buf, sizeof(buf), "%" PRIu32 " MHz", ESP.getCpuFreqMHz());
   sendRow(req, Messages::cpuFreqLabel(lang), buf);
 
   sendRow(req, Messages::sdkVersionLabel(lang), ESP.getSdkVersion());
@@ -50,12 +51,12 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
 
   // Uptime
   uint64_t sec = esp_timer_get_time() / 1000000ULL;
-  uint32_t days = sec / 86400ULL;
+  unsigned days = sec / 86400ULL;
   sec %= 86400ULL;
-  uint32_t hours = sec / 3600ULL;
+  unsigned hours = sec / 3600ULL;
   sec %= 3600ULL;
-  uint32_t mins = sec / 60ULL;
-  uint32_t secs = sec % 60ULL;
+  unsigned mins = sec / 60ULL;
+  unsigned secs = sec % 60ULL;
   if (days > 0) {
     snprintf(buf, sizeof(buf), "%ud %02uh %02um %02us", days, hours, mins, secs);
   } else {
@@ -78,22 +79,22 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
   sendRow(req, Messages::resetReasonLabel(lang), Messages::resetReasonText(resetReason, lang));
 
   // Cycle count
-  snprintf(buf, sizeof(buf), "%u", ESP.getCycleCount());
+  snprintf(buf, sizeof(buf), "%" PRIu32, ESP.getCycleCount());
   sendRow(req, Messages::cycleCountLabel(lang), buf);
 
   // 2. Memory (SRAM / Heap)
   sendSectionHeader(req, Messages::memoryHeader(lang));
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getHeapSize(), ESP.getHeapSize() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getHeapSize(), ESP.getHeapSize() / 1024.0);
   sendRow(req, Messages::totalHeapLabel(lang), buf);
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getFreeHeap(), ESP.getFreeHeap() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getFreeHeap(), ESP.getFreeHeap() / 1024.0);
   sendRow(req, Messages::freeHeapLabel(lang), buf);
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getMinFreeHeap(), ESP.getMinFreeHeap() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getMinFreeHeap(), ESP.getMinFreeHeap() / 1024.0);
   sendRow(req, Messages::minFreeHeapLabel(lang), buf);
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getMaxAllocHeap(), ESP.getMaxAllocHeap() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getMaxAllocHeap(), ESP.getMaxAllocHeap() / 1024.0);
   sendRow(req, Messages::maxAllocHeapLabel(lang), buf);
 
   // 3. PSRAM
@@ -102,16 +103,16 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
   if (psramFound()) {
     sendRow(req, Messages::psramStatusLabel(lang), Messages::presentText(lang));
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getPsramSize(), ESP.getPsramSize() / (1024.0 * 1024.0));
+    snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f MB)", ESP.getPsramSize(), ESP.getPsramSize() / (1024.0 * 1024.0));
     sendRow(req, Messages::totalPsramLabel(lang), buf);
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getFreePsram(), ESP.getFreePsram() / (1024.0 * 1024.0));
+    snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f MB)", ESP.getFreePsram(), ESP.getFreePsram() / (1024.0 * 1024.0));
     sendRow(req, Messages::freePsramLabel(lang), buf);
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getMinFreePsram(), ESP.getMinFreePsram() / (1024.0 * 1024.0));
+    snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f MB)", ESP.getMinFreePsram(), ESP.getMinFreePsram() / (1024.0 * 1024.0));
     sendRow(req, Messages::minFreePsramLabel(lang), buf);
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f MB)", ESP.getMaxAllocPsram(), ESP.getMaxAllocPsram() / (1024.0 * 1024.0));
+    snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f MB)", ESP.getMaxAllocPsram(), ESP.getMaxAllocPsram() / (1024.0 * 1024.0));
     sendRow(req, Messages::maxAllocPsramLabel(lang), buf);
   } else {
     sendRow(req, Messages::psramStatusLabel(lang), Messages::notPresentText(lang));
@@ -128,13 +129,13 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
                         (ESP.getFlashChipMode() == FM_DIO)  ? "DIO" :
                         (ESP.getFlashChipMode() == FM_DOUT) ? "DOUT" :
                                                               "UNKNOWN";
-  snprintf(buf, sizeof(buf), "%u MHz (%s)", ESP.getFlashChipSpeed() / 1000000, modeStr);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " MHz (%s)", ESP.getFlashChipSpeed() / 1000000, modeStr);
   sendRow(req, Messages::flashSpeedLabel(lang), buf);
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getSketchSize(), ESP.getSketchSize() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getSketchSize(), ESP.getSketchSize() / 1024.0);
   sendRow(req, Messages::sketchSizeLabel(lang), buf);
 
-  snprintf(buf, sizeof(buf), "%u B (%.1f KB)", ESP.getFreeSketchSpace(), ESP.getFreeSketchSpace() / 1024.0);
+  snprintf(buf, sizeof(buf), "%" PRIu32 " B (%.1f KB)", ESP.getFreeSketchSpace(), ESP.getFreeSketchSpace() / 1024.0);
   sendRow(req, Messages::freeSketchSpaceLabel(lang), buf);
 
   sendRow(req, Messages::sketchMd5Label(lang), ESP.getSketchMD5().c_str());
@@ -145,13 +146,13 @@ void SystemInfoSection::renderHtml(httpd_req_t* req, Language lang) {
     size_t freeSpiffs = (totalSpiffs > usedSpiffs) ? (totalSpiffs - usedSpiffs) : 0;
     float usedPct = (totalSpiffs > 0) ? (usedSpiffs * 100.0 / totalSpiffs) : 0.0;
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f KB)", totalSpiffs, totalSpiffs / 1024.0);
+    snprintf(buf, sizeof(buf), "%zu B (%.1f KB)", totalSpiffs, totalSpiffs / 1024.0);
     sendRow(req, Messages::spiffsTotalLabel(lang), buf);
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f%%)", usedSpiffs, usedPct);
+    snprintf(buf, sizeof(buf), "%zu B (%.1f%%)", usedSpiffs, usedPct);
     sendRow(req, Messages::spiffsUsedLabel(lang), buf);
 
-    snprintf(buf, sizeof(buf), "%u B (%.1f KB)", freeSpiffs, freeSpiffs / 1024.0);
+    snprintf(buf, sizeof(buf), "%zu B (%.1f KB)", freeSpiffs, freeSpiffs / 1024.0);
     sendRow(req, Messages::spiffsFreeLabel(lang), buf);
   }
 }
