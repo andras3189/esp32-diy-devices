@@ -344,7 +344,7 @@ GeneralConfig generalConfig{
 };
 GeneralModule generalModule(generalConfig, logger);
 GeneralStatusCollector generalStatusCollector;
-GeneralTelemetryCollector generalTelemetryCollector(generalModule);
+GeneralTelemetryCollector generalTelemetryCollector;
 
 // collector lists
 StatusCollector* statusCollectors[] = {

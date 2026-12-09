@@ -67,15 +67,13 @@ Periodikus vagy kérésre küldött telemetriai adatok:
 | `uptime` | egész szám | Az eszköz indulása óta eltelt idő ezredmásodpercben (ms). |
 | `freeheap_percent` | egész szám | Szabad dinamikus memória (heap) aránya százalékban (0–100%). |
 | `temp_internal` | tizedes szám | ESP32 belső chip hőmérséklete Celsius fokban (°C). |
-| `slow_loops` | egész szám | A boot óta mért, legalább 5 ms-ig tartó fő `loop()` iterációk kumulatív száma. |
 
 **Példa üzenet:**
 ```json
 {
     "uptime": 83476,
     "freeheap_percent": 53,
-    "temp_internal": 34.6,
-    "slow_loops": 2
+    "temp_internal": 34.6
     // további modulok telemetry mezői ide ágyazódnak be
 }
 ```

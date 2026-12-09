@@ -67,15 +67,13 @@ Periodically published system metrics:
 | `uptime` | integer | Time elapsed since boot in milliseconds (ms). |
 | `freeheap_percent` | integer | Percentage of available heap memory remaining (0–100%). |
 | `temp_internal` | float | ESP32 internal chip temperature in Celsius (°C). |
-| `slow_loops` | integer | Cumulative count of main `loop()` iterations that took at least 5 ms since boot. |
 
 **Example Payload:**
 ```json
 {
     "uptime": 83476,
     "freeheap_percent": 53,
-    "temp_internal": 34.6,
-    "slow_loops": 2
+    "temp_internal": 34.6
     // telemetry metrics from other modules are nested here
 }
 ```
