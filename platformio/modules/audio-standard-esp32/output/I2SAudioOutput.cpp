@@ -52,11 +52,11 @@ bool I2SAudioOutput::write(const uint8_t* data, size_t size) {
   size_t bw;
   esp_err_t err = i2s_channel_write(_txChan, data, size, &bw, portMAX_DELAY);
   if (err != ESP_OK) {
-    _logger.printf("I2S error: %d\n", err);
+    _logger.error("I2S error: %d\n", err);
     return false;
   }
   if (bw != size) {
-    _logger.printf("I2S short write: %u / %u\n", bw, size);
+    _logger.error("I2S short write: %u / %u\n", bw, size);
     return false;
   }
   return true;

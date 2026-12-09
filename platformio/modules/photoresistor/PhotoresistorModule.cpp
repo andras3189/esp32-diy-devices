@@ -46,8 +46,8 @@ void PhotoresistorModule::loop() {
       }
     }
     if (_config.printToSerial) {
-      _logger.printf("Photoresistor raw value: %d prev read value: %d last read value: %d value: %d sent value: %d\n",
-                     rawValue, _baselineValue, _lastReadValue, _value, _lastEventListenerValue);
+      _logger.debug("Photoresistor raw value: %d prev read value: %d last read value: %d value: %d sent value: %d\n",
+                    rawValue, _baselineValue, _lastReadValue, _value, _lastEventListenerValue);
     }
     _lastSensorLoop = now;
   }

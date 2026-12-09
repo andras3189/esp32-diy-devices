@@ -83,14 +83,14 @@ void StandardAudioModule::loop() {
 
       if (elapsed >= _config.volumeChangeDurationMs) {
         _volume[i] = _targetVolume[i];
-        // _logger.printf("volume = %u\n", _volume[i]);
+        // _logger.debug("volume = %u\n", _volume[i]);
       } else {
         int32_t totalChange = (int32_t)_targetVolume[i] - _startVolume[i];
         int32_t currentOffset = (totalChange * (int32_t)elapsed) / (int32_t)_config.volumeChangeDurationMs;
 
         _volume[i] = (uint8_t)(_startVolume[i] + currentOffset);
         // if (currentOffset != 0) {
-        //   _logger.printf("volume = %u\n", _volume[i]);
+        //   _logger.debug("volume = %u\n", _volume[i]);
         // }
       }
     }
@@ -142,7 +142,7 @@ void StandardAudioModule::playHost(const char* url, int sinkIndex, uint64_t play
 void StandardAudioModule::play(const char* path, const DownloadSource downloadSource, int sinkIndex, uint64_t playStartTime, bool resume) {
   AudioDecoder* decoder = findDecoder(path);
   if (decoder == nullptr) {
-    _logger.println("Error: Unsupported audio format");
+    _logger.warn("Unsupported audio format\n");
     return;
   }
   if (sinkIndex < 0 || sinkIndex >= SINK_COUNT) {
@@ -253,7 +253,7 @@ void StandardAudioModule::setVolume(int volume, int sinkIndex) {
   _preferences.begin("standardaudio", false);
   _preferences.putUInt(volKey, _targetVolume[sinkIndex]);
   _preferences.end();
-  _logger.printf("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
+  _logger.info("Volume: %d Sink: %d\n", _targetVolume[sinkIndex], sinkIndex);
 }
 
 void StandardAudioModule::increaseVolume(int sinkIndex) {
@@ -294,7 +294,7 @@ void StandardAudioModule::setPlayState(AudioTaskState playState) {
     _eventListener->onPlayStateChanged(AudioTaskStateUtil::getTaskStateName(playState));
   }
 #if DEBUG_AUDIO == 1
-  _logger.printf("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
+  _logger.debug("Play state: %s\n", AudioTaskStateUtil::getTaskStateName(playState));
 #endif
 }
 
@@ -316,7 +316,7 @@ void StandardAudioModule::setDownloadState(DownloadTaskState downloadState) {
     _eventListener->onDownloadStateChanged(DownloadTaskStateUtil::getTaskStateName(downloadState));
   }
 #if DEBUG_AUDIO == 1
-  _logger.printf("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
+  _logger.debug("Download state: %s\n", DownloadTaskStateUtil::getTaskStateName(downloadState));
 #endif
 }
 
@@ -449,7 +449,7 @@ size_t StandardAudioModule::readStreamChunk(DataStream& dataStream, size_t maxBy
   getRingBuffer().write(_inBuf, bytesRead, 100);
 
 #if DEBUG_RING_BUFFER == 1
-  _logger.printf("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
+  _logger.debug("HTTP: Received %i bytes. Requested: %i. Available: %i\n", bytesRead, available, streamAvailable);
 #endif
   return (size_t)bytesRead;
 }
@@ -464,8 +464,8 @@ void StandardAudioModule::drainRingBuffer() {
   size_t freeSizeAtEnd = getRingBuffer().getFreeSize();
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
   unsigned long endMs = _timeProvider.millis();
-  _logger.printf("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
-                 _config.ringBufSize - freeSizeAtStart, endMs - startMs, _config.ringBufSize - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
+  _logger.debug("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i\n",
+                _config.ringBufSize - freeSizeAtStart, endMs - startMs, _config.ringBufSize - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
 
@@ -479,8 +479,8 @@ void StandardAudioModule::runAudioTaskIteration() {
   }
 
 #if DEBUG_AUDIO == 1
-  _logger.printf("Total buffer read counter: %i\n", _totalBufferReadCounter);
-  _logger.printf("Total stream read counter: %i\n", _totalStreamReadCounter);
+  _logger.debug("Total buffer read counter: %i\n", _totalBufferReadCounter);
+  _logger.debug("Total stream read counter: %i\n", _totalStreamReadCounter);
 #endif
 
   if (_decoder != nullptr) {
@@ -504,7 +504,7 @@ void StandardAudioModule::runAudioTaskIteration() {
       prebufferIteration++;
     }
     unsigned long waitEnd = _timeProvider.millis();
-    _logger.printf("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
+    _logger.debug("Wait for prebuffer took %u ms\n", waitEnd - waitStart);
 
     if (_playStartTime != 0) {
       waitForPlayStartTime(static_cast<uint64_t>(_playStartTime));
@@ -549,7 +549,7 @@ void StandardAudioModule::waitForPlayStartTime(uint64_t playStartMs) {
 
   setPlayState(AudioTaskState::WAITING);
 #if DEBUG_AUDIO == 1
-  _logger.printf("DEBUG: playStartTime=%llu, waitUs=%lld\n", playStartMs, waitUs);
+  _logger.debug("playStartTime=%llu, waitUs=%lld\n", playStartMs, waitUs);
 #endif
 
   size_t waitIteration = 0;
@@ -694,7 +694,7 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
 #endif
 
 #if DEBUG_RING_BUFFER == 1
-  _logger.printf("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", totalBytesRead, available, ringBufferAvailable);
+  _logger.debug("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i\n", totalBytesRead, available, ringBufferAvailable);
 #endif
 
   return totalBytesRead;

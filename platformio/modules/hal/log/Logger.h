@@ -50,19 +50,6 @@ public:
     va_end(args);
   }
 
-  // Same as info(), kept for the existing callers
-  void printf(const char* format, ...) {
-    va_list args;
-    va_start(args, format);
-    logFormatted(LogLevel::INFO, format, args);
-    va_end(args);
-  }
-
-  // Logs str with a new line on info level, kept for the existing callers
-  void println(const char* str = "") {
-    info("%s\n", str);
-  }
-
   static char getLevelChar(LogLevel level) {
     switch (level) {
     case LogLevel::ERROR:

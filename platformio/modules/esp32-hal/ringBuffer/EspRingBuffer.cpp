@@ -12,7 +12,7 @@ bool EspRingBuffer::create(size_t size) {
   _buf_handle = xRingbufferCreate(size, RINGBUF_TYPE_BYTEBUF);
 #endif
   if (_buf_handle == NULL) {
-    _logger.printf("Failed to create ring buffer\n");
+    _logger.error("Failed to create ring buffer\n");
     return false;
   }
   return true;
@@ -24,7 +24,7 @@ bool EspRingBuffer::write(const uint8_t* inBuf, size_t bytesToWrite, int ms) {
   }
   UBaseType_t res = xRingbufferSend(_buf_handle, inBuf, bytesToWrite, pdMS_TO_TICKS(ms));
   if (res != pdTRUE) {
-    _logger.printf("Failed to send item to ring buffer\n");
+    _logger.warn("Failed to send item to ring buffer\n");
     return false;
   }
   return true;
@@ -76,7 +76,7 @@ bool EspRingBuffer::drain() {
       retryCount = 0;
     } else {
       retryCount++;
-      _logger.printf("Failed to receive item from ring buffer during drain, retry %d/%d\n", retryCount, maxRetries);
+      _logger.warn("Failed to receive item from ring buffer during drain, retry %d/%d\n", retryCount, maxRetries);
     }
     freeSize = getFreeSize();
   }

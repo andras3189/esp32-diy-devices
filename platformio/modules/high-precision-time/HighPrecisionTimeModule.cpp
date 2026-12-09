@@ -55,11 +55,11 @@ void HighPrecisionTimeModule::setup(bool isAPMode) {
     return;
   }
   if (_config.server[0] == '\0') {
-    _logger.println("NTP High Precision sync enabled, but no server configured");
+    _logger.warn("NTP High Precision sync enabled, but no server configured\n");
     return;
   }
 
-  _logger.printf("NTP High Precision sync enabled, server: %s\n", _config.server);
+  _logger.info("NTP High Precision sync enabled, server: %s\n", _config.server);
   _isRunning = true;
   startSyncTask();
 }
@@ -88,14 +88,14 @@ uint32_t HighPrecisionTimeModule::runSyncIteration() {
   uint32_t serverIp = 0;
   NtpSample best;
   if (!resolveHost(_config.server, serverIp) || serverIp == 0) {
-    _logger.printf("NTP DNS resolve failed for %s\n", _config.server);
+    _logger.warn("NTP DNS resolve failed for %s\n", _config.server);
   } else if (!openNtpSocket()) {
-    _logger.println("NTP socket open failed");
+    _logger.error("NTP socket open failed\n");
   } else {
     hasSample = runBurst(serverIp, best);
     closeNtpSocket();
     if (!hasSample) {
-      _logger.printf("NTP no reply from %s\n", _config.server);
+      _logger.warn("NTP no reply from %s\n", _config.server);
     }
   }
 
@@ -203,11 +203,11 @@ uint32_t HighPrecisionTimeModule::onBurstCompleted(uint32_t serverIp, const NtpS
 
 #if DEBUG_NTP == 1
   double offsetDiffMs = hadModel ? (best.offsetUs - previousOffsetUs) / 1000.0 : 0.0;
-  _logger.printf("NTP %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms\n",
-                 decisionName(decision),
-                 best.rttUs / 1000.0,
-                 _filter.getMinRttUs() / 1000.0,
-                 offsetDiffMs);
+  _logger.debug("NTP %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms\n",
+                decisionName(decision),
+                best.rttUs / 1000.0,
+                _filter.getMinRttUs() / 1000.0,
+                offsetDiffMs);
 #endif
 
   if (decision == NtpFilterDecision::ACCEPTED_INITIAL) {
@@ -217,7 +217,7 @@ uint32_t HighPrecisionTimeModule::onBurstCompleted(uint32_t serverIp, const NtpS
     // strftime into a local buffer: asctime() uses a static buffer shared with other tasks
     char timeBuf[32];
     strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &timeinfo);
-    _logger.printf("NTP High Precision time (UTC): %s\n", timeBuf);
+    _logger.info("NTP High Precision time (UTC): %s\n", timeBuf);
   }
 
   if (!accepted) {

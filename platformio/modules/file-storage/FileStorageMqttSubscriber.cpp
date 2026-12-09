@@ -23,13 +23,13 @@ void FileStorageMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsi
   }
 
   if (length == 0) {
-    _logger.println("FileStorageMqttSubscriber: Empty payload");
+    _logger.warn("FileStorageMqttSubscriber: Empty payload\n");
     return;
   }
 
   constexpr size_t MAX_PAYLOAD_LEN = 512;
   if (length >= MAX_PAYLOAD_LEN) {
-    _logger.println("FileStorageMqttSubscriber: Payload too long");
+    _logger.warn("FileStorageMqttSubscriber: Payload too long\n");
     return;
   }
 
@@ -40,13 +40,13 @@ void FileStorageMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsi
   JsonDocument doc;
   DeserializationError error = deserializeJson(doc, payloadStr);
   if (error) {
-    _logger.printf("FileStorageMqttSubscriber: JSON parse failed: %s\n", error.c_str());
+    _logger.warn("FileStorageMqttSubscriber: JSON parse failed: %s\n", error.c_str());
     return;
   }
 
   const char* action = doc["action"];
   if (!action) {
-    _logger.println("FileStorageMqttSubscriber: Missing 'action' field");
+    _logger.warn("FileStorageMqttSubscriber: Missing 'action' field\n");
     return;
   }
 
@@ -57,7 +57,7 @@ void FileStorageMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsi
       target = doc["filename"];
     }
     if (!url || !target) {
-      _logger.println("FileStorageMqttSubscriber: Upload action missing 'url' or 'target'/'filename'");
+      _logger.warn("FileStorageMqttSubscriber: Upload action missing 'url' or 'target'/'filename'\n");
       return;
     }
     _fileStorageModule.requestUpload(url, target);
@@ -67,13 +67,13 @@ void FileStorageMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsi
       filename = doc["target"];
     }
     if (!filename) {
-      _logger.println("FileStorageMqttSubscriber: Delete action missing 'filename'");
+      _logger.warn("FileStorageMqttSubscriber: Delete action missing 'filename'\n");
       return;
     }
     _fileStorageModule.requestDelete(filename);
   } else if (strcmp(action, "list") == 0) {
     _fileStorageModule.requestList();
   } else {
-    _logger.printf("FileStorageMqttSubscriber: Unknown action '%s'\n", action);
+    _logger.warn("FileStorageMqttSubscriber: Unknown action '%s'\n", action);
   }
 }

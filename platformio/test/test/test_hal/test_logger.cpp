@@ -34,30 +34,6 @@ TEST(LoggerTest, Debug_LogsOnDebugLevel) {
   logger.debug("value %u\n", 7u);
 }
 
-TEST(LoggerTest, Printf_LogsOnInfoLevel) {
-  MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("state: RUNNING\n")));
-  logger.printf("state: %s\n", "RUNNING");
-}
-
-TEST(LoggerTest, Println_LogsStringWithNewLineOnInfoLevelInOneCall) {
-  MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("hello\n"))).Times(1);
-  logger.println("hello");
-}
-
-TEST(LoggerTest, Println_WithoutArgumentLogsNewLine) {
-  MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("\n")));
-  logger.println();
-}
-
-TEST(LoggerTest, Println_DoesNotInterpretFormatCharacters) {
-  MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("100% %s\n")));
-  logger.println("100% %s");
-}
-
 TEST(LoggerTest, LongMessage_IsTruncatedToMaxMessageSize) {
   MockLogger logger;
   std::string longText(Logger::MAX_MESSAGE_SIZE * 2, 'x');
