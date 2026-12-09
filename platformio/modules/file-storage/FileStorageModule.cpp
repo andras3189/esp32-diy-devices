@@ -22,7 +22,7 @@ FileStorageModule::~FileStorageModule() {
 
 void FileStorageModule::setup() {
   if (!_fileSystem.begin(true)) {
-    _logger.error("FileStorageModule: LittleFS mount failed\n");
+    _logger.error("FileStorageModule: LittleFS mount failed");
   }
 
   initTasks();
@@ -30,11 +30,11 @@ void FileStorageModule::setup() {
 
 bool FileStorageModule::requestUpload(const char* url, const char* targetFilename) {
   if (_state != FileStorageTaskState::IDLE) {
-    _logger.warn("FileStorageModule: requestUpload rejected, state is busy\n");
+    _logger.warn("FileStorageModule: requestUpload rejected, state is busy");
     return false;
   }
   if (!url || !targetFilename || strlen(url) == 0 || strlen(targetFilename) == 0) {
-    _logger.warn("FileStorageModule: requestUpload rejected, invalid url or filename\n");
+    _logger.warn("FileStorageModule: requestUpload rejected, invalid url or filename");
     return false;
   }
 
@@ -60,11 +60,11 @@ bool FileStorageModule::requestUpload(const char* url, const char* targetFilenam
 
 bool FileStorageModule::requestDelete(const char* filename) {
   if (_state != FileStorageTaskState::IDLE) {
-    _logger.warn("FileStorageModule: requestDelete rejected, state is busy\n");
+    _logger.warn("FileStorageModule: requestDelete rejected, state is busy");
     return false;
   }
   if (!filename || strlen(filename) == 0) {
-    _logger.warn("FileStorageModule: requestDelete rejected, invalid filename\n");
+    _logger.warn("FileStorageModule: requestDelete rejected, invalid filename");
     return false;
   }
 
@@ -88,7 +88,7 @@ bool FileStorageModule::requestDelete(const char* filename) {
 
 bool FileStorageModule::requestList() {
   if (_state != FileStorageTaskState::IDLE) {
-    _logger.warn("FileStorageModule: requestList rejected, state is busy\n");
+    _logger.warn("FileStorageModule: requestList rejected, state is busy");
     return false;
   }
 
@@ -155,10 +155,10 @@ void FileStorageModule::runTaskIteration() {
 }
 
 void FileStorageModule::runUpload() {
-  _logger.info("FileStorageModule: Starting download from %s to %s\n", _pendingUrl, _pendingFilename);
+  _logger.info("FileStorageModule: Starting download from %s to %s", _pendingUrl, _pendingFilename);
 
   if (_fileSystem.exists(_pendingFilename)) {
-    _logger.info("FileStorageModule: Removing existing file %s\n", _pendingFilename);
+    _logger.info("FileStorageModule: Removing existing file %s", _pendingFilename);
     _fileSystem.remove(_pendingFilename);
   }
 
@@ -176,17 +176,17 @@ void FileStorageModule::runUpload() {
     setResult(false);
     return;
   }
-  _logger.debug("FileStorageModule: stream size: %d\n", contentLength);
+  _logger.debug("FileStorageModule: stream size: %d", contentLength);
   size_t freeSpace = _fileSystem.totalBytes() - _fileSystem.usedBytes();
   if (static_cast<size_t>(contentLength) > freeSpace) {
-    _logger.warn("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u\n", contentLength, (unsigned int)freeSpace);
+    _logger.warn("FileStorageModule: Not enough free space on LittleFS. Needed: %d, Free: %u", contentLength, (unsigned int)freeSpace);
     dataStream->closeStream();
     setResult(false);
     return;
   }
 
   if (!_fileSystem.openWrite(_pendingFilename)) {
-    _logger.error("FileStorageModule: Failed to open %s for writing\n", _pendingFilename);
+    _logger.error("FileStorageModule: Failed to open %s for writing", _pendingFilename);
     dataStream->closeStream();
     setResult(false);
     return;
@@ -208,7 +208,7 @@ void FileStorageModule::runUpload() {
         lastDataAvailable = _timeProvider.millis();
         size_t written = _fileSystem.write(_downloadBuf, bytesRead);
         if (written != static_cast<size_t>(bytesRead)) {
-          _logger.error("FileStorageModule: LittleFS write error\n");
+          _logger.error("FileStorageModule: LittleFS write error");
           downloadSuccess = false;
           break;
         }
@@ -230,35 +230,35 @@ void FileStorageModule::runUpload() {
   dataStream->closeStream();
 
   if (totalRead != contentLength) {
-    _logger.warn("FileStorageModule: Incomplete download. Read %d of %d bytes\n", totalRead, contentLength);
+    _logger.warn("FileStorageModule: Incomplete download. Read %d of %d bytes", totalRead, contentLength);
     _fileSystem.remove(_pendingFilename);
     downloadSuccess = false;
   }
 
   if (downloadSuccess) {
-    _logger.info("FileStorageModule: Successfully uploaded %s (%d bytes)\n", _pendingFilename, totalRead);
+    _logger.info("FileStorageModule: Successfully uploaded %s (%d bytes)", _pendingFilename, totalRead);
   }
 
   setResult(downloadSuccess);
 }
 
 void FileStorageModule::runDelete() {
-  _logger.info("FileStorageModule: Deleting file %s\n", _pendingFilename);
+  _logger.info("FileStorageModule: Deleting file %s", _pendingFilename);
   if (_fileSystem.exists(_pendingFilename)) {
     bool ok = _fileSystem.remove(_pendingFilename);
     if (ok) {
-      _logger.info("FileStorageModule: File %s deleted\n", _pendingFilename);
+      _logger.info("FileStorageModule: File %s deleted", _pendingFilename);
     } else {
-      _logger.error("FileStorageModule: Failed to delete file %s\n", _pendingFilename);
+      _logger.error("FileStorageModule: Failed to delete file %s", _pendingFilename);
     }
     setResult(ok);
   } else {
-    _logger.info("FileStorageModule: File %s does not exist, nothing to delete\n", _pendingFilename);
+    _logger.info("FileStorageModule: File %s does not exist, nothing to delete", _pendingFilename);
     setResult(true);
   }
 }
 
 void FileStorageModule::runList() {
-  _logger.info("FileStorageModule: Listing files\n");
+  _logger.info("FileStorageModule: Listing files");
   setResult(true);
 }

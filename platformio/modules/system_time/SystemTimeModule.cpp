@@ -34,7 +34,7 @@ void SystemTimeModule::setupBuiltinSync() {
     s3 = nullptr;
   }
 
-  _logger.info("NTP built-in sync, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s\n",
+  _logger.info("NTP built-in sync, interval=%u min, servers: [1]=%s, [2]=%s, [3]=%s",
                static_cast<unsigned int>(_config.syncIntervalMin),
                _config.ntpServer1,
                s2 != nullptr ? s2 : "(none)",
@@ -58,7 +58,7 @@ void SystemTimeModule::loopBuiltinSync() {
   if (nowMs - _lastBuiltinCheckMs > BUILTIN_CHECK_INTERVAL_MS) {
     int64_t nowUs = _timeProvider.getCurrentUs();
     if (nowUs >= MIN_VALID_UNIX_US) {
-      _logger.info("Time set from built-in NTP\n");
+      _logger.info("Time set from built-in NTP");
       time_t nowSec = static_cast<time_t>(nowUs / 1000000LL);
       struct tm timeinfo;
       localtime_r(&nowSec, &timeinfo);

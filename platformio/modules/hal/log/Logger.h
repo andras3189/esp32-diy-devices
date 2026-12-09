@@ -19,9 +19,11 @@ public:
 
   virtual ~Logger() = default;
 
-  // Writes one already formatted message. The implementation decides where it goes and how the level is shown.
+  // Writes one already formatted message: one line, without a line ending (the implementation ends the line).
+  // The implementation decides where it goes and how the level is shown.
   virtual void log(LogLevel level, const char* message) = 0;
 
+  // The format is one line without "\n": the line is ended by the logger
   void error(const char* format, ...) {
     va_list args;
     va_start(args, format);
@@ -68,7 +70,16 @@ public:
 private:
   void logFormatted(LogLevel level, const char* format, va_list args) {
     char buffer[MAX_MESSAGE_SIZE];
-    vsnprintf(buffer, sizeof(buffer), format, args);
+    int length = vsnprintf(buffer, sizeof(buffer), format, args);
+    if (length < 0) {
+      return;
+    }
+    size_t textLength = (static_cast<size_t>(length) < sizeof(buffer)) ? static_cast<size_t>(length) : sizeof(buffer) - 1;
+    // A trailing line ending (e.g. from asctime()) would give an empty line, the implementation ends the line
+    while (textLength > 0 && (buffer[textLength - 1] == '\n' || buffer[textLength - 1] == '\r')) {
+      textLength--;
+    }
+    buffer[textLength] = '\0';
     log(level, buffer);
   }
 };

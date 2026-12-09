@@ -21,13 +21,13 @@ void RgbLedMqttSubscriber::getTopics(const char*** topics, size_t* count) {
 void RgbLedMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned int length) {
   if (strcmp(topic, _setOfflineBrightnessTopic) == 0) {
     if (length == 0) {
-      _logger.warn("Rgb led offline brightness: empty payload\n");
+      _logger.warn("Rgb led offline brightness: empty payload");
       return;
     }
 
     const size_t maxLength = 8;
     if (length >= maxLength) {
-      _logger.warn("Rgb led offline brightness: payload too long\n");
+      _logger.warn("Rgb led offline brightness: payload too long");
       return;
     }
 
@@ -40,13 +40,13 @@ void RgbLedMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned 
   }
   if (strncmp(topic, _setColorTopic, strlen(_setColorTopic)) == 0) {
     if (length == 0) {
-      _logger.warn("Set rgb color: empty payload\n");
+      _logger.warn("Set rgb color: empty payload");
       return;
     }
 
     const size_t maxLength = 32;
     if (length >= maxLength) {
-      _logger.warn("Set rgb color: value too long\n");
+      _logger.warn("Set rgb color: value too long");
       return;
     }
 
@@ -61,10 +61,10 @@ void RgbLedMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned 
       if (ledIndex >= 0) {
         _rgbLedModule.setColor(ledIndex, (uint8_t)r, (uint8_t)g, (uint8_t)b);
       } else {
-        _logger.warn("Set rgb color: missing or invalid LED index in topic: %s\n", topic);
+        _logger.warn("Set rgb color: missing or invalid LED index in topic: %s", topic);
       }
     } else {
-      _logger.warn("Set rgb color: invalid color format, expected r,g,b: %s\n", buf);
+      _logger.warn("Set rgb color: invalid color format, expected r,g,b: %s", buf);
     }
   }
 }

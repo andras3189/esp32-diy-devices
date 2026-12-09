@@ -35,7 +35,7 @@ void WifiModule::startAP() {
 }
 
 void WifiModule::connectToWifi() {
-  _logger.info("Connecting to WiFi, sleep %s\n", _sleep ? "enabled" : "disabled");
+  _logger.info("Connecting to WiFi, sleep %s", _sleep ? "enabled" : "disabled");
   WiFi.mode(WIFI_MODE_STA);
   WiFi.setSleep(_sleep);
   if (scanForBestBssid()) {
@@ -64,7 +64,7 @@ void WifiModule::loopWifi() {
     if (status == WL_CONNECTED) {
       if (!_connected) {
         IPAddress ip = WiFi.localIP();
-        _logger.info("WiFi connected, IP address: %u.%u.%u.%u\n", ip[0], ip[1], ip[2], ip[3]);
+        _logger.info("WiFi connected, IP address: %u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
         _connected = true;
         if (_connectionCallback) {
           _connectionCallback(ConnectionResult::CONNECTED);
@@ -72,7 +72,7 @@ void WifiModule::loopWifi() {
       }
     } else {
       if (_connected) {
-        _logger.warn("WiFi connection lost, status: %d\n", status);
+        _logger.warn("WiFi connection lost, status: %d", status);
         _wifiErrorCount++;
         _connected = false;
         if (_connectionCallback) {
@@ -84,7 +84,7 @@ void WifiModule::loopWifi() {
       unsigned long timeout = (status == WL_IDLE_STATUS) ? 60000 : 30000;
 
       if (millis() - _lastConnectAttempt > timeout) {
-        _logger.info("Reconnecting to WiFi, status: %d\n", status);
+        _logger.info("Reconnecting to WiFi, status: %d", status);
         WiFi.disconnect();
         connectToWifi();
       }
@@ -104,12 +104,12 @@ bool WifiModule::scanForBestBssid() {
   bool found = false;
 
   if (n <= 0) {
-    _logger.warn("WiFi scan: no networks found\n");
+    _logger.warn("WiFi scan: no networks found");
     return false;
   } else {
-    _logger.info("WiFi scan: %d networks found\n", n);
+    _logger.info("WiFi scan: %d networks found", n);
     for (int i = 0; i < n; ++i) {
-      _logger.debug("  %d: %s (%d) BSSID: %s%s\n", i, WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.BSSIDstr(i).c_str(),
+      _logger.debug("  %d: %s (%d) BSSID: %s%s", i, WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.BSSIDstr(i).c_str(),
                     (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "" : " *");
     }
   }
@@ -130,7 +130,7 @@ bool WifiModule::scanForBestBssid() {
   WiFi.scanDelete();
 
   if (found) {
-    _logger.info("Best BSSID: %02X:%02X:%02X:%02X:%02X:%02X\n", _bestBssid[0], _bestBssid[1], _bestBssid[2],
+    _logger.info("Best BSSID: %02X:%02X:%02X:%02X:%02X:%02X", _bestBssid[0], _bestBssid[1], _bestBssid[2],
                  _bestBssid[3], _bestBssid[4], _bestBssid[5]);
   }
   return found;

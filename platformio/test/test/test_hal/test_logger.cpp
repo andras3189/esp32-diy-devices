@@ -12,26 +12,44 @@ using ::testing::StrEq;
 
 TEST(LoggerTest, Error_LogsFormattedMessageOnErrorLevel) {
   MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::ERROR, StrEq("code 42: failed\n")));
-  logger.error("code %d: %s\n", 42, "failed");
+  EXPECT_CALL(logger, log(LogLevel::ERROR, StrEq("code 42: failed")));
+  logger.error("code %d: %s", 42, "failed");
 }
 
 TEST(LoggerTest, Warn_LogsOnWarnLevel) {
   MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::WARN, StrEq("low memory\n")));
-  logger.warn("low memory\n");
+  EXPECT_CALL(logger, log(LogLevel::WARN, StrEq("low memory")));
+  logger.warn("low memory");
 }
 
 TEST(LoggerTest, Info_LogsOnInfoLevel) {
   MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("started\n")));
-  logger.info("started\n");
+  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("started")));
+  logger.info("started");
 }
 
 TEST(LoggerTest, Debug_LogsOnDebugLevel) {
   MockLogger logger;
-  EXPECT_CALL(logger, log(LogLevel::DEBUG, StrEq("value 7\n")));
-  logger.debug("value %u\n", 7u);
+  EXPECT_CALL(logger, log(LogLevel::DEBUG, StrEq("value 7")));
+  logger.debug("value %u", 7u);
+}
+
+TEST(LoggerTest, TrailingLineEndings_AreRemoved) {
+  MockLogger logger;
+  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("time: 12:00")));
+  logger.info("time: %s", "12:00\r\n\n");
+}
+
+TEST(LoggerTest, LineEndingInTheMiddle_IsKept) {
+  MockLogger logger;
+  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("a\nb")));
+  logger.info("a\nb");
+}
+
+TEST(LoggerTest, OnlyLineEnding_GivesEmptyMessage) {
+  MockLogger logger;
+  EXPECT_CALL(logger, log(LogLevel::INFO, StrEq("")));
+  logger.info("\n");
 }
 
 TEST(LoggerTest, LongMessage_IsTruncatedToMaxMessageSize) {

@@ -49,18 +49,18 @@ void Sht40Module::initialize() {
 
 void Sht40Module::logError(const char* message) {
   if (!_errorLogged) {
-    _logger.warn("%s, further errors are not logged until it recovers\n", message);
+    _logger.warn("%s, further errors are not logged until it recovers", message);
     _errorLogged = true;
   }
 }
 
 void Sht40Module::logRecovery() {
   if (_errorLogged) {
-    _logger.info("SHT40 recovered, read succeeded\n");
+    _logger.info("SHT40 recovered, read succeeded");
     _errorLogged = false;
   }
 }
 
 void Sht40Module::printToSerial() {
-  _logger.debug("SHT40 temperature: %.2f °C, humidity: %.2f %%\n", _temperature, _humidity);
+  _logger.debug("SHT40 temperature: %.2f °C, humidity: %.2f %%", _temperature, _humidity);
 }

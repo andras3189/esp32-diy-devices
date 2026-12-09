@@ -19,7 +19,7 @@ void ClockMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
   if (strcmp(topic, _brightnessTopic) == 0) {
     char buf[16];
     if (length >= sizeof(buf)) {
-      _logger.warn("Brightness payload too long\n");
+      _logger.warn("Brightness payload too long");
       return;
     }
     if (length > 0) {

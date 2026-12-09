@@ -27,7 +27,7 @@ size_t HttpFormParser::parse(char* body) {
     cursor = (nextAmp != nullptr) ? (nextAmp + 1) : nullptr;
   }
   if (cursor != nullptr && *cursor != '\0') {
-    _logger.warn("HttpFormParser: MAX_FORM_FIELDS reached, form truncated\n");
+    _logger.warn("HttpFormParser: MAX_FORM_FIELDS reached, form truncated");
   }
   return _count;
 }

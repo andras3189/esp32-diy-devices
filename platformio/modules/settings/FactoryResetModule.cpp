@@ -30,13 +30,13 @@ void FactoryResetModule::checkAndPerformFactoryReset(int buttonPin) {
 }
 
 void FactoryResetModule::factoryReset() {
-  _logger.info("Performing factory reset\n");
+  _logger.info("Performing factory reset");
 
   nvs_flash_erase();
   nvs_flash_init();
 
   if (LittleFS.begin(true)) {
-    _logger.info("Formatting LittleFS\n");
+    _logger.info("Formatting LittleFS");
     LittleFS.format();
   }
 

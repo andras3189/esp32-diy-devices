@@ -291,11 +291,11 @@ void setup() {
 // Allocates the log buffer shown on the settings web page; messages logged before it are only on Serial
 void setupLogBuffer() {
   if (!logBuffer.begin()) {
-    logger.error("Log buffer allocation failed (%u bytes, %s), the web log is empty\n",
+    logger.error("Log buffer allocation failed (%u bytes, %s), the web log is empty",
                  static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE), EspLogBuffer::STORAGE_NAME);
     return;
   }
-  logger.info("Log buffer: %u bytes in %s, %u lines\n", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
+  logger.info("Log buffer: %u bytes in %s, %u lines", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
               EspLogBuffer::STORAGE_NAME, static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE / LogBuffer::SLOT_SIZE));
 }
 

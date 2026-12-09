@@ -55,11 +55,11 @@ void HighPrecisionTimeModule::setup(bool isAPMode) {
     return;
   }
   if (_config.server[0] == '\0') {
-    _logger.warn("NTP High Precision sync enabled, but no server configured\n");
+    _logger.warn("NTP High Precision sync enabled, but no server configured");
     return;
   }
 
-  _logger.info("NTP High Precision sync enabled, server: %s\n", _config.server);
+  _logger.info("NTP High Precision sync enabled, server: %s", _config.server);
   _isRunning = true;
   startSyncTask();
 }
@@ -91,22 +91,22 @@ uint32_t HighPrecisionTimeModule::runSyncIteration() {
   bool logFailure = _consecutiveFailures == 0;
   if (!resolveHost(_config.server, serverIp) || serverIp == 0) {
     if (logFailure) {
-      _logger.warn("NTP DNS resolve failed for %s, further errors are not logged until it recovers\n", _config.server);
+      _logger.warn("NTP DNS resolve failed for %s, further errors are not logged until it recovers", _config.server);
     }
   } else if (!openNtpSocket()) {
     if (logFailure) {
-      _logger.error("NTP socket open failed, further errors are not logged until it recovers\n");
+      _logger.error("NTP socket open failed, further errors are not logged until it recovers");
     }
   } else {
     hasSample = runBurst(serverIp, best);
     closeNtpSocket();
     if (!hasSample && logFailure) {
-      _logger.warn("NTP no reply from %s, further errors are not logged until it recovers\n", _config.server);
+      _logger.warn("NTP no reply from %s, further errors are not logged until it recovers", _config.server);
     }
   }
 
   if (hasSample && _consecutiveFailures > 0) {
-    _logger.info("NTP recovered, reply received from %s\n", _config.server);
+    _logger.info("NTP recovered, reply received from %s", _config.server);
   }
   uint32_t nextDelayMs = hasSample ? onBurstCompleted(serverIp, best) : onBurstFailed();
   setSyncInProgress(false, nextDelayMs);
@@ -212,7 +212,7 @@ uint32_t HighPrecisionTimeModule::onBurstCompleted(uint32_t serverIp, const NtpS
 
 #if DEBUG_NTP == 1
   double offsetDiffMs = hadModel ? (best.offsetUs - previousOffsetUs) / 1000.0 : 0.0;
-  _logger.debug("NTP %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms\n",
+  _logger.debug("NTP %s: rtt=%.2f ms (min %.2f ms), offset diff=%.2f ms",
                 decisionName(decision),
                 best.rttUs / 1000.0,
                 _filter.getMinRttUs() / 1000.0,
@@ -226,7 +226,7 @@ uint32_t HighPrecisionTimeModule::onBurstCompleted(uint32_t serverIp, const NtpS
     // strftime into a local buffer: asctime() uses a static buffer shared with other tasks
     char timeBuf[32];
     strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &timeinfo);
-    _logger.info("NTP High Precision time (UTC): %s\n", timeBuf);
+    _logger.info("NTP High Precision time (UTC): %s", timeBuf);
   }
 
   if (!accepted) {

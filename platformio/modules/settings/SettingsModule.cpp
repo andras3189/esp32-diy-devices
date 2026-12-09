@@ -100,14 +100,14 @@ void SettingsModule::setup() {
 #if DEBUG_HTTP_SERVER == 1
   config.open_fn = [](httpd_handle_t handle, int sockfd) -> esp_err_t {
     auto* self = static_cast<SettingsModule*>(httpd_get_global_user_ctx(handle));
-    self->_logger.debug("[HTTP %lums] ACCEPT fd=%d\n", millis(), sockfd);
+    self->_logger.debug("[HTTP %lums] ACCEPT fd=%d", millis(), sockfd);
     return ESP_OK;
   };
 #endif
 
   if (httpd_start(&_server, &config) != ESP_OK) {
     _server = nullptr;
-    _logger.error("Failed to start Settings HTTP server on port 80\n");
+    _logger.error("Failed to start Settings HTTP server on port 80");
     return;
   }
 
@@ -168,7 +168,7 @@ void SettingsModule::setup() {
     return self->handleRequest(req, "NOT_FOUND", &SettingsModule::handleNotFound);
   });
 
-  _logger.info("Settings HTTP server started on port 80\n");
+  _logger.info("Settings HTTP server started on port 80");
 }
 
 void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*)) {
@@ -185,18 +185,18 @@ esp_err_t SettingsModule::handleRequest(
 #if DEBUG_HTTP_SERVER == 1
   unsigned long startMs = millis();
   int fd = httpd_req_to_sockfd(req);
-  _logger.debug("[HTTP %lums] START  %s (fd=%d)\n", startMs, label, fd);
+  _logger.debug("[HTTP %lums] START  %s (fd=%d)", startMs, label, fd);
 
   if (_authenticator != nullptr && !_authenticator->authenticate(req)) {
     unsigned long endMs = millis();
-    _logger.debug("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)\n", endMs, label, fd, endMs - startMs);
+    _logger.debug("[HTTP %lums] AUTH_FAIL %s (fd=%d, took=%lums)", endMs, label, fd, endMs - startMs);
     return ESP_OK;
   }
 
   esp_err_t res = (this->*handler)(req);
 
   unsigned long endMs = millis();
-  _logger.debug("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)\n", endMs, label, fd, endMs - startMs);
+  _logger.debug("[HTTP %lums] END    %s (fd=%d, handler_took=%lums)", endMs, label, fd, endMs - startMs);
   return res;
 #else
   (void)label;
@@ -616,11 +616,11 @@ esp_err_t SettingsModule::handleUpdateForm(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
   size_t totalLen = req->content_len;
-  _logger.info("OTA update started: %u B\n", static_cast<unsigned int>(totalLen));
+  _logger.info("OTA update started: %u B", static_cast<unsigned int>(totalLen));
 
   bool ok = (totalLen > 0) && Update.begin(totalLen);
   if (!ok) {
-    _logger.error("OTA update cannot start: %s\n", Update.errorString());
+    _logger.error("OTA update cannot start: %s", Update.errorString());
   }
 
   uint8_t buf[1024];
@@ -636,14 +636,14 @@ esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
       if (ok) {
         Update.abort();
       }
-      _logger.error("OTA update aborted, receiving failed: %d\n", ret);
+      _logger.error("OTA update aborted, receiving failed: %d", ret);
       return ESP_FAIL;
     }
     timeouts = 0;
 
     if (ok) {
       if (Update.write(buf, static_cast<size_t>(ret)) != static_cast<size_t>(ret)) {
-        _logger.error("OTA update write failed: %s\n", Update.errorString());
+        _logger.error("OTA update write failed: %s", Update.errorString());
         Update.abort();
         ok = false;
       }
@@ -653,9 +653,9 @@ esp_err_t SettingsModule::handleUpdateUpload(httpd_req_t* req) {
 
   if (ok) {
     if (Update.end(true)) {
-      _logger.info("OTA update succeeded: %u B\n", static_cast<unsigned int>(totalLen));
+      _logger.info("OTA update succeeded: %u B", static_cast<unsigned int>(totalLen));
     } else {
-      _logger.error("OTA update finishing failed: %s\n", Update.errorString());
+      _logger.error("OTA update finishing failed: %s", Update.errorString());
       ok = false;
     }
   }
@@ -690,7 +690,7 @@ esp_err_t SettingsModule::handleFavicon(httpd_req_t* req) {
 
 esp_err_t SettingsModule::handleNotFound(httpd_req_t* req) {
 #if DEBUG_HTTP_SERVER == 1
-  _logger.debug("[HTTP %lums] NOT_FOUND uri=%s\n", millis(), req->uri);
+  _logger.debug("[HTTP %lums] NOT_FOUND uri=%s", millis(), req->uri);
 #endif
   return handleMenu(req);
 }
