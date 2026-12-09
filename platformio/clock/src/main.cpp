@@ -434,7 +434,7 @@ void setup() {
 
   esp_err_t wdtErr = configureTaskWatchdog(taskWatchdogTimeoutMs);
   if (wdtErr != ESP_OK) {
-    Serial.printf("Task watchdog reconfigure failed: %s\n", esp_err_to_name(wdtErr));
+    logger.error("Task watchdog reconfigure failed: %s", esp_err_to_name(wdtErr));
   }
 
 #if NEOPIXEL == 1
@@ -579,27 +579,11 @@ void loop() {
   }
 }
 
-void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
-  switch (connectionResult) {
-  case WifiModule::ConnectionResult::CONNECTED:
-    Serial.println("WiFi connected");
-    break;
-  case WifiModule::ConnectionResult::NOT_CONNECTED:
-    Serial.println("WiFi disconnected");
-    break;
-  }
+void wifiConnectionCallback(WifiModule::ConnectionResult) {
   updateErrorDisplay();
 }
 
-void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
-  switch (connectionResult) {
-  case MqttModule::ConnectionResult::CONNECTED:
-    Serial.println("MQTT connected");
-    break;
-  case MqttModule::ConnectionResult::NOT_CONNECTED:
-    Serial.println("MQTT disconnected");
-    break;
-  }
+void mqttConnectionCallback(MqttModule::ConnectionResult) {
   updateErrorDisplay();
 }
 
@@ -609,7 +593,6 @@ void mqttMessageSendCallback(bool success) {
   } else {
     // digitalWrite(yellowLedPin, 1);
     greenLedTurnOff();
-    Serial.println("MQTT publish failed");
   }
 }
 
@@ -760,64 +743,51 @@ void attachButtonHandlers() {
 }
 
 static void handleClick(int index) {
-  Serial.printf("Clicked %d\n", index);
+  logger.info("Button %d: click", index);
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "click");
 }
 
 static void handleDoubleClick(int index) {
-  Serial.printf("Double clicked %d\n", index);
+  logger.info("Button %d: double click", index);
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "doubleClick");
 }
 
 static void handleLongPressStart(int index) {
-  Serial.printf("Long press start %d\n", index);
+  logger.info("Button %d: long press", index);
   char topic[50];
   snprintf(topic, sizeof(topic), "status/button_%d", index);
   mqttModule.sendMqttMessage(topic, "longPressStart");
 }
 
 void printDeviceData() {
-  Serial.println("=== General ===");
-  Serial.printf("Chip cores %u\n", ESP.getChipCores());
-  Serial.printf("Chip model %s\n", ESP.getChipModel());
-  Serial.printf("Chip revision %u\n", ESP.getChipRevision());
-  Serial.printf("Cpu freq %u MHz\n", ESP.getCpuFreqMHz());
-  Serial.printf("Cycle count %u\n", ESP.getCycleCount());
-
-  Serial.println("=== FLASH ===");
-  Serial.printf("Flash: %u\n", ESP.getFlashChipSize());
-  Serial.printf("Sketch: %u\n", ESP.getSketchSize());
-  Serial.printf("Free sketch: %u\n", ESP.getFreeSketchSpace());
-
-  Serial.println("=== RAM ===");
-  Serial.printf("Heap total: %u\n", ESP.getHeapSize());
-  Serial.printf("Heap free: %u\n", ESP.getFreeHeap());
-  Serial.printf("Heap min free: %u\n", ESP.getMinFreeHeap());
-
-  Serial.println("=== PSRAM ===");
+  logger.info("Chip: %s rev %u, %u cores, %u MHz", ESP.getChipModel(), static_cast<unsigned>(ESP.getChipRevision()),
+              static_cast<unsigned>(ESP.getChipCores()), static_cast<unsigned>(ESP.getCpuFreqMHz()));
+  logger.info("Flash: %u bytes, sketch: %u, free sketch space: %u", static_cast<unsigned>(ESP.getFlashChipSize()),
+              static_cast<unsigned>(ESP.getSketchSize()), static_cast<unsigned>(ESP.getFreeSketchSpace()));
+  logger.info("Heap: %u bytes, free: %u, min free: %u", static_cast<unsigned>(ESP.getHeapSize()),
+              static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMinFreeHeap()));
   if (psramFound()) {
-    Serial.printf("PSRAM total: %u\n", ESP.getPsramSize());
-    Serial.printf("PSRAM free: %u\n", ESP.getFreePsram());
+    logger.info("PSRAM: %u bytes, free: %u", static_cast<unsigned>(ESP.getPsramSize()),
+                static_cast<unsigned>(ESP.getFreePsram()));
   } else {
-    Serial.println("No PSRAM");
+    logger.info("No PSRAM");
   }
-
-  Serial.println("=== LittleFS ===");
   if (LittleFS.begin()) {
-    Serial.printf("Total: %u\n", LittleFS.totalBytes());
-    Serial.printf("Used: %u\n", LittleFS.usedBytes());
+    logger.info("LittleFS: %u bytes, used: %u", static_cast<unsigned>(LittleFS.totalBytes()),
+                static_cast<unsigned>(LittleFS.usedBytes()));
   }
 }
 
 void aquireMacAddress() {
   WiFi.mode(WIFI_STA);
   delay(100);
-  String mac = WiFi.macAddress();
-  Serial.println("mac = " + mac);
+  uint8_t mac[6];
+  WiFi.macAddress(mac);
+  logger.info("MAC address: %02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   delay(60000);
   ESP.restart();
 }
@@ -834,49 +804,49 @@ void greenLedTurnOff() {
 }
 
 void checkMenuconfigSettings() {
-  Serial.println("--- Menuconfig settings ---");
+  logger.debug("Menuconfig settings:");
 
 #ifdef CONFIG_ESP_BROWNOUT_DET
-  Serial.printf("Brownout flag: %d\n", CONFIG_ESP_BROWNOUT_DET);
+  logger.debug("  Brownout flag: %d", CONFIG_ESP_BROWNOUT_DET);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL
-  Serial.printf("Brownout level setting: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL);
+  logger.debug("  Brownout level setting: %d", CONFIG_ESP_BROWNOUT_DET_LVL);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_7);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_6);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_5);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_4);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_3);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_2);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_1);
 #endif
 
 #ifdef CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0
-  Serial.printf("CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0: %d\n", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0);
+  logger.debug("  CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0: %d", CONFIG_ESP_BROWNOUT_DET_LVL_SEL_0);
 #endif
 
 #ifdef CONFIG_ESP_INT_WDT_TIMEOUT_MS
-  Serial.printf("Interrupt WDT timeout: %d ms\n", CONFIG_ESP_INT_WDT_TIMEOUT_MS);
+  logger.debug("  Interrupt WDT timeout: %d ms", CONFIG_ESP_INT_WDT_TIMEOUT_MS);
 #endif
 }

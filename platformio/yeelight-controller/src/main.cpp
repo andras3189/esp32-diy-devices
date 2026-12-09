@@ -334,7 +334,7 @@ void loopEncoders() {
     int newPos = encoders[i]->getPosition();
     if (newPos != lastEncoderValue[i]) {
 #if DEBUG_ENCODERS == 1
-      Serial.printf("Encoder %d position: %d\n", i, newPos);
+      logger.debug("Encoder %d position: %d", i, newPos);
 #endif
       lastEncoderValue[i] = newPos;
       lastEncoderValueChangeMillis[i] = now;
@@ -398,7 +398,7 @@ void loopButtons() {
 void buttonStateChanged(int row, int column, bool newState) {
   buttonStates[row][column] = newState;
 #if DEBUG_BUTTONS == 1
-  Serial.printf("%d - button at row %d col %d changed to: %s\n", millis(), row, column, newState ? "ON" : "OFF");
+  logger.debug("%lu - button at row %d col %d changed to: %s", millis(), row, column, newState ? "ON" : "OFF");
 #endif
   if (newState || sendOffEvent) {
     if (row == 3 and column == 3) {
@@ -415,11 +415,9 @@ void wifiConnectionCallback(WifiModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
   case WifiModule::ConnectionResult::CONNECTED:
     digitalWrite(redLedPin, 0);
-    Serial.println("WiFi connected");
     break;
   case WifiModule::ConnectionResult::NOT_CONNECTED:
     digitalWrite(redLedPin, 1);
-    Serial.println("WiFi disconnected");
     break;
   }
 }
@@ -428,11 +426,9 @@ void mqttConnectionCallback(MqttModule::ConnectionResult connectionResult) {
   switch (connectionResult) {
   case MqttModule::ConnectionResult::CONNECTED:
     digitalWrite(yellowLedPin, 0);
-    Serial.println("MQTT connected");
     break;
   case MqttModule::ConnectionResult::NOT_CONNECTED:
     digitalWrite(yellowLedPin, 1);
-    Serial.println("MQTT disconnected");
     break;
   }
 }
@@ -443,7 +439,6 @@ void mqttMessageSendCallback(bool success) {
   } else {
     digitalWrite(yellowLedPin, 1);
     greenLedTurnOff();
-    Serial.println("MQTT publish failed");
   }
 }
 
