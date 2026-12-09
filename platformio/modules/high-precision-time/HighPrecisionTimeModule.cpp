@@ -87,18 +87,27 @@ uint32_t HighPrecisionTimeModule::runSyncIteration() {
   bool hasSample = false;
   uint32_t serverIp = 0;
   NtpSample best;
+  // Only the first failure of a series is logged: during an outage the retries would flood the log
+  bool logFailure = _consecutiveFailures == 0;
   if (!resolveHost(_config.server, serverIp) || serverIp == 0) {
-    _logger.warn("NTP DNS resolve failed for %s\n", _config.server);
+    if (logFailure) {
+      _logger.warn("NTP DNS resolve failed for %s, further errors are not logged until it recovers\n", _config.server);
+    }
   } else if (!openNtpSocket()) {
-    _logger.error("NTP socket open failed\n");
+    if (logFailure) {
+      _logger.error("NTP socket open failed, further errors are not logged until it recovers\n");
+    }
   } else {
     hasSample = runBurst(serverIp, best);
     closeNtpSocket();
-    if (!hasSample) {
-      _logger.warn("NTP no reply from %s\n", _config.server);
+    if (!hasSample && logFailure) {
+      _logger.warn("NTP no reply from %s, further errors are not logged until it recovers\n", _config.server);
     }
   }
 
+  if (hasSample && _consecutiveFailures > 0) {
+    _logger.info("NTP recovered, reply received from %s\n", _config.server);
+  }
   uint32_t nextDelayMs = hasSample ? onBurstCompleted(serverIp, best) : onBurstFailed();
   setSyncInProgress(false, nextDelayMs);
   return nextDelayMs;

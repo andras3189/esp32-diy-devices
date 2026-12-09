@@ -15,6 +15,8 @@
 #include "TestableHighPrecisionTimeModule.h"
 
 using ::testing::_;
+using ::testing::AnyNumber;
+using ::testing::HasSubstr;
 using ::testing::NiceMock;
 using ::testing::Return;
 using ::testing::ReturnArg;
@@ -320,6 +322,47 @@ TEST_F(HighPrecisionTimeModuleTest, Failure_WhenSocketCannotBeOpened_ReportsFail
 
   EXPECT_EQ(sync.runSyncIteration(), Sync::FAILURE_RETRY_MS);
   EXPECT_TRUE(sync.getSentPackets().empty());
+}
+
+TEST_F(HighPrecisionTimeModuleTest, FailureLog_LogsOnlyTheFirstFailureOfASeries) {
+  TestableHighPrecisionTimeModule sync(mockPreferences, fakeTime, mockLogger);
+  setupRunning(sync);
+  sync.setDefaultExchange(Exchange::noReply());
+  EXPECT_CALL(mockLogger, log(_, _)).Times(AnyNumber());
+  EXPECT_CALL(mockLogger, log(LogLevel::WARN, HasSubstr("NTP no reply from ntp.local"))).Times(1);
+
+  for (uint8_t i = 0; i < Sync::MAX_FAST_FAILURE_RETRIES + 2; ++i) {
+    sync.runSyncIteration();
+  }
+}
+
+TEST_F(HighPrecisionTimeModuleTest, FailureLog_SocketFailureIsLoggedOnceOnErrorLevel) {
+  TestableHighPrecisionTimeModule sync(mockPreferences, fakeTime, mockLogger);
+  setupRunning(sync);
+  sync.setOpenSocketResult(false);
+  EXPECT_CALL(mockLogger, log(_, _)).Times(AnyNumber());
+  EXPECT_CALL(mockLogger, log(LogLevel::ERROR, HasSubstr("NTP socket open failed"))).Times(1);
+
+  sync.runSyncIteration();
+  sync.runSyncIteration();
+}
+
+TEST_F(HighPrecisionTimeModuleTest, FailureLog_LogsRecoveryThenTheNextSeriesAgain) {
+  TestableHighPrecisionTimeModule sync(mockPreferences, fakeTime, mockLogger);
+  setupRunning(sync);
+  EXPECT_CALL(mockLogger, log(_, _)).Times(AnyNumber());
+  EXPECT_CALL(mockLogger, log(LogLevel::WARN, HasSubstr("NTP no reply"))).Times(2);
+  EXPECT_CALL(mockLogger, log(LogLevel::INFO, HasSubstr("NTP recovered"))).Times(1);
+
+  runAcceptedSyncs(sync, 1); // no recovery line without a previous failure
+  sync.setDefaultExchange(Exchange::noReply());
+  sync.runSyncIteration();
+  sync.runSyncIteration();
+  sync.setDefaultExchange(Exchange::reply(2000, 2000));
+  sync.runSyncIteration();
+  sync.runSyncIteration();
+  sync.setDefaultExchange(Exchange::noReply());
+  sync.runSyncIteration();
 }
 
 TEST_F(HighPrecisionTimeModuleTest, Schedule_UsesFastIntervalForFirstAcceptedSyncsThenNormalInterval) {
