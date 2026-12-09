@@ -68,6 +68,7 @@ static const char* PAGE_FOOTER = R"rawhtml(
 SettingsModule::SettingsModule(
     FactoryResetModule& factoryResetModule,
     Logger& logger,
+    LogBuffer& logBuffer,
     SettingsSection** sections,
     size_t sectionCount,
     InfoSection** infoSections,
@@ -79,7 +80,8 @@ SettingsModule::SettingsModule(
       _infoSections(infoSections),
       _infoSectionCount(infoSectionCount),
       _authenticator(authenticator),
-      _logger(logger) {}
+      _logger(logger),
+      _logBuffer(logBuffer) {}
 
 void SettingsModule::setup() {
   _bootId = esp_random();
@@ -162,6 +164,10 @@ void SettingsModule::setup() {
   registerUri("/ping", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)->handlePing(req);
   });
+  registerUri("/log/data", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+        ->handleRequest(req, "GET /log/data", &SettingsModule::handleLogData);
+  });
 
   httpd_register_err_handler(_server, HTTPD_404_NOT_FOUND, [](httpd_req_t* req, httpd_err_code_t) {
     auto* self = static_cast<SettingsModule*>(httpd_get_global_user_ctx(req->handle));
@@ -177,7 +183,10 @@ void SettingsModule::registerUri(const char* uri, httpd_method_t method, esp_err
   route.method = method;
   route.handler = handler;
   route.user_ctx = this;
-  httpd_register_uri_handler(_server, &route);
+  esp_err_t err = httpd_register_uri_handler(_server, &route);
+  if (err != ESP_OK) {
+    _logger.error("Failed to register HTTP handler %s %s: %s", http_method_str(method), uri, esp_err_to_name(err));
+  }
 }
 
 esp_err_t SettingsModule::handleRequest(
@@ -680,6 +689,55 @@ esp_err_t SettingsModule::handlePing(httpd_req_t* req) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   httpd_resp_set_hdr(req, "Connection", "close");
   return httpd_resp_send(req, bootIdHex, HTTPD_RESP_USE_STRLEN);
+}
+
+// Plain text log lines from the "from" sequence (0 or missing: from the oldest stored one), sent in chunks.
+// Headers: X-Log-Next is the "from" of the next request, X-Log-First the oldest stored sequence (lines before it were
+// overwritten), X-Boot-Id changes on restart (the sequence starts again).
+esp_err_t SettingsModule::handleLogData(httpd_req_t* req) {
+  uint64_t fromSequence = 0;
+  char query[64];
+  char fromValue[24];
+  if (httpd_req_get_url_query_str(req, query, sizeof(query)) == ESP_OK &&
+      httpd_query_key_value(query, "from", fromValue, sizeof(fromValue)) == ESP_OK) {
+    fromSequence = strtoull(fromValue, nullptr, 10);
+  }
+
+  // Lines logged while sending are left for the next request, so X-Log-Next can be sent before the lines
+  uint64_t endSequence = _logBuffer.getNextSequence();
+  uint64_t firstSequence = _logBuffer.getFirstSequence();
+  // Newer than the next one: the device restarted since the previous request
+  if (fromSequence > endSequence) {
+    fromSequence = firstSequence;
+  }
+
+  // The header values must stay valid until the first chunk is sent
+  char firstHeader[24];
+  char nextHeader[24];
+  char bootIdHeader[16];
+  snprintf(firstHeader, sizeof(firstHeader), "%llu", static_cast<unsigned long long>(firstSequence));
+  snprintf(nextHeader, sizeof(nextHeader), "%llu", static_cast<unsigned long long>(endSequence));
+  snprintf(bootIdHeader, sizeof(bootIdHeader), "%08lx", static_cast<unsigned long>(_bootId));
+  httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+  httpd_resp_set_hdr(req, "Connection", "close");
+  httpd_resp_set_hdr(req, "X-Log-First", firstHeader);
+  httpd_resp_set_hdr(req, "X-Log-Next", nextHeader);
+  httpd_resp_set_hdr(req, "X-Boot-Id", bootIdHeader);
+
+  // readFrom() holds the log lock only while copying a line; sending runs without it
+  char chunk[LOG_CHUNK_SIZE];
+  uint64_t sequence = fromSequence;
+  while (true) {
+    size_t length = _logBuffer.readFrom(sequence, chunk, sizeof(chunk), sequence, endSequence);
+    if (length == 0) {
+      break;
+    }
+    if (httpd_resp_send_chunk(req, chunk, static_cast<ssize_t>(length)) != ESP_OK) {
+      return ESP_FAIL;
+    }
+  }
+  return httpd_resp_send_chunk(req, nullptr, 0);
 }
 
 esp_err_t SettingsModule::handleFavicon(httpd_req_t* req) {

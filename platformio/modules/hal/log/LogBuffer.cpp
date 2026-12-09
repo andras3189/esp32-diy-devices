@@ -76,7 +76,8 @@ size_t LogBuffer::read(char* out, size_t outSize) {
   return readFrom(0, out, outSize, nextSequence);
 }
 
-size_t LogBuffer::readFrom(uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence) {
+size_t LogBuffer::readFrom(
+    uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence, uint64_t endSequence) {
   nextSequence = fromSequence;
   if (out == nullptr || outSize < MIN_READ_SIZE) {
     return 0;
@@ -99,7 +100,7 @@ size_t LogBuffer::readFrom(uint64_t fromSequence, char* out, size_t outSize, uin
     if (sequence < firstSequence) {
       sequence = firstSequence;
     }
-    if (sequence >= _nextSequence) {
+    if (sequence >= _nextSequence || sequence >= endSequence) {
       unlock();
       break;
     }

@@ -370,6 +370,40 @@ TEST(LogBufferTest, ReadFrom_ZeroSizeOutputKeepsSequence) {
   EXPECT_EQ(next, 0u);
 }
 
+TEST(LogBufferTest, ReadFrom_StopsBeforeEndSequence) {
+  LogBuffer buffer;
+  SlotStorage storage(buffer, 4);
+  buffer.append(LogLevel::INFO, 0, "m0");
+  buffer.append(LogLevel::INFO, 0, "m1");
+  buffer.append(LogLevel::INFO, 0, "m2");
+
+  char out[LogBuffer::MIN_READ_SIZE * 2];
+  uint64_t next = 0;
+  size_t length = buffer.readFrom(0, out, sizeof(out), next, 2);
+
+  EXPECT_EQ(std::string(out, length), "[I] 0.000 m0\n[I] 0.000 m1\n");
+  EXPECT_EQ(next, 2u);
+
+  length = buffer.readFrom(next, out, sizeof(out), next, 2);
+  EXPECT_EQ(length, 0u);
+  EXPECT_EQ(next, 2u);
+}
+
+TEST(LogBufferTest, ReadFrom_EndSequenceAlreadyOverwrittenReturnsNothing) {
+  LogBuffer buffer;
+  SlotStorage storage(buffer, 2);
+  for (int i = 0; i < 5; i++) {
+    buffer.append(LogLevel::INFO, 0, "m");
+  }
+
+  // The oldest stored one (3) is already past the end
+  char out[LogBuffer::MIN_READ_SIZE * 2];
+  uint64_t next = 0;
+  EXPECT_EQ(buffer.readFrom(0, out, sizeof(out), next, 2), 0u);
+  EXPECT_STREQ(out, "");
+  EXPECT_EQ(next, 3u);
+}
+
 namespace {
 
 // Checks the lock usage, and appends one message after every unlock (also during a read), as a concurrent task would

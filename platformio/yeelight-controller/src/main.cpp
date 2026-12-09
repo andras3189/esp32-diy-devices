@@ -153,6 +153,7 @@ BasicAuthenticator basicAuthenticator;
 SettingsModule settingsModule(
     factoryResetModule,
     logger,
+    logBuffer,
     settingsSections, std::size(settingsSections),
     infoSections, std::size(infoSections),
     &basicAuthenticator);

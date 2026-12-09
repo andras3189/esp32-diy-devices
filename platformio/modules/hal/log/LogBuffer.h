@@ -41,8 +41,10 @@ public:
 
   // Same as read(), but starts with the message fromSequence. If that one was already overwritten, or fromSequence
   // is newer than getNextSequence() (the buffer was restarted), it starts with the oldest stored message.
+  // It stops before endSequence: messages stored later are left for the next call.
   // nextSequence is set to the sequence the next call should start with.
-  size_t readFrom(uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence);
+  size_t readFrom(
+      uint64_t fromSequence, char* out, size_t outSize, uint64_t& nextSequence, uint64_t endSequence = UINT64_MAX);
 
   size_t getEntryCount();
 

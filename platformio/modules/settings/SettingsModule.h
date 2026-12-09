@@ -11,6 +11,7 @@
 #include "http/HttpAuthenticator.h"
 #include "http/InfoSection.h"
 #include "http/SettingsSection.h"
+#include "log/LogBuffer.h"
 #include "log/Logger.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
@@ -26,6 +27,7 @@ public:
   SettingsModule(
       FactoryResetModule& factoryResetModule,
       Logger& logger,
+      LogBuffer& logBuffer,
       SettingsSection** sections = nullptr,
       size_t sectionCount = 0,
       InfoSection** infoSections = nullptr,
@@ -41,6 +43,9 @@ public:
 private:
   static constexpr size_t POST_BUF_SIZE = MQTT_MAX_CERT_SIZE + 2560;
   static constexpr uint64_t RESTART_DELAY_US = 300000ULL;
+  // On the httpd task stack (8 KB); one chunk of /log/data
+  static constexpr size_t LOG_CHUNK_SIZE = 1024;
+  static_assert(LOG_CHUNK_SIZE >= LogBuffer::MIN_READ_SIZE, "the longest log line must fit");
 
   httpd_handle_t _server = nullptr;
   esp_timer_handle_t _restartTimer = nullptr;
@@ -53,6 +58,7 @@ private:
   size_t _infoSectionCount = 0;
   HttpAuthenticator* _authenticator = nullptr;
   Logger& _logger;
+  LogBuffer& _logBuffer;
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
@@ -70,6 +76,7 @@ private:
   esp_err_t handleUpdateForm(httpd_req_t* req);
   esp_err_t handleUpdateUpload(httpd_req_t* req);
   esp_err_t handlePing(httpd_req_t* req);
+  esp_err_t handleLogData(httpd_req_t* req);
   esp_err_t handleFavicon(httpd_req_t* req);
   esp_err_t handleNotFound(httpd_req_t* req);
 
