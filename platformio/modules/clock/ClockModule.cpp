@@ -2,14 +2,14 @@
 
 #include <time.h>
 
-ClockModule::ClockModule(const ClockConfig& config) : _display(config.clkPin, config.dioPin), _config(config) {
-}
+ClockModule::ClockModule(const ClockConfig& config, Logger& logger)
+    : _config(config), _logger(logger), _display(config.clkPin, config.dioPin) {}
 
 void ClockModule::setup() {
   _display.begin();
   _preferences.begin("clock", false);
   _brightness = _preferences.getUInt("brightness", 30U);
-  Serial.printf("Setting initial brightness: %d\n", _brightness);
+  _logger.info("Setting initial brightness: %d\n", _brightness);
   _display.setBacklight(_brightness);
 }
 
@@ -69,11 +69,11 @@ void ClockModule::setBrightness(uint8_t brightness) {
   _brightness = brightness;
   _preferences.putUInt("brightness", _brightness);
   _brightnessChanged = true;
-  Serial.printf("Setting brightness to %d\n", _brightness);
+  _logger.info("Setting brightness to %d\n", _brightness);
 }
 
 void ClockModule::setText(const char* text, bool print) {
-  Serial.printf("Set text to: %s\n", text);
+  _logger.info("Set text to: %s\n", text);
   strncpy(_text, text, sizeof(_text) - 1);
   _text[sizeof(_text) - 1] = '\0';
   if (print) {

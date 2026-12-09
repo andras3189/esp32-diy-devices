@@ -7,10 +7,11 @@
 
 #include "ClockConfig.h"
 #include "ClockEventListener.h"
+#include "log/Logger.h"
 
 class ClockModule {
 public:
-  ClockModule(const ClockConfig& config);
+  ClockModule(const ClockConfig& config, Logger& logger);
   void setup();
   void loop();
   void setEventListener(ClockEventListener* listener) {
@@ -24,6 +25,7 @@ public:
 
 private:
   ClockConfig _config;
+  Logger& _logger;
   ClockEventListener* _eventListener = nullptr;
   Preferences _preferences;
   unsigned long _lastDisplayLoop = 0;

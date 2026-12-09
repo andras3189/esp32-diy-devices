@@ -1,8 +1,7 @@
 #include "ClockMqttSubscriber.h"
 
-ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule)
-    : _mqttModule(mqttModule), _clockModule(clockModule) {
-}
+ClockMqttSubscriber::ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, Logger& logger)
+    : _mqttModule(mqttModule), _clockModule(clockModule), _logger(logger) {}
 
 void ClockMqttSubscriber::setup(const char* baseTopic) {
   _baseTopic = baseTopic;
@@ -20,7 +19,7 @@ void ClockMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
   if (strcmp(topic, _brightnessTopic) == 0) {
     char buf[16];
     if (length >= sizeof(buf)) {
-      Serial.println("Error: Brightness payload too long");
+      _logger.warn("Brightness payload too long\n");
       return;
     }
     if (length > 0) {

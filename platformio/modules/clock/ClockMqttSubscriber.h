@@ -2,11 +2,12 @@
 
 #include "ClockModule.h"
 #include "MqttModule.h"
+#include "log/Logger.h"
 #include "mqtt/MqttSubscriber.h"
 
 class ClockMqttSubscriber : public MqttSubscriber {
 public:
-  explicit ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule);
+  ClockMqttSubscriber(MqttModule& mqttModule, ClockModule& clockModule, Logger& logger);
 
   void setup(const char* baseTopic) override;
 
@@ -17,6 +18,7 @@ public:
 private:
   MqttModule& _mqttModule;
   ClockModule& _clockModule;
+  Logger& _logger;
   const char* _baseTopic;
 
   static constexpr size_t MAX_TOPICS = 5; // change this when adding new topics

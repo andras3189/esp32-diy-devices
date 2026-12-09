@@ -236,8 +236,8 @@ ClockConfig clockConfig{
     .clkPin = clockClkPin,
     .dioPin = clockDioPin,
     .loopInterval = clockLoopInterval};
-ClockModule clockModule(clockConfig);
-ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule);
+ClockModule clockModule(clockConfig, logger);
+ClockMqttSubscriber clockMqttSubscriber(mqttModule, clockModule, logger);
 ClockStatusCollector clockStatusCollector(clockModule);
 MqttClockEventListener mqttClockEventListener(mqttModule, clockStatusCollector);
 #endif
