@@ -719,8 +719,8 @@ esp_err_t SettingsModule::handleLogData(httpd_req_t* req) {
   snprintf(nextHeader, sizeof(nextHeader), "%llu", static_cast<unsigned long long>(endSequence));
   snprintf(bootIdHeader, sizeof(bootIdHeader), "%08lx", static_cast<unsigned long>(_bootId));
   httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  // Keep-alive, unlike the other pages: polled every second, a new connection each time would only add load
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
-  httpd_resp_set_hdr(req, "Connection", "close");
   httpd_resp_set_hdr(req, "X-Log-First", firstHeader);
   httpd_resp_set_hdr(req, "X-Log-Next", nextHeader);
   httpd_resp_set_hdr(req, "X-Boot-Id", bootIdHeader);
