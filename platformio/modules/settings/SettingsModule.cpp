@@ -164,6 +164,9 @@ void SettingsModule::setup() {
   registerUri("/ping", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)->handlePing(req);
   });
+  registerUri("/log", HTTP_GET, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)->handleRequest(req, "GET /log", &SettingsModule::handleLog);
+  });
   registerUri("/log/data", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
         ->handleRequest(req, "GET /log/data", &SettingsModule::handleLogData);
@@ -236,6 +239,9 @@ esp_err_t SettingsModule::handleMenu(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
     <a class="btn" href="/update">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::otaBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
+    <a class="btn" href="/log">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::logBtn(lang));
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>)rawhtml");
 #ifdef DOCUMENTATION_URL
   char docUrl[256];
@@ -689,6 +695,105 @@ esp_err_t SettingsModule::handlePing(httpd_req_t* req) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
   httpd_resp_set_hdr(req, "Connection", "close");
   return httpd_resp_send(req, bootIdHex, HTTPD_RESP_USE_STRLEN);
+}
+
+// Shows the log lines and polls /log/data for the new ones every second, only while the page is visible
+esp_err_t SettingsModule::handleLog(httpd_req_t* req) {
+  Language lang = getLanguage();
+
+  HtmlChunkWriter::beginHtmlResponse(req);
+  HtmlChunkWriter::sendChunk(req, PAGE_HEAD);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+    <style>
+      .card { max-width: 960px; }
+      #log {
+        height: 70vh; overflow-y: auto; margin: 0; padding: 8px; border-radius: 6px; border: 1px solid #333;
+        background-color: #0d0d0d; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+        line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
+      }
+    </style>
+    <h2>)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::logPageTitle(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
+  sendDeviceName(req);
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(
+    <pre id="log"></pre>
+    <a class="btn-secondary" href="/">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</a>
+    <script>
+      var RESTARTED = ')rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::logRestartedMarker(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(';
+      var MISSED = ')rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::logMissedLinesMarker(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(';
+      // The page can stay open for days: the oldest lines are removed above this
+      var MAX_LINES = 5000;
+      var POLL_MS = 1000;
+      var logEl = document.getElementById('log');
+      var next = 0;
+      var bootId = null;
+      var lineCount = 0;
+      var timer = null;
+      var polling = false;
+
+      // One text node per response, it keeps its line count for the removal
+      function addText(text) {
+        if (!text) return;
+        var atBottom = logEl.scrollTop + logEl.clientHeight >= logEl.scrollHeight - 4;
+        var node = document.createTextNode(text);
+        node.lineCount = (text.match(/\n/g) || []).length;
+        logEl.appendChild(node);
+        lineCount += node.lineCount;
+        while (lineCount > MAX_LINES && logEl.firstChild) {
+          lineCount -= logEl.firstChild.lineCount;
+          logEl.removeChild(logEl.firstChild);
+        }
+        if (atBottom) logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function schedule(delayMs) {
+        if (document.hidden || polling || timer !== null) return;
+        timer = setTimeout(poll, delayMs);
+      }
+
+      async function poll() {
+        timer = null;
+        polling = true;
+        var delayMs = POLL_MS;
+        try {
+          var r = await fetch('/log/data?from=' + next, { cache: 'no-store' });
+          var text = await r.text();
+          if (r.ok) {
+            var responseBootId = r.headers.get('X-Boot-Id');
+            var first = Number(r.headers.get('X-Log-First'));
+            if (bootId !== null && responseBootId !== bootId) {
+              // The sequence started again: these lines may not follow the shown ones, read all from the oldest
+              addText(RESTARTED + '\n');
+              next = 0;
+              delayMs = 0;
+            } else {
+              if (bootId !== null && first > next) addText(MISSED.replace('%d', first - next) + '\n');
+              addText(text);
+              next = Number(r.headers.get('X-Log-Next'));
+            }
+            bootId = responseBootId;
+          }
+        } catch (e) {
+          // Not reachable (e.g. restarting): try again later
+        }
+        polling = false;
+        schedule(delayMs);
+      }
+
+      document.addEventListener('visibilitychange', function() { schedule(0); });
+      schedule(0);
+    </script>
+)rawhtml");
+  HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
+  HtmlChunkWriter::endHtmlResponse(req);
+  return ESP_OK;
 }
 
 // Plain text log lines from the "from" sequence (0 or missing: from the oldest stored one), sent in chunks.

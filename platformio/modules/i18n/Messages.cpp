@@ -153,6 +153,12 @@ static const char* const STR_OTA_FAILED_TITLE[]      = { "Update Failed!", "Sike
 static const char* const STR_OTA_FAILED_TEXT[]       = { "An error occurred during firmware update.", "Hiba történt a firmware frissítése során." };
 static const char* const STR_OTA_TRY_AGAIN_BTN[]     = { "Try Again", "Próbálja Újra" };
 
+static const char* const STR_LOG_BTN[]               = { "Log", "Napló" };
+static const char* const STR_LOG_PAGE_TITLE[]        = { "Device Log", "Eszköz Napló" };
+// Shown as lines in the log; %d is replaced with the number of lines
+static const char* const STR_LOG_RESTARTED_MARKER[]  = { "--- Device restarted ---", "--- Az eszköz újraindult ---" };
+static const char* const STR_LOG_MISSED_LINES_MARKER[] = { "--- %d lines missed ---", "--- %d sor kimaradt ---" };
+
 static const char* const STR_RST_UNKNOWN[]            = { "Unknown", "Ismeretlen" };
 static const char* const STR_RST_POWERON[]            = { "Power On", "Tápbekapcsolás" };
 static const char* const STR_RST_EXT[]                = { "External Pin", "Külső Láb Reset" };
@@ -324,6 +330,11 @@ const char* Messages::otaSuccessText(Language lang) { return STR_OTA_SUCCESS_TEX
 const char* Messages::otaFailedTitle(Language lang) { return STR_OTA_FAILED_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::otaFailedText(Language lang) { return STR_OTA_FAILED_TEXT[static_cast<uint8_t>(lang)]; }
 const char* Messages::otaTryAgainBtn(Language lang) { return STR_OTA_TRY_AGAIN_BTN[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::logBtn(Language lang) { return STR_LOG_BTN[static_cast<uint8_t>(lang)]; }
+const char* Messages::logPageTitle(Language lang) { return STR_LOG_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
+const char* Messages::logRestartedMarker(Language lang) { return STR_LOG_RESTARTED_MARKER[static_cast<uint8_t>(lang)]; }
+const char* Messages::logMissedLinesMarker(Language lang) { return STR_LOG_MISSED_LINES_MARKER[static_cast<uint8_t>(lang)]; }
 
 const char* Messages::resetReasonText(esp_reset_reason_t reason, Language lang) {
   uint8_t l = static_cast<uint8_t>(lang);

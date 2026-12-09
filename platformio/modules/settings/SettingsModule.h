@@ -76,6 +76,7 @@ private:
   esp_err_t handleUpdateForm(httpd_req_t* req);
   esp_err_t handleUpdateUpload(httpd_req_t* req);
   esp_err_t handlePing(httpd_req_t* req);
+  esp_err_t handleLog(httpd_req_t* req);
   esp_err_t handleLogData(httpd_req_t* req);
   esp_err_t handleFavicon(httpd_req_t* req);
   esp_err_t handleNotFound(httpd_req_t* req);

@@ -166,5 +166,11 @@ public:
   static const char* otaFailedText(Language lang);
   static const char* otaTryAgainBtn(Language lang);
 
+  // Log Page Strings
+  static const char* logBtn(Language lang);
+  static const char* logPageTitle(Language lang);
+  static const char* logRestartedMarker(Language lang);
+  static const char* logMissedLinesMarker(Language lang);
+
   static const char* resetReasonText(esp_reset_reason_t reason, Language lang);
 };
