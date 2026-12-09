@@ -109,7 +109,7 @@ bool WifiModule::scanForBestBssid() {
   } else {
     _logger.info("WiFi scan: %d networks found", n);
     for (int i = 0; i < n; ++i) {
-      _logger.debug("  %d: %s (%d) BSSID: %s%s", i, WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.BSSIDstr(i).c_str(),
+      _logger.debug("  %d: %s (%d) BSSID: %s%s", i, WiFi.SSID(i).c_str(), static_cast<int>(WiFi.RSSI(i)), WiFi.BSSIDstr(i).c_str(),
                     (WiFi.encryptionType(i) == WIFI_AUTH_OPEN) ? "" : " *");
     }
   }

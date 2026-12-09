@@ -56,7 +56,7 @@ bool I2SAudioOutput::write(const uint8_t* data, size_t size) {
     return false;
   }
   if (bw != size) {
-    _logger.error("I2S short write: %u / %u", bw, size);
+    _logger.error("I2S short write: %zu / %zu", bw, size);
     return false;
   }
   return true;

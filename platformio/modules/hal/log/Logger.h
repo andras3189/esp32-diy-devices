@@ -23,29 +23,30 @@ public:
   // The implementation decides where it goes and how the level is shown.
   virtual void log(LogLevel level, const char* message) = 0;
 
-  // The format is one line without "\n": the line is ended by the logger
-  void error(const char* format, ...) {
+  // The format is one line without "\n": the line is ended by the logger.
+  // The format attribute lets the compiler check the arguments against the format (-Wformat); 1 is "this".
+  __attribute__((format(printf, 2, 3))) void error(const char* format, ...) {
     va_list args;
     va_start(args, format);
     logFormatted(LogLevel::ERROR, format, args);
     va_end(args);
   }
 
-  void warn(const char* format, ...) {
+  __attribute__((format(printf, 2, 3))) void warn(const char* format, ...) {
     va_list args;
     va_start(args, format);
     logFormatted(LogLevel::WARN, format, args);
     va_end(args);
   }
 
-  void info(const char* format, ...) {
+  __attribute__((format(printf, 2, 3))) void info(const char* format, ...) {
     va_list args;
     va_start(args, format);
     logFormatted(LogLevel::INFO, format, args);
     va_end(args);
   }
 
-  void debug(const char* format, ...) {
+  __attribute__((format(printf, 2, 3))) void debug(const char* format, ...) {
     va_list args;
     va_start(args, format);
     logFormatted(LogLevel::DEBUG, format, args);

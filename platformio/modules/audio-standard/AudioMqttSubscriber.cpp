@@ -80,7 +80,7 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
     int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
 
-    _logger.info("Playing file: %s on Sink: %d, startAt: %llu", path, sinkIndex, (uint64_t)playStartTime);
+    _logger.info("Playing file: %s on Sink: %d, startAt: %llu", path, sinkIndex, static_cast<unsigned long long>(playStartTime));
 
     _audioModule.playFile(path, sinkIndex, playStartTime);
   }
@@ -116,7 +116,8 @@ void AudioMqttSubscriber::mqttCallback(char* topic, uint8_t* payload, unsigned i
     int sinkIndex = doc["sink"] | -1;
     uint64_t playStartTime = doc["startAt"].as<uint64_t>() | (uint64_t)0;
 
-    _logger.info("Playing file from url: %s on Sink: %d, startAt: %llu", url, sinkIndex, (uint64_t)playStartTime);
+    _logger.info("Playing file from url: %s on Sink: %d, startAt: %llu", url, sinkIndex,
+                 static_cast<unsigned long long>(playStartTime));
 
     _audioModule.playHost(url, sinkIndex, playStartTime);
   }

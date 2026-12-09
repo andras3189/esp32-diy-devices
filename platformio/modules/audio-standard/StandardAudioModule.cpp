@@ -464,7 +464,7 @@ void StandardAudioModule::drainRingBuffer() {
   size_t freeSizeAtEnd = getRingBuffer().getFreeSize();
   _totalBufferReadCounter += freeSizeAtEnd - freeSizeAtStart;
   unsigned long endMs = _timeProvider.millis();
-  _logger.debug("Drained %u bytes from ring buffer in %u ms. Final size: %u. Total buffer read counter: %i Total stream read counter %i",
+  _logger.debug("Drained %zu bytes from ring buffer in %lu ms. Final size: %zu. Total buffer read counter: %zu Total stream read counter %zu",
                 _config.ringBufSize - freeSizeAtStart, endMs - startMs, _config.ringBufSize - freeSizeAtEnd, _totalBufferReadCounter, _totalStreamReadCounter);
 #endif
 }
@@ -479,8 +479,8 @@ void StandardAudioModule::runAudioTaskIteration() {
   }
 
 #if DEBUG_AUDIO == 1
-  _logger.debug("Total buffer read counter: %i", _totalBufferReadCounter);
-  _logger.debug("Total stream read counter: %i", _totalStreamReadCounter);
+  _logger.debug("Total buffer read counter: %zu", _totalBufferReadCounter);
+  _logger.debug("Total stream read counter: %zu", _totalStreamReadCounter);
 #endif
 
   if (_decoder != nullptr) {
@@ -504,7 +504,7 @@ void StandardAudioModule::runAudioTaskIteration() {
       prebufferIteration++;
     }
     unsigned long waitEnd = _timeProvider.millis();
-    _logger.debug("Wait for prebuffer took %u ms", waitEnd - waitStart);
+    _logger.debug("Wait for prebuffer took %lu ms", waitEnd - waitStart);
 
     if (_playStartTime != 0) {
       waitForPlayStartTime(static_cast<uint64_t>(_playStartTime));
@@ -549,7 +549,7 @@ void StandardAudioModule::waitForPlayStartTime(uint64_t playStartMs) {
 
   setPlayState(AudioTaskState::WAITING);
 #if DEBUG_AUDIO == 1
-  _logger.debug("playStartTime=%llu, waitUs=%lld", playStartMs, waitUs);
+  _logger.debug("playStartTime=%llu, waitUs=%lld", static_cast<unsigned long long>(playStartMs), static_cast<long long>(waitUs));
 #endif
 
   size_t waitIteration = 0;
@@ -694,7 +694,8 @@ size_t StandardAudioModule::readRingBuffer(int maxBytesToRead, uint8_t* target) 
 #endif
 
 #if DEBUG_RING_BUFFER == 1
-  _logger.debug("Buffer: Received %i bytes. Requested: %i. Ring buffer available: %i", totalBytesRead, available, ringBufferAvailable);
+  _logger.debug("Ring buffer: read %zu bytes, requested: %d, free: %zu", totalBytesRead, maxBytesToRead,
+                getRingBuffer().getFreeSize());
 #endif
 
   return totalBytesRead;
