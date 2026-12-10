@@ -4,6 +4,8 @@
 
 #include "preferences/PreferencesStorage.h"
 
+// One instance per user (module): Preferences keeps the open namespace in the object, so tasks sharing an instance
+// could close it under each other. Separate instances are safe, NVS locks itself.
 class EspPreferencesStorage : public PreferencesStorage {
 public:
   bool begin(const char* name, bool readOnly = false) override {

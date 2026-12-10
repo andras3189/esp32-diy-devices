@@ -111,18 +111,17 @@ void IRAM_ATTR checkEncoder3Position() {
 // esp32-hal
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
-// Own preferences instance: the level is saved from the web server task
 EspPreferencesStorage logLevelPreferences;
 LogLevelSetting logLevelSetting(logLevelPreferences);
 EspLogger logger(logBuffer, logLevelSetting);
-EspPreferencesStorage preferencesStorage;
 
 // wifi module
 WifiModule wifiModule(wifiLoopInterval, logger);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
-Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
+EspPreferencesStorage systemTimePreferences;
+Esp32SystemTimeModule systemTimeModule(systemTimePreferences, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // mqtt module

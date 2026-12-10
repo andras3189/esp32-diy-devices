@@ -202,11 +202,9 @@ const uint32_t taskWatchdogTimeoutMs = 30000;
 EspAdcReader adcReader;
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
-// Own preferences instance: the level is saved from the web server task
 EspPreferencesStorage logLevelPreferences;
 LogLevelSetting logLevelSetting(logLevelPreferences);
 EspLogger logger(logBuffer, logLevelSetting);
-EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
 OtaAppValidator otaAppValidator(logger);
 
@@ -221,11 +219,13 @@ WifiModule wifiModule(wifiLoopInterval, logger);
 WifiTelemetryCollector wifiTelemetryCollector(wifiModule);
 
 // system time module
-Esp32SystemTimeModule systemTimeModule(preferencesStorage, timeProvider, logger);
+EspPreferencesStorage systemTimePreferences;
+Esp32SystemTimeModule systemTimeModule(systemTimePreferences, timeProvider, logger);
 SystemTimeStatusCollector systemTimeStatusCollector(systemTimeModule);
 
 // high precision time sync (synchronized audio start)
-Esp32HighPrecisionTimeModule highPrecisionTimeModule(preferencesStorage, timeProvider, logger);
+EspPreferencesStorage highPrecisionTimePreferences;
+Esp32HighPrecisionTimeModule highPrecisionTimeModule(highPrecisionTimePreferences, timeProvider, logger);
 HighPrecisionTimeTelemetryCollector highPrecisionTimeTelemetryCollector(highPrecisionTimeModule);
 
 // mqtt module
@@ -285,8 +285,9 @@ I2SAudioOutput audioOutput(
     logger);
 StandardAudioConfig audioConfig{.volumeChangeDurationMs = volumeChangeDurationMs};
 StandardAudioSampleProcessor audioSampleProcessor;
+EspPreferencesStorage audioPreferences;
 Esp32StandardAudioModule audioModule(
-    audioConfig, audioOutput, audioSampleProcessor, preferencesStorage, timeProvider, logger);
+    audioConfig, audioOutput, audioSampleProcessor, audioPreferences, timeProvider, logger);
 AudioMqttSubscriber commonAudioMqttSubscriber(mqttModule, audioModule, logger);
 AudioMqttSubscriber audioMqttSubscriber(mqttModule, audioModule, logger);
 AudioStatusCollector audioStatusCollector(audioModule);
