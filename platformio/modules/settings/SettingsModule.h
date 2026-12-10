@@ -12,6 +12,7 @@
 #include "http/InfoSection.h"
 #include "http/SettingsSection.h"
 #include "log/LogBuffer.h"
+#include "log/LogLevelSetting.h"
 #include "log/Logger.h"
 
 #ifndef MQTT_MAX_CERT_SIZE
@@ -28,6 +29,7 @@ public:
       FactoryResetModule& factoryResetModule,
       Logger& logger,
       LogBuffer& logBuffer,
+      LogLevelSetting& logLevelSetting,
       SettingsSection** sections = nullptr,
       size_t sectionCount = 0,
       InfoSection** infoSections = nullptr,
@@ -59,6 +61,7 @@ private:
   HttpAuthenticator* _authenticator = nullptr;
   Logger& _logger;
   LogBuffer& _logBuffer;
+  LogLevelSetting& _logLevelSetting;
   char _postBuf[POST_BUF_SIZE]; // (stored in BSS, if object is global)
 
   void registerUri(const char* uri, httpd_method_t method, esp_err_t (*handler)(httpd_req_t*));
@@ -78,6 +81,7 @@ private:
   esp_err_t handlePing(httpd_req_t* req);
   esp_err_t handleLog(httpd_req_t* req);
   esp_err_t handleLogData(httpd_req_t* req);
+  esp_err_t handleLogLevel(httpd_req_t* req);
   esp_err_t handleFavicon(httpd_req_t* req);
   esp_err_t handleNotFound(httpd_req_t* req);
 

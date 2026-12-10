@@ -69,6 +69,7 @@ SettingsModule::SettingsModule(
     FactoryResetModule& factoryResetModule,
     Logger& logger,
     LogBuffer& logBuffer,
+    LogLevelSetting& logLevelSetting,
     SettingsSection** sections,
     size_t sectionCount,
     InfoSection** infoSections,
@@ -81,7 +82,8 @@ SettingsModule::SettingsModule(
       _infoSectionCount(infoSectionCount),
       _authenticator(authenticator),
       _logger(logger),
-      _logBuffer(logBuffer) {}
+      _logBuffer(logBuffer),
+      _logLevelSetting(logLevelSetting) {}
 
 void SettingsModule::setup() {
   _bootId = esp_random();
@@ -170,6 +172,10 @@ void SettingsModule::setup() {
   registerUri("/log/data", HTTP_GET, [](httpd_req_t* req) {
     return static_cast<SettingsModule*>(req->user_ctx)
         ->handleRequest(req, "GET /log/data", &SettingsModule::handleLogData);
+  });
+  registerUri("/log/level", HTTP_POST, [](httpd_req_t* req) {
+    return static_cast<SettingsModule*>(req->user_ctx)
+        ->handleRequest(req, "POST /log/level", &SettingsModule::handleLogLevel);
   });
 
   httpd_register_err_handler(_server, HTTPD_404_NOT_FOUND, [](httpd_req_t* req, httpd_err_code_t) {
@@ -707,7 +713,7 @@ esp_err_t SettingsModule::handleLog(httpd_req_t* req) {
     <style>
       .card { max-width: 960px; }
       #log {
-        height: 70vh; overflow-y: auto; margin: 0; padding: 8px; border-radius: 6px; border: 1px solid #333;
+        height: 70vh; overflow-y: auto; margin: 12px 0 0; padding: 8px; border-radius: 6px; border: 1px solid #333;
         background-color: #0d0d0d; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
         line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere;
       }
@@ -717,6 +723,21 @@ esp_err_t SettingsModule::handleLog(httpd_req_t* req) {
   HtmlChunkWriter::sendChunk(req, R"rawhtml(</h2>)rawhtml");
   sendDeviceName(req);
   HtmlChunkWriter::sendChunk(req, R"rawhtml(
+    <label for="logLevel">)rawhtml");
+  HtmlChunkWriter::sendChunk(req, Messages::logLevelLabel(lang));
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</label>
+    <select id="logLevel">)rawhtml");
+  LogLevel currentLevel = _logLevelSetting.get();
+  for (uint8_t value = 0; value <= static_cast<uint8_t>(LogLevel::DEBUG); value++) {
+    LogLevel level = static_cast<LogLevel>(value);
+    char option[32];
+    snprintf(option, sizeof(option), "<option value=\"%u\"%s>", static_cast<unsigned>(value),
+             (level == currentLevel) ? " selected" : "");
+    HtmlChunkWriter::sendChunk(req, option);
+    HtmlChunkWriter::sendChunk(req, Messages::logLevelName(level, lang));
+    HtmlChunkWriter::sendChunk(req, "</option>");
+  }
+  HtmlChunkWriter::sendChunk(req, R"rawhtml(</select>
     <pre id="log"></pre>
     <a class="btn-secondary" href="/">)rawhtml");
   HtmlChunkWriter::sendChunk(req, Messages::backToMenuBtn(lang));
@@ -789,11 +810,55 @@ esp_err_t SettingsModule::handleLog(httpd_req_t* req) {
 
       document.addEventListener('visibilitychange', function() { schedule(0); });
       schedule(0);
+
+      var levelEl = document.getElementById('logLevel');
+      var savedLevel = levelEl.value;
+      levelEl.addEventListener('change', async function() {
+        try {
+          var r = await fetch('/log/level', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: 'level=' + levelEl.value
+          });
+          if (!r.ok) throw new Error(r.status);
+          savedLevel = levelEl.value;
+        } catch (e) {
+          // Not set: show the level that is still in use
+          levelEl.value = savedLevel;
+        }
+      });
     </script>
 )rawhtml");
   HtmlChunkWriter::sendChunk(req, PAGE_FOOTER);
   HtmlChunkWriter::endHtmlResponse(req);
   return ESP_OK;
+}
+
+// Sets the most detailed level stored in the log from the "level" form field ("0" = error ... "3" = debug), and saves it
+esp_err_t SettingsModule::handleLogLevel(httpd_req_t* req) {
+  LogLevel level = LogLevelSetting::DEFAULT_LEVEL;
+  bool valid = false;
+  if (HttpRequestReader::readPostBody(req, _postBuf, sizeof(_postBuf))) {
+    HttpFormParser form(_logger);
+    form.parse(_postBuf);
+    valid = form.hasArg("level") && LogLevelSetting::parse(form.getArg("level"), level);
+  }
+  if (!valid) {
+    _logger.warn("Invalid log level request");
+    return httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid log level");
+  }
+
+  // Logged with the more detailed level of the two, so the change is in the web log too (unless both are below info)
+  LogLevel previous = _logLevelSetting.get();
+  if (level < previous) {
+    _logger.info("Log level: %s", Logger::getLevelName(level));
+  }
+  _logLevelSetting.set(level);
+  if (level > previous) {
+    _logger.info("Log level: %s", Logger::getLevelName(level));
+  }
+  httpd_resp_set_status(req, "204 No Content");
+  return httpd_resp_send(req, nullptr, 0);
 }
 
 // Plain text log lines from the "from" sequence (0 or missing: from the oldest stored one), sent in chunks.

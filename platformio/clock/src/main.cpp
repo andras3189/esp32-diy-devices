@@ -80,6 +80,7 @@
 #include "gpio/EspAdcReader.h"
 #include "log/EspLogBuffer.h"
 #include "log/EspLogger.h"
+#include "log/LogLevelSetting.h"
 #include "preferences/EspPreferencesStorage.h"
 #include "ota/OtaAppValidator.h"
 #include "time/EspTimeProvider.h"
@@ -201,7 +202,10 @@ const uint32_t taskWatchdogTimeoutMs = 30000;
 EspAdcReader adcReader;
 EspTimeProvider timeProvider;
 EspLogBuffer logBuffer;
-EspLogger logger(logBuffer);
+// Own preferences instance: the level is saved from the web server task
+EspPreferencesStorage logLevelPreferences;
+LogLevelSetting logLevelSetting(logLevelPreferences);
+EspLogger logger(logBuffer, logLevelSetting);
 EspPreferencesStorage preferencesStorage;
 EspFileSystem fileSystem;
 OtaAppValidator otaAppValidator(logger);
@@ -336,6 +340,7 @@ SettingsModule settingsModule(
     factoryResetModule,
     logger,
     logBuffer,
+    logLevelSetting,
     settingsSections, std::size(settingsSections),
     infoSections, std::size(infoSections),
     &basicAuthenticator);
@@ -517,13 +522,15 @@ void setup() {
 
 // Allocates the log buffer shown on the settings web page; messages logged before it are only on Serial
 void setupLogBuffer() {
+  logLevelSetting.load();
   if (!logBuffer.begin()) {
     logger.error("Log buffer allocation failed (%u bytes, %s), the web log is empty",
                  static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE), EspLogBuffer::STORAGE_NAME);
     return;
   }
-  logger.info("Log buffer: %u bytes in %s, %u lines", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
-              EspLogBuffer::STORAGE_NAME, static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE / LogBuffer::SLOT_SIZE));
+  logger.info("Log buffer: %u bytes in %s, %u lines, level %s", static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE),
+              EspLogBuffer::STORAGE_NAME, static_cast<unsigned>(EspLogBuffer::STORAGE_SIZE / LogBuffer::SLOT_SIZE),
+              Logger::getLevelName(logLevelSetting.get()));
 }
 
 void loop() {

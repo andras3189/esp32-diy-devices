@@ -68,6 +68,21 @@ public:
     }
   }
 
+  static const char* getLevelName(LogLevel level) {
+    switch (level) {
+    case LogLevel::ERROR:
+      return "error";
+    case LogLevel::WARN:
+      return "warn";
+    case LogLevel::INFO:
+      return "info";
+    case LogLevel::DEBUG:
+      return "debug";
+    default:
+      return "?";
+    }
+  }
+
 private:
   void logFormatted(LogLevel level, const char* format, va_list args) {
     char buffer[MAX_MESSAGE_SIZE];

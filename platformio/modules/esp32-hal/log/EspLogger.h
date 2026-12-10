@@ -1,35 +1,24 @@
 #pragma once
 
 #include "log/LogBuffer.h"
+#include "log/LogLevelSetting.h"
 #include "log/Logger.h"
 #include <Arduino.h>
-#include <atomic>
 #include <esp_timer.h>
 
-// Writes every level to Serial, and the levels up to the buffer level into the LogBuffer (shown on the web page)
+// Writes every level to Serial, and the levels up to the set one into the LogBuffer (shown on the web page)
 class EspLogger : public Logger {
 public:
-  static constexpr LogLevel DEFAULT_BUFFER_LEVEL = LogLevel::INFO;
-
-  explicit EspLogger(LogBuffer& buffer) : _buffer(buffer) {}
+  EspLogger(LogBuffer& buffer, const LogLevelSetting& bufferLevel) : _buffer(buffer), _bufferLevel(bufferLevel) {}
 
   void log(LogLevel level, const char* message) override {
     writeToSerial(level, message);
     // ERROR < WARN < INFO < DEBUG
-    if (level <= _bufferLevel.load(std::memory_order_relaxed)) {
+    if (level <= _bufferLevel.get()) {
       // 64 bit microseconds since boot: does not wrap around, unlike millis()
       uint64_t uptimeMs = static_cast<uint64_t>(esp_timer_get_time() / 1000);
       _buffer.append(level, uptimeMs, message);
     }
-  }
-
-  // The most detailed level stored in the buffer; DEFAULT_BUFFER_LEVEL until the saved one is set (not saved here)
-  void setBufferLevel(LogLevel level) {
-    _bufferLevel.store(level, std::memory_order_relaxed);
-  }
-
-  LogLevel getBufferLevel() const {
-    return _bufferLevel.load(std::memory_order_relaxed);
   }
 
 private:
@@ -48,6 +37,5 @@ private:
   }
 
   LogBuffer& _buffer;
-  // Read by every logging task, set from the web page: relaxed is enough, no other data depends on it
-  std::atomic<LogLevel> _bufferLevel{DEFAULT_BUFFER_LEVEL};
+  const LogLevelSetting& _bufferLevel;
 };

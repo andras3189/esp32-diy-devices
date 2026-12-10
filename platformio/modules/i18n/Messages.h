@@ -3,6 +3,8 @@
 
 #include <esp_system.h>
 
+#include "log/Logger.h"
+
 enum class Language : uint8_t {
   EN = 0,
   HU = 1
@@ -171,6 +173,8 @@ public:
   static const char* logPageTitle(Language lang);
   static const char* logRestartedMarker(Language lang);
   static const char* logMissedLinesMarker(Language lang);
+  static const char* logLevelLabel(Language lang);
+  static const char* logLevelName(LogLevel level, Language lang);
 
   static const char* resetReasonText(esp_reset_reason_t reason, Language lang);
 };

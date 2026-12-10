@@ -158,6 +158,11 @@ static const char* const STR_LOG_PAGE_TITLE[]        = { "Device Log", "Eszköz 
 // Shown as lines in the log; %d is replaced with the number of lines
 static const char* const STR_LOG_RESTARTED_MARKER[]  = { "--- Device restarted ---", "--- Az eszköz újraindult ---" };
 static const char* const STR_LOG_MISSED_LINES_MARKER[] = { "--- %d lines missed ---", "--- %d sor kimaradt ---" };
+static const char* const STR_LOG_LEVEL_LABEL[]       = { "Log level", "Naplózási szint" };
+static const char* const STR_LOG_LEVEL_ERROR[]       = { "Error", "Hiba" };
+static const char* const STR_LOG_LEVEL_WARN[]        = { "Warning", "Figyelmeztetés" };
+static const char* const STR_LOG_LEVEL_INFO[]        = { "Info", "Információ" };
+static const char* const STR_LOG_LEVEL_DEBUG[]       = { "Debug", "Debug" };
 
 static const char* const STR_RST_UNKNOWN[]            = { "Unknown", "Ismeretlen" };
 static const char* const STR_RST_POWERON[]            = { "Power On", "Tápbekapcsolás" };
@@ -335,6 +340,18 @@ const char* Messages::logBtn(Language lang) { return STR_LOG_BTN[static_cast<uin
 const char* Messages::logPageTitle(Language lang) { return STR_LOG_PAGE_TITLE[static_cast<uint8_t>(lang)]; }
 const char* Messages::logRestartedMarker(Language lang) { return STR_LOG_RESTARTED_MARKER[static_cast<uint8_t>(lang)]; }
 const char* Messages::logMissedLinesMarker(Language lang) { return STR_LOG_MISSED_LINES_MARKER[static_cast<uint8_t>(lang)]; }
+const char* Messages::logLevelLabel(Language lang) { return STR_LOG_LEVEL_LABEL[static_cast<uint8_t>(lang)]; }
+
+const char* Messages::logLevelName(LogLevel level, Language lang) {
+  uint8_t l = static_cast<uint8_t>(lang);
+  switch (level) {
+  case LogLevel::ERROR: return STR_LOG_LEVEL_ERROR[l];
+  case LogLevel::WARN:  return STR_LOG_LEVEL_WARN[l];
+  case LogLevel::INFO:  return STR_LOG_LEVEL_INFO[l];
+  case LogLevel::DEBUG: return STR_LOG_LEVEL_DEBUG[l];
+  default:              return "?";
+  }
+}
 
 const char* Messages::resetReasonText(esp_reset_reason_t reason, Language lang) {
   uint8_t l = static_cast<uint8_t>(lang);

@@ -72,3 +72,10 @@ TEST(LoggerTest, GetLevelChar_ReturnsFirstLetterOfLevel) {
   EXPECT_EQ(Logger::getLevelChar(LogLevel::INFO), 'I');
   EXPECT_EQ(Logger::getLevelChar(LogLevel::DEBUG), 'D');
 }
+
+TEST(LoggerTest, GetLevelName_ReturnsLowercaseName) {
+  EXPECT_STREQ(Logger::getLevelName(LogLevel::ERROR), "error");
+  EXPECT_STREQ(Logger::getLevelName(LogLevel::WARN), "warn");
+  EXPECT_STREQ(Logger::getLevelName(LogLevel::INFO), "info");
+  EXPECT_STREQ(Logger::getLevelName(LogLevel::DEBUG), "debug");
+}
