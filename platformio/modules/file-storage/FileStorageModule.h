@@ -15,7 +15,11 @@ class FileStorageModule {
 public:
   static constexpr size_t URL_MAX_LEN = 256;
   static constexpr size_t FILENAME_MAX_LEN = 64;
+#ifdef BOARD_HAS_PSRAM
   static constexpr size_t DOWNLOAD_BUF_SIZE = 8192;
+#else
+  static constexpr size_t DOWNLOAD_BUF_SIZE = 2048;
+#endif
   static constexpr size_t MAX_STREAM_ZERO_READ_MS = 10000;
   static constexpr size_t UPLOAD_PROGRESS_SEND_FREQUENCY_MS = 1000;
 

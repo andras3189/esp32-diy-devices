@@ -261,7 +261,7 @@ TEST(FileStorageModuleTest, Delete_NonExistentFile_DoesNotCallRemoveAndSetsSucce
 // ============================================================================
 
 TEST(FileStorageModuleTest, Upload_NewFile_MultiChunkLargerThanDownloadBuffer_WritesAllBytesAndSucceeds) {
-  // 2 full chunks of DOWNLOAD_BUF_SIZE (8192) + 1234 B remainder = 17618 B (3 writes total)
+  // 2 full chunks of DOWNLOAD_BUF_SIZE + 1234 B remainder (3 writes total)
   size_t totalSize = FileStorageModule::DOWNLOAD_BUF_SIZE * 2 + 1234;
   std::vector<uint8_t> expectedData(totalSize);
   for (size_t i = 0; i < totalSize; i++) {
@@ -440,7 +440,7 @@ TEST(FileStorageModuleTest, Upload_WhenOpenWriteFails_ClosesStreamAndFails) {
 }
 
 TEST(FileStorageModuleTest, Upload_WhenFileSystemWriteReturnsShortCount_AbortsClosesAndRemovesPartialFile) {
-  std::vector<uint8_t> streamData(4000, 0xAB);
+  std::vector<uint8_t> streamData(2000, 0xAB);
 
   NiceMock<MockFileSystem> mockFs;
   FakeTimeProvider fakeTime;
@@ -463,8 +463,8 @@ TEST(FileStorageModuleTest, Upload_WhenFileSystemWriteReturnsShortCount_AbortsCl
     InSequence seq;
     EXPECT_CALL(mockFs, exists(StrEq("/partial.mp3"))).WillOnce(Return(false));
     EXPECT_CALL(mockFs, openWrite(StrEq("/partial.mp3"))).WillOnce(Return(true));
-    // Simulate disk write failure: only 2000 of 4000 bytes written
-    EXPECT_CALL(mockFs, write(_, 4000)).WillOnce(Return(2000));
+    // Simulate disk write failure: only 1000 of 2000 bytes written
+    EXPECT_CALL(mockFs, write(_, 2000)).WillOnce(Return(1000));
     EXPECT_CALL(mockFs, closeWrite()).Times(1);
     EXPECT_CALL(mockFs, remove(StrEq("/partial.mp3"))).WillOnce(Return(true));
   }

@@ -5,17 +5,23 @@
 #include <freertos/FreeRTOS.h>
 
 // LogBuffer with a portMUX lock and its storage allocated once: in PSRAM on boards with PSRAM (BOARD_HAS_PSRAM,
-// set at build time like in EspRingBuffer), otherwise a smaller one in internal RAM
+// set at build time like in EspRingBuffer), otherwise a smaller one in internal RAM. The size in bytes can be set with
+// the LOG_BUFFER_SIZE build flag.
+#ifndef LOG_BUFFER_SIZE
+#ifdef BOARD_HAS_PSRAM
+#define LOG_BUFFER_SIZE (128 * 1024) // ~491 lines
+#else
+#define LOG_BUFFER_SIZE (16 * 1024) // ~61 lines
+#endif
+#endif
+
 class EspLogBuffer : public LogBuffer {
 public:
+  static constexpr size_t STORAGE_SIZE = LOG_BUFFER_SIZE;
 #ifdef BOARD_HAS_PSRAM
-  // ~491 lines
-  static constexpr size_t STORAGE_SIZE = 128 * 1024;
   static constexpr uint32_t STORAGE_CAPS = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
   static constexpr const char* STORAGE_NAME = "PSRAM";
 #else
-  // ~61 lines
-  static constexpr size_t STORAGE_SIZE = 16 * 1024;
   static constexpr uint32_t STORAGE_CAPS = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
   static constexpr const char* STORAGE_NAME = "internal RAM";
 #endif
