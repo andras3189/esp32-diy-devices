@@ -13,13 +13,13 @@ This page summarizes the character length limits, allowed value ranges, and defa
 | **Web Admin** | Authentication Enabled | Checkbox | Enabled / Disabled | Disabled |
 | **Web Admin** | Administrator Username | Text | Max 64 characters | Empty |
 | **Web Admin** | Administrator Password | Password | Max 64 characters | Empty |
-| **WiFi** | WiFi SSID | Text | 1 – 32 characters (required) | Empty |
-| **WiFi** | WiFi Password | Password | Max 64 characters | Empty |
-| **WiFi** | Wi-Fi Sleep | Checkbox | Enabled / Disabled | Enabled |
-| **MQTT** | Active | Checkbox | Enabled / Disabled | Disabled |
+| **WiFi** | SSID | Text | 1 – 32 characters (required) | Empty |
+| **WiFi** | Password | Password | Max 64 characters | Empty |
+| **WiFi** | Wi-Fi Power Saving (Modem Sleep) | Checkbox | Enabled / Disabled | Enabled |
+| **MQTT** | MQTT Active | Checkbox | Enabled / Disabled | Disabled |
 | **MQTT** | Broker | Text | Max 64 characters | Empty |
 | **MQTT** | Port | Number | `1` – `65535` | `1883` |
-| **MQTT** | Enable SSL | Checkbox | Enabled / Disabled | Disabled |
+| **MQTT** | Use SSL | Checkbox | Enabled / Disabled | Disabled |
 | **MQTT** | Insecure SSL | Checkbox | Enabled / Disabled | Disabled |
 | **MQTT** | Base Topic | Text | Max 64 characters (recommended: max 25) | Empty |
 | **MQTT** | Common Base Topic | Text | Max 64 characters (recommended: max 25) | Empty |
@@ -28,17 +28,17 @@ This page summarizes the character length limits, allowed value ranges, and defa
 | **MQTT** | Password | Password | Max 64 characters | Empty |
 | **MQTT** | Keep Alive (seconds) | Number | `1` – `65535` | `30` |
 | **MQTT** | Buffer Size (bytes) | Number | `1` – `65535` (recommended: `512` – `1024`) | `512` |
-| **MQTT** | CA Certificate | Text (PEM) | Max 4095 characters | Empty |
+| **MQTT** | CA Certificate (PEM) | Text (PEM) | Max 4095 characters | Empty |
 | **Time (NTP)** | NTP Server 1 | Text | 1 – 64 characters (required) | `pool.ntp.org` |
 | **Time (NTP)** | NTP Server 2 | Text | Max 64 characters (optional) | Empty |
 | **Time (NTP)** | NTP Server 3 | Text | Max 64 characters (optional) | Empty |
-| **Time (NTP)** | Timezone (POSIX TZ) | Text | 1 – 64 characters (required) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
-| **Time (NTP)** | Sync Interval (minutes) | Number | Min `1` | `15` |
+| **Time (NTP)** | Timezone (POSIX TZ format) | Text | 1 – 64 characters (required) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
+| **Time (NTP)** | NTP Sync Interval (minutes) | Number | Min `1` | `15` |
 | **High Precision Time** | High Precision Sync Enabled | Checkbox | Enabled / Disabled (Audio player only) | Disabled |
-| **High Precision Time** | NTP Server | Text | Max 64 characters (required when enabled) | Empty |
-| **Audio** | File Prebuffer (ms) | Number | Min `0` | `500` (PSRAM) / `250` (no PSRAM) |
-| **Audio** | Network Prebuffer (ms) | Number | Min `0` | `2000` (PSRAM) / `500` (no PSRAM) |
-| **Log** | Log Level | Selection | `Error`, `Warning`, `Info`, `Debug` | `Info` |
+| **High Precision Time** | NTP Server (local recommended) | Text | Max 64 characters (required when enabled) | Empty |
+| **Audio** | File prebuffer (ms) | Number | Min `0` | `500` (PSRAM) / `250` (no PSRAM) |
+| **Audio** | URL stream prebuffer (ms) | Number | Min `0` | `2000` (PSRAM) / `500` (no PSRAM) |
+| **Log** | Log level | Selection | `Error`, `Warning`, `Info`, `Debug` | `Info` |
 
 ---
 
@@ -70,7 +70,7 @@ This page summarizes the character length limits, allowed value ranges, and defa
 | **MQTT** | `<topic>/online` | Max 49 chars | Max 5 chars | Text (retained): `true` or `false` |
 | **General** | `<topic>/status` | Max 99 chars | Max 511 chars | Combined status JSON of all active modules (`esp.lastResetReason`, etc.) |
 | **General / All** | `<topic>/telemetry` | Max 99 chars | Max 511 chars | Combined telemetry JSON (every 120s):<br>• `uptime` (ms), `freeheap_percent` (`0`–`100`), `temp_internal` (°C)<br>• `name` (max 64 chars), `mqtt_errors` (`0`+)<br>• `wifi_errors` (`0`+), `rssi` (dBm)<br>• `rtt` (ms, High Precision NTP), `td` (ms, High Precision NTP)<br>• `audio_in_errors` (`0`+), `audio_out_errors` (`0`+)<br>• `sht40_errors` (`0`+) |
-| **Audio** | `<topic>/status` | Max 99 chars | Max 255 chars (standalone)<br>Max 511 chars (full status) | JSON (`audio`):<br>• `volume`: array of 10 integers (`0` – `100`)<br>• `playState`, `downloadState`: state string<br>• `bufferUsed`: `0` – `4194304` B (PSRAM) / `0` – `16384` B (no PSRAM)<br>• `paused`: `true` / `false` |
+| **Audio** | `<topic>/status` | Max 99 chars | Max 255 chars (standalone)<br>Max 511 chars (full status) | JSON (`audio`):<br>• `volume`: array of 10 integers (`0` – `100`)<br>• `playState`, `downloadState`: state string<br>• `bufferUsed`: `0` – `4194304` B (PSRAM) / `0` – `8192` B (no PSRAM)<br>• `paused`: `true` / `false` |
 | **File Storage** | `<topic>/status/fs` | Max 99 chars | Max 1023 chars | JSON: `state` (`IDLE`/`RUNNING`), `lastAction`, `lastResult` (`SUCCESS`/`ERROR`/`""`), `remaining` (bytes), `files` (list of `name` and `size`) |
 | **RGB LED** | `<topic>/status` | Max 99 chars | Max 255 chars (standalone)<br>Max 511 chars (full status) | JSON (`rgbLed`):<br>• `o_br`: `0` – `255`<br>• `color`: `"r,g,b"` (`0` – `255` each) |
 | **SHT40** | `<topic>/status` | Max 99 chars | Max 511 chars | JSON (`sht40`): `temperature` (°C), `humidity` (%RH) |

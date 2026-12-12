@@ -24,4 +24,4 @@ Az új firmware csak akkor válik véglegessé, ha **60 másodpercig** fut, és 
 
 * A frissítés utáni első percben ne áramtalanítsd az eszközt.
 * Ha frissítés után a korábbi verzió fut (a verziót az **Eszköz információk** menüpontban ellenőrizheted), az új firmware nem indult el rendesen: próbáld újra a frissítést, és ha ismét előfordul, jelezd az eszköz modelljével és a firmware verziójával.
-* A te általad indított újraindítások (beállítások mentése, újraindítás, factory reset, újabb firmware frissítés) megtartják a futó firmware-t.
+* A webes felületről indított újraindítások (beállítások mentése, **Eszköz Újraindítása**, **Gyári Visszaállítás**, újabb firmware frissítés) és az MQTT `restart` parancs megtartják a futó firmware-t. Az első percben más módon indított újraindítás (pl. a Button box [újraindító gombja](../modules/gomb-matrix.md)) a korábbi firmware-t indítja el.

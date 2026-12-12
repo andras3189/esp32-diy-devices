@@ -24,4 +24,4 @@ The new firmware becomes permanent only after it has run for **60 seconds** with
 
 * Do not unplug the device in the first minute after an update.
 * If the device runs the previous version after an update (check the version under **Device Info**), the new firmware did not start properly: try the update again, and if it happens again, report it with the device model and firmware version.
-* Restarts started by you (saving the settings, restart, factory reset, a new firmware update) keep the running firmware.
+* Restarts started from the web portal (saving the settings, **Restart Device**, **Factory Reset**, a new firmware update) and by the MQTT `restart` command keep the running firmware. Other restarts in the first minute (e.g. the [restart key](../modules/button-matrix.md) of the Button box) boot the previous firmware.

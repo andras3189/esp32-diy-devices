@@ -22,4 +22,4 @@ Configurable parameters in the web portal:
 
 * **SSID:** Local Wi-Fi network name.
 * **Password:** Network WPA2/WPA3 pre-shared key.
-* **Wi-Fi Sleep:** Enables or disables Wi-Fi modem power saving (default: enabled). Disabling it may reduce network latency at the cost of higher power consumption.
+* **Wi-Fi Power Saving (Modem Sleep):** Enables or disables Wi-Fi modem power saving (default: enabled). Disabling it may reduce network latency at the cost of higher power consumption.

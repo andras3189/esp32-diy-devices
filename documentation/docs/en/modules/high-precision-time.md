@@ -31,8 +31,8 @@ A dedicated task with a custom NTPv4 client measures the offset between the serv
 
 In the **High Precision Time Sync** section of the web portal. Disabled by default.
 
-* **Enabled:** the measuring task starts only when enabled.
-* **NTP Server:** Required when enabled. Only **one server** can be configured: every device must follow the same time reference, and a fallback server would be a different one. A shared local network NTP server is strongly recommended, ideally by IP address.
+* **High Precision Sync Enabled:** the measuring task starts only when enabled.
+* **NTP Server (local recommended):** Required when enabled. Only **one server** can be configured: every device must follow the same time reference, and a fallback server would be a different one. A shared local network NTP server is strongly recommended, ideally by IP address.
 
 ---
 
@@ -42,7 +42,7 @@ Each sync sends a 5-packet burst and uses the lowest-RTT sample. A sample is acc
 * its RTT is at most 3 ms above the lowest RTT of the last 8 bursts, and
 * its offset differs from the previous accepted one by at most `3 ms + 30 ppm × elapsed time`.
 
-Otherwise the previous offset stays in use, even if the server is unreachable for a longer time. A real time jump (e.g. the server time stepped) is accepted after 3 consecutive samples agreeing with each other. Schedule: 10 seconds until 4 accepted syncs and after a rejected sample, 60 seconds afterwards. This assumes a local NTP server; public servers (e.g. `pool.ntp.org`) should not be queried this often.
+Otherwise the previous offset stays in use, even if the server is unreachable for a longer time. A real time jump (e.g. the server time stepped) is accepted after 3 consecutive samples agreeing with each other. Schedule: 10 seconds until 4 accepted syncs and after a rejected sample, 60 seconds afterwards. If the server does not reply, the next try is after 10 seconds, after the 6th consecutive failure every 60 seconds; after 2 consecutive failures the 4 fast syncs start again when the server replies. This assumes a local NTP server; public servers (e.g. `pool.ntp.org`) should not be queried this often.
 
 ---
 

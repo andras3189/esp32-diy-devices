@@ -9,33 +9,33 @@ Ez az oldal összefoglalja a webes beállítófelületen megadható paraméterek
 | Modul | Beállítás | Típus | Korlát / Megengedett értékek | Alapértelmezett |
 | :--- | :--- | :--- | :--- | :--- |
 | **General** | Eszköz neve | Szöveg | Max 64 karakter | Eszköz hosztneve |
-| **General** | Nyelv | Választó | `English`, `Magyar` | `English` |
+| **General** | Nyelv / Language | Választó | `English`, `Magyar` | `English` |
 | **Web Admin** | Hitelesítés bekapcsolva | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
 | **Web Admin** | Adminisztrátor név | Szöveg | Max 64 karakter | Üres |
 | **Web Admin** | Adminisztrátor jelszó | Jelszó | Max 64 karakter | Üres |
-| **WiFi** | WiFi SSID | Szöveg | 1 – 32 karakter (kötelező) | Üres |
-| **WiFi** | WiFi jelszó | Jelszó | Max 64 karakter | Üres |
-| **WiFi** | Wi-Fi alvó mód | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Bekapcsolva |
-| **MQTT** | Aktív | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
+| **WiFi** | Hálózati név (SSID) | Szöveg | 1 – 32 karakter (kötelező) | Üres |
+| **WiFi** | Jelszó | Jelszó | Max 64 karakter | Üres |
+| **WiFi** | Wi-Fi Energiatakarékosság (Modem Sleep) | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Bekapcsolva |
+| **MQTT** | MQTT Aktív | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
 | **MQTT** | Broker | Szöveg | Max 64 karakter | Üres |
 | **MQTT** | Port | Szám | `1` – `65535` | `1883` |
-| **MQTT** | SSL engedélyezése | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
-| **MQTT** | Insecure SSL | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
-| **MQTT** | Alap topic (Base topic) | Szöveg | Max 64 karakter (ajánlott: max 25) | Üres |
-| **MQTT** | Közös alap topic (Common base topic) | Szöveg | Max 64 karakter (ajánlott: max 25) | Üres |
-| **MQTT** | Kliens ID (Client ID) | Szöveg | Max 64 karakter | Üres |
-| **MQTT** | Felhasználó (Username) | Szöveg | Max 64 karakter | Üres |
-| **MQTT** | Jelszó (Password) | Jelszó | Max 64 karakter | Üres |
-| **MQTT** | Életben tartás (Keep Alive, mp) | Szám | `1` – `65535` | `30` |
-| **MQTT** | Puffer méret (Buffer size, bájt) | Szám | `1` – `65535` (ajánlott: `512` – `1024`) | `512` |
-| **MQTT** | CA Tanúsítvány (CA Certificate) | Szöveg (PEM) | Max 4095 karakter | Üres |
-| **Time (NTP)** | NTP szerver 1 | Szöveg | 1 – 64 karakter (kötelező) | `pool.ntp.org` |
-| **Time (NTP)** | NTP szerver 2 | Szöveg | Max 64 karakter (opcionális) | Üres |
-| **Time (NTP)** | NTP szerver 3 | Szöveg | Max 64 karakter (opcionális) | Üres |
-| **Time (NTP)** | Időzóna (POSIX TZ) | Szöveg | 1 – 64 karakter (kötelező) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
-| **Time (NTP)** | Szinkronizálási időköz (perc) | Szám | Min `1` | `15` |
+| **MQTT** | SSL Használata | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
+| **MQTT** | Nem biztonságos SSL | Jelölőnégyzet | Bekapcsolva / Kikapcsolva | Kikapcsolva |
+| **MQTT** | Alap Topic | Szöveg | Max 64 karakter (ajánlott: max 25) | Üres |
+| **MQTT** | Közös Alap Topic | Szöveg | Max 64 karakter (ajánlott: max 25) | Üres |
+| **MQTT** | Kliens ID | Szöveg | Max 64 karakter | Üres |
+| **MQTT** | Felhasználónév | Szöveg | Max 64 karakter | Üres |
+| **MQTT** | Jelszó | Jelszó | Max 64 karakter | Üres |
+| **MQTT** | Életben tartás (másodperc) | Szám | `1` – `65535` | `30` |
+| **MQTT** | Puffer méret (bájt) | Szám | `1` – `65535` (ajánlott: `512` – `1024`) | `512` |
+| **MQTT** | CA Tanúsítvány (PEM) | Szöveg (PEM) | Max 4095 karakter | Üres |
+| **Time (NTP)** | NTP Szerver 1 | Szöveg | 1 – 64 karakter (kötelező) | `pool.ntp.org` |
+| **Time (NTP)** | NTP Szerver 2 | Szöveg | Max 64 karakter (opcionális) | Üres |
+| **Time (NTP)** | NTP Szerver 3 | Szöveg | Max 64 karakter (opcionális) | Üres |
+| **Time (NTP)** | Időzóna (POSIX TZ formátum) | Szöveg | 1 – 64 karakter (kötelező) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
+| **Time (NTP)** | NTP Szinkronizálási Időköz (perc) | Szám | Min `1` | `15` |
 | **High Precision Time** | Nagy pontosságú szinkron bekapcsolva | Jelölőnégyzet | Bekapcsolva / Kikapcsolva (csak Audio player) | Kikapcsolva |
-| **High Precision Time** | NTP szerver | Szöveg | Max 64 karakter (bekapcsolt állapotban kötelező) | Üres |
+| **High Precision Time** | NTP Szerver (lokális ajánlott) | Szöveg | Max 64 karakter (bekapcsolt állapotban kötelező) | Üres |
 | **Audio** | Fájl indító puffer (ms) | Szám | Min `0` | `500` (PSRAM-mal) / `250` (PSRAM nélkül) |
 | **Audio** | Hálózati indító puffer (ms) | Szám | Min `0` | `2000` (PSRAM-mal) / `500` (PSRAM nélkül) |
 | **Napló** | Naplózási szint | Választó | `Hiba`, `Figyelmeztetés`, `Információ`, `Debug` | `Információ` |
@@ -70,7 +70,7 @@ Ez az oldal összefoglalja a webes beállítófelületen megadható paraméterek
 | **MQTT** | `<topic>/online` | Max 49 karakter | Max 5 karakter | Szöveg (retained): `true` vagy `false` |
 | **General** | `<topic>/status` | Max 99 karakter | Max 511 karakter | Az összes aktív modul egyesített állapot JSON üzenete (`esp.lastResetReason` stb.) |
 | **General / Összes** | `<topic>/telemetry` | Max 99 karakter | Max 511 karakter | Egyesített telemetria JSON (120 mp-enként):<br>• `uptime` (ms), `freeheap_percent` (`0`–`100`), `temp_internal` (°C)<br>• `name` (max 64 karakter), `mqtt_errors` (`0`+)<br>• `wifi_errors` (`0`+), `rssi` (dBm)<br>• `rtt` (ms, High Precision NTP), `td` (ms, High Precision NTP)<br>• `audio_in_errors` (`0`+), `audio_out_errors` (`0`+)<br>• `sht40_errors` (`0`+) |
-| **Audio** | `<topic>/status` | Max 99 karakter | Max 255 karakter (önálló)<br>Max 511 karakter (teljes státusz) | JSON (`audio`):<br>• `volume`: 10 elemű egész tömb (`0` – `100`)<br>• `playState`, `downloadState`: állapot string<br>• `bufferUsed`: `0` – `4194304` B (PSRAM-mal) / `0` – `16384` B (PSRAM nélkül)<br>• `paused`: `true` / `false` |
+| **Audio** | `<topic>/status` | Max 99 karakter | Max 255 karakter (önálló)<br>Max 511 karakter (teljes státusz) | JSON (`audio`):<br>• `volume`: 10 elemű egész tömb (`0` – `100`)<br>• `playState`, `downloadState`: állapot string<br>• `bufferUsed`: `0` – `4194304` B (PSRAM-mal) / `0` – `8192` B (PSRAM nélkül)<br>• `paused`: `true` / `false` |
 | **File storage** | `<topic>/status/fs` | Max 99 karakter | Max 1023 karakter | JSON: `state` (`IDLE`/`RUNNING`), `lastAction`, `lastResult` (`SUCCESS`/`ERROR`/`""`), `remaining` (bájt), `files` (`name` és `size` párok listája) |
 | **RGB LED** | `<topic>/status` | Max 99 karakter | Max 255 karakter (önálló)<br>Max 511 karakter (teljes státusz) | JSON (`rgbLed`):<br>• `o_br`: `0` – `255`<br>• `color`: `"r,g,b"` (egyenként `0` – `255`) |
 | **SHT40** | `<topic>/status` | Max 99 karakter | Max 511 karakter | JSON (`sht40`): `temperature` (°C), `humidity` (%RH) |
