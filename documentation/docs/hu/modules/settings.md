@@ -13,6 +13,16 @@ http://<ESZKÖZ_IP>
 
 ---
 
+## Eszköz napló
+
+A **Napló** menüpont megnyitja az eszköz naplóját: a firmware legutóbbi üzeneteit, soronként az eszköz bekapcsolás óta eltelt idejével. Amíg az oldal látható, az új sorok másodpercenként megjelennek.
+
+* **Naplózási szint:** A naplóban megtartott legrészletesebb szint: `Hiba`, `Figyelmeztetés`, `Információ` vagy `Debug` (alapértelmezett: `Információ`). A beállítás mentődik, újraindítás után is megmarad.
+* **Tárolt sorok:** A napló a memóriában van, a legrégebbi sorok felülíródnak: PSRAM-mal rendelkező eszközön (Audio player) kb. 490 sor, PSRAM nélkül (Button box) kb. 60 sor. Áramtalanításkor a napló elvész; az újraindulást a `--- Az eszköz újraindult ---` sor, a megjelenítés előtt felülírt sorokat a `--- N sor kimaradt ---` sor jelzi.
+* **Nyers napló:** A `http://<ESZKÖZ_IP>/log/data` címen a tárolt sorok sima szövegként érhetők el (bekapcsolt hitelesítés esetén azzal).
+
+---
+
 ## Modulbeállítások Hivatkozásai
 
 A konfigurációs felületen megjelenő egyes beállítási mezők részletes leírása a megfelelő modulok dokumentációjában található:

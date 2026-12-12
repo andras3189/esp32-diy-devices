@@ -14,7 +14,7 @@ The **Audio** module provides playback capabilities for WAV and MP3 audio files 
   * **Priority Interruption:** Playback on a lower-indexed sink interrupts any active playback on higher-indexed sinks (e.g., sink 0 preempts sinks 1–9).
 * **Playback Sources:**
   * **Flash Storage:** Playback from internal flash storage (typical capacity is 8MB; requires the [File storage module](file-storage.md)).
-  * **Network URL (HTTP/HTTPS Stream):** Direct downloading and playback from a local or remote HTTP/HTTPS URL.
+  * **Network URL (HTTP/HTTPS Stream):** Direct downloading and playback from a local or remote HTTP/HTTPS URL. An HTTPS stream uses about **35 KB more internal RAM** while it plays (about 10–15 KB more while connecting), on top of the MQTT connection if that uses SSL too. Prefer plain HTTP for files on the local network.
 * **Pause & Resume:** Active playback can be paused and resumed without losing buffered data (for HTTP streams, downloading resumes from the last byte offset using HTTP `Range` requests).
 * **Buffering & Prebuffer:**
   * Playback utilizes dedicated memory buffering (typically 4MB PSRAM).

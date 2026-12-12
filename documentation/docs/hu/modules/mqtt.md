@@ -37,6 +37,10 @@ A webes konfigurációs felületen a következő MQTT paraméterek adhatók meg:
 
 * **Port:** Az MQTT broker portja (nem titkosított esetben tipikusan `1883`, SSL esetén `8883`).
 * **SSL engedélyezése (SSL flag):** Titkosított TLS kapcsolat használata.
+
+  !!! note "A TLS memóriaigénye"
+      Egy TLS kapcsolat nyitva tartása kb. **35 KB belső RAM**-ot foglal, a kapcsolat felépítése (handshake) alatt pedig átmenetileg további kb. **10–15 KB**-ot. Az MQTT kapcsolat folyamatosan nyitva van, így SSL esetén ez a memória végig foglalt. Mindig a belső RAM-ból foglalódik, a PSRAM nem segít. SSL bekapcsolása után érdemes a telemetriában a `freeheap_percent` értéket ellenőrizni.
+
 * **Insecure SSL flag:** Nem biztonságos SSL mód (a szerver tanúsítványának ellenőrzésének kihagyása).
 * **Alap topic (Base topic):** Az eszköz egyedi fő MQTT topicja. A modulok ezt használják alapértelmezésben a parancsok fogadására és állapotok küldésére (példa: `esp32_01`).
 * **Közös alap topic (Common base topic):** Közös topic előtag csoportos parancsokhoz. Bizonyos modulok (például az Audio és File storage modulok) erre is feliratkoznak a csoportos vezérlés érdekében (példa: `esp32`).

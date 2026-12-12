@@ -15,3 +15,13 @@ Official firmware binaries and release notes (changelog) for all hardware varian
 4. Select and upload the downloaded firmware binary (`.bin` format).
 5. Wait for the upload and flashing process to complete.
 6. Once flashing completes, the device will automatically reboot running the new firmware.
+
+---
+
+## Automatic Rollback
+
+The new firmware becomes permanent only after it has run for **60 seconds** with a working web portal. If the device restarts before that (crash, freeze, power loss), it boots the **previous firmware** again.
+
+* Do not unplug the device in the first minute after an update.
+* If the device runs the previous version after an update (check the version under **Device Info**), the new firmware did not start properly: try the update again, and if it happens again, report it with the device model and firmware version.
+* Restarts started by you (saving the settings, restart, factory reset, a new firmware update) keep the running firmware.

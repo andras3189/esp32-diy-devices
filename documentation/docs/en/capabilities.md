@@ -29,14 +29,16 @@ This page summarizes the character length limits, allowed value ranges, and defa
 | **MQTT** | Keep Alive (seconds) | Number | `1` – `65535` | `30` |
 | **MQTT** | Buffer Size (bytes) | Number | `1` – `65535` (recommended: `512` – `1024`) | `512` |
 | **MQTT** | CA Certificate | Text (PEM) | Max 4095 characters | Empty |
-| **Time (NTP)** | Sync Mode | Selection | `Built-in`, `High Precision` | `High Precision` (Audio player) / `Built-in` (other) |
 | **Time (NTP)** | NTP Server 1 | Text | 1 – 64 characters (required) | `pool.ntp.org` |
 | **Time (NTP)** | NTP Server 2 | Text | Max 64 characters (optional) | Empty |
 | **Time (NTP)** | NTP Server 3 | Text | Max 64 characters (optional) | Empty |
 | **Time (NTP)** | Timezone (POSIX TZ) | Text | 1 – 64 characters (required) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
 | **Time (NTP)** | Sync Interval (minutes) | Number | Min `1` | `15` |
+| **High Precision Time** | High Precision Sync Enabled | Checkbox | Enabled / Disabled (Audio player only) | Disabled |
+| **High Precision Time** | NTP Server | Text | Max 64 characters (required when enabled) | Empty |
 | **Audio** | File Prebuffer (ms) | Number | Min `0` | `500` (PSRAM) / `250` (no PSRAM) |
 | **Audio** | Network Prebuffer (ms) | Number | Min `0` | `2000` (PSRAM) / `500` (no PSRAM) |
+| **Log** | Log Level | Selection | `Error`, `Warning`, `Info`, `Debug` | `Info` |
 
 ---
 

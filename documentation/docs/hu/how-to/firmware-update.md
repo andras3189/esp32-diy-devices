@@ -15,3 +15,13 @@ A hivatalos firmware binárisok és a változásnapló (changelog) az összes ha
 4. Válaszd ki és töltsd fel a letöltött firmware fájlt (`.bin` formátum).
 5. Várd meg, amíg a feltöltés és a frissítés befejeződik.
 6. A folyamat végén az eszköz automatikusan újraindul az új firmware-rel.
+
+---
+
+## Automatikus visszaállás
+
+Az új firmware csak akkor válik véglegessé, ha **60 másodpercig** fut, és közben működik a webes felület. Ha az eszköz ezalatt újraindul (hiba, lefagyás, áramszünet), a **korábbi firmware-rel** indul el újra.
+
+* A frissítés utáni első percben ne áramtalanítsd az eszközt.
+* Ha frissítés után a korábbi verzió fut (a verziót az **Eszköz információk** menüpontban ellenőrizheted), az új firmware nem indult el rendesen: próbáld újra a frissítést, és ha ismét előfordul, jelezd az eszköz modelljével és a firmware verziójával.
+* A te általad indított újraindítások (beállítások mentése, újraindítás, factory reset, újabb firmware frissítés) megtartják a futó firmware-t.

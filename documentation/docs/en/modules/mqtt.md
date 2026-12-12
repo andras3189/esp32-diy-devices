@@ -37,6 +37,10 @@ The following parameters are configurable via the web portal:
 
 * **Port:** MQTT broker port (typically `1883` for unencrypted, `8883` for SSL).
 * **SSL flag:** Enable encrypted TLS communication.
+
+  !!! note "Memory Usage of TLS"
+      A TLS connection uses about **35 KB of internal RAM** for as long as it is open, and about **10–15 KB more** while the connection is being set up (handshake). The MQTT connection stays open, so with SSL this memory is used all the time. It is always taken from the internal RAM, PSRAM does not help. Check `freeheap_percent` in the telemetry after enabling SSL.
+
 * **Insecure SSL flag:** Skip server certificate verification (use with caution).
 * **Base topic:** Primary device topic prefix used by modules to publish status and subscribe to commands (e.g. `esp32_01`).
 * **Common base topic:** Shared topic prefix for group commands. Specific modules (such as Audio and File storage) subscribe to this prefix in addition to their unique base topic (e.g. `esp32`).

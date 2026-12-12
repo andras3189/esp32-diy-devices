@@ -13,6 +13,16 @@ http://<DEVICE_IP>
 
 ---
 
+## Device Log
+
+The **Log** menu item opens the device log: the latest messages of the firmware, with the uptime of the device for each line. While the page is visible, new lines appear every second.
+
+* **Log level:** The most detailed level kept in the log: `Error`, `Warning`, `Info` or `Debug` (default: `Info`). It is saved and kept after a restart.
+* **Stored lines:** The log is kept in memory, the oldest lines are overwritten: about 490 lines on devices with PSRAM (Audio player), about 60 lines without PSRAM (Button box). The log is lost on power loss; a restart is marked in the log with a `--- Device restarted ---` line, overwritten lines not yet shown with `--- N lines missed ---`.
+* **Raw log:** `http://<DEVICE_IP>/log/data` returns the stored lines as plain text (with authentication, if enabled).
+
+---
+
 ## Module Settings References
 
 Detailed descriptions of specific configuration options can be found in each respective module page:

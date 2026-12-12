@@ -14,8 +14,9 @@ http://<DEVICE_IP>
 Settings are structured modularly. Follow the links below for the detailed parameters of each configurable module:
 
 * [**General Settings**](../modules/general.md#settings): Friendly device name displayed on UI, interface language (English / Hungarian).
-* [**WiFi Settings**](../modules/wifi.md#settings): Wi-Fi network SSID, password, and mesh access point roaming behavior.
+* [**WiFi Settings**](../modules/wifi.md#settings): Wi-Fi network SSID, password, Wi-Fi sleep.
 * [**MQTT Settings**](../modules/mqtt.md#settings): Broker IP/hostname, SSL flags and custom CA certificate, base and common topics, buffer sizes, keep-alive interval.
-* [**Time Settings**](../modules/time.md#settings): 3 configurable NTP servers, POSIX timezone string, NTP sync intervals.
+* [**Time Settings**](../modules/time.md#settings): Up to 3 NTP servers (2nd and 3rd optional), POSIX timezone string, NTP sync intervals.
 * [**High Precision Time Settings**](../modules/high-precision-time.md#settings): Enable high precision time sync, single (local) NTP server.
 * [**Audio Settings**](../modules/audio.md#settings): Local flash file and network stream prebuffer threshold sizes.
+* [**Device Log**](../modules/settings.md#device-log): Log level of the device log page.

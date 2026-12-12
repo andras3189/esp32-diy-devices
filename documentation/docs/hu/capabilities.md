@@ -29,14 +29,16 @@ Ez az oldal összefoglalja a webes beállítófelületen megadható paraméterek
 | **MQTT** | Életben tartás (Keep Alive, mp) | Szám | `1` – `65535` | `30` |
 | **MQTT** | Puffer méret (Buffer size, bájt) | Szám | `1` – `65535` (ajánlott: `512` – `1024`) | `512` |
 | **MQTT** | CA Tanúsítvány (CA Certificate) | Szöveg (PEM) | Max 4095 karakter | Üres |
-| **Time (NTP)** | Szinkronizálási mód | Választó | `Built-in`, `High Precision` | `High Precision` (Audio player) / `Built-in` (egyéb) |
 | **Time (NTP)** | NTP szerver 1 | Szöveg | 1 – 64 karakter (kötelező) | `pool.ntp.org` |
 | **Time (NTP)** | NTP szerver 2 | Szöveg | Max 64 karakter (opcionális) | Üres |
 | **Time (NTP)** | NTP szerver 3 | Szöveg | Max 64 karakter (opcionális) | Üres |
 | **Time (NTP)** | Időzóna (POSIX TZ) | Szöveg | 1 – 64 karakter (kötelező) | `CET-1CEST,M3.5.0/2,M10.5.0/3` |
 | **Time (NTP)** | Szinkronizálási időköz (perc) | Szám | Min `1` | `15` |
+| **High Precision Time** | Nagy pontosságú szinkron bekapcsolva | Jelölőnégyzet | Bekapcsolva / Kikapcsolva (csak Audio player) | Kikapcsolva |
+| **High Precision Time** | NTP szerver | Szöveg | Max 64 karakter (bekapcsolt állapotban kötelező) | Üres |
 | **Audio** | Fájl indító puffer (ms) | Szám | Min `0` | `500` (PSRAM-mal) / `250` (PSRAM nélkül) |
 | **Audio** | Hálózati indító puffer (ms) | Szám | Min `0` | `2000` (PSRAM-mal) / `500` (PSRAM nélkül) |
+| **Napló** | Naplózási szint | Választó | `Hiba`, `Figyelmeztetés`, `Információ`, `Debug` | `Információ` |
 
 ---
 

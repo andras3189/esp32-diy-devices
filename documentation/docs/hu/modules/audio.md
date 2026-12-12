@@ -14,7 +14,7 @@ Az **Audio** modul lehetővé teszi WAV és MP3 hangfájlok és hangfolyamok lej
   * **Prioritásos megszakítás:** Egy alacsonyabb sorszámú sinken indított lejátszás megszakítja a magasabb sorszámú sinken futó lejátszást (pl. a 0-s sink leállítja az 1-9-es sinkeket).
 * **Lejátszási források:**
   * **Flash tároló:** Belső flash memóriából történő lejátszás (a flash mérete korlátozott, tipikusan 8MB; használatához a [File storage modul](file-storage.md) szükséges).
-  * **Hálózati URL (HTTP/HTTPS stream):** Lokális vagy távoli HTTP/HTTPS szerverről történő közvetlen letöltés és lejátszás.
+  * **Hálózati URL (HTTP/HTTPS stream):** Lokális vagy távoli HTTP/HTTPS szerverről történő közvetlen letöltés és lejátszás. A HTTPS stream lejátszás közben kb. **35 KB-tal több belső RAM**-ot foglal (kapcsolódáskor további kb. 10–15 KB-ot), ha az MQTT is SSL-t használ, ezen felül. Helyi hálózaton lévő fájlokhoz a sima HTTP ajánlott.
 * **Szüneteltetés és folytatás (Pause / Resume):** Az aktív lejátszás szüneteltethető és folytatható a pufferelt adatok elvesztése nélkül (HTTP letöltésnél a modul `Range` kéréssel onnan folytatja a letöltést, ahol a szüneteltetéskor abbamaradt).
 * **Pufferelés és előpuffer (Prebuffer):**
   * A lejátszás dedikált puffert használ (általában 4MB PSRAM).
