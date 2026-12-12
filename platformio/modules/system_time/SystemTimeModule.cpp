@@ -14,14 +14,13 @@ void SystemTimeModule::setup(bool isAPMode) {
   loadFromPreferences();
   _isSyncEnabled = !isAPMode;
 
-  setenv("TZ", _config.timeZone, 1);
-  tzset();
-
-  if (isAPMode) {
-    return;
+  if (!isAPMode) {
+    setupBuiltinSync();
   }
 
-  setupBuiltinSync();
+  // After setupBuiltinSync(): Arduino's configTime() overwrites TZ
+  setenv("TZ", _config.timeZone, 1);
+  tzset();
 }
 
 void SystemTimeModule::setupBuiltinSync() {

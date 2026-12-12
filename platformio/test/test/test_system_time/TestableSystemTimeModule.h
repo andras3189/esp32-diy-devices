@@ -1,6 +1,8 @@
 #pragma once
 
+#include <stdlib.h>
 #include <string>
+#include <time.h>
 #include <vector>
 
 #include "FakeTimeProvider.h"
@@ -45,6 +47,10 @@ protected:
       call.server3 = server3;
     }
     _builtinNtpCalls.push_back(call);
+
+    // Mimics Arduino's configTime(0, 0, ...), which resets TZ to UTC
+    setenv("TZ", "UTC0", 1);
+    tzset();
   }
 
 private:
