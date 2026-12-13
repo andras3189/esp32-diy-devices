@@ -15,7 +15,7 @@ if [[ ! -x $PIO ]]; then
 fi
 
 if [[ -n $(git -C "$PIO_DIR" status --porcelain -- ..) ]]; then
-  echo "WARNING: uncommitted changes in electronics/: the firmware version contains the HEAD commit hash, but not these changes." >&2
+  echo "WARNING: uncommitted changes in the repository: the firmware version contains the HEAD commit hash, but not these changes." >&2
 fi
 
 for project in "${PROJECTS[@]}"; do

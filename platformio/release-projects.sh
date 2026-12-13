@@ -1,12 +1,12 @@
 # Release configuration of the firmware projects, sourced by build.sh, copy-firmware.sh and create-git-tag.sh.
 
 PIO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RELEASES_REPO="$(cd "$PIO_DIR/../../.." && pwd)/firmware-releases"
+RELEASES_REPO="$(cd "$PIO_DIR/../.." && pwd)/firmware-releases"
 
 ALL_PROJECTS=(clock yeelight-controller)
 # Folder in the firmware-releases repository
 declare -A RELEASE_DIR=([clock]=audio-player [yeelight-controller]=button-box)
-# Git tag: electronics/<tag name>/v<version>
+# Git tag: <tag name>/v<version>
 declare -A TAG_NAME=([clock]=audio-player [yeelight-controller]=control-box)
 declare -A TAG_TITLE=([clock]="Audio player" [yeelight-controller]="Control box")
 # Release environments as <PlatformIO environment>:<hardware variant folder>

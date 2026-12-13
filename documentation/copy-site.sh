@@ -4,7 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-SITE_REPO="$(cd "$SCRIPT_DIR/../../.." && pwd)/andras3189.github.io"
+SITE_REPO="$(cd "$SCRIPT_DIR/../.." && pwd)/andras3189.github.io"
 
 if [[ ! -f $SCRIPT_DIR/site/en/index.html || ! -f $SCRIPT_DIR/site/hu/index.html ]]; then
   echo "The documentation is not built, run build.sh first" >&2
