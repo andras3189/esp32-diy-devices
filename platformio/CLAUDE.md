@@ -1,5 +1,5 @@
 # ESP32 firmware
-- DIY devices built with quality in mind; some are given to other people and run without MQTT.
+- DIY devices built with quality in mind; some are given to other people to run with their own home automation setup.
 - The firmware must be stable: devices run continuously, sometimes for months without a restart.
 - Controlled over MQTT from home automation systems like OpenHAB, and from the device's own settings web page.
 - Each device has its own PlatformIO environment, so the peripherals are chosen at build time.
