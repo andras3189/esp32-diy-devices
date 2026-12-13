@@ -7,7 +7,7 @@ ALL_PROJECTS=(audio-player button-box)
 # Folder in the firmware-releases repository
 declare -A RELEASE_DIR=([audio-player]=audio-player [button-box]=button-box)
 # Git tag: <tag name>/v<version>
-declare -A TAG_NAME=([audio-player]=audio-player [button-box]=control-box)
+declare -A TAG_NAME=([audio-player]=audio-player [button-box]=button-box)
 declare -A TAG_TITLE=([audio-player]="Audio player" [button-box]="Button box")
 # Release environments as <PlatformIO environment>:<hardware variant folder>
 declare -A RELEASE_ENVS=(

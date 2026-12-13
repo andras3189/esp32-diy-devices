@@ -16,6 +16,7 @@ Arguments: `$ARGUMENTS`
   device: `git describe --tags --abbrev=0 --match '<tag name>/*'`. If that is the tag of the version being
   released (already tagged), use the tag before it: the same command with `<that tag>^` at the end. With `all`, every
   project has its own base.
+  The button box releases up to v1.3.0 are tagged `control-box/*`: for it, add `--match 'control-box/*'` too.
   A device released alone gets the changes released earlier in the other device too: they are new for its users. If there
   is no such tag, show `git tag --list` and ask.
 - The version is `firmware_version` in `platformio/<project>/platformio.ini`. If it is not a release version
