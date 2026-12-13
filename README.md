@@ -8,7 +8,7 @@ configured from their own web page.
 
 | Device | Hardware variants | Firmware project | Features |
 | :--- | :--- | :--- | :--- |
-| **Audio Player** | v0, v1, v1 S | [`platformio/clock`](platformio/clock) | Plays streams and stored files, synchronized start on several devices, clock display, temperature and humidity sensor, RGB LED |
+| **Audio Player** | v0, v1, v1 S | [`platformio/audio-player`](platformio/audio-player) | Plays streams and stored files, synchronized start on several devices, clock display, temperature and humidity sensor, RGB LED |
 | **Button Box** | v1 | [`platformio/yeelight-controller`](platformio/yeelight-controller) | Control desk with 16 buttons, 4 rotary encoders and status LEDs |
 
 - **Documentation:** [English](https://andras3189.github.io/v1/en/), [Magyar](https://andras3189.github.io/v1/hu/)
@@ -18,7 +18,7 @@ configured from their own web page.
 
 ```
 platformio/
-  clock/                 Audio Player firmware
+  audio-player/          Audio Player firmware
   yeelight-controller/   Button Box firmware
   modules/               shared modules, symlinked into each project's lib/
   test/                  native unit tests of the platform independent modules
@@ -35,7 +35,7 @@ The firmware is built with [PlatformIO](https://platformio.org/). Every hardware
 project's `platformio.ini`, for example:
 
 ```
-pio run -d platformio/clock -e esp32_s3_pcb
+pio run -d platformio/audio-player -e esp32_s3_pcb
 ```
 
 `platformio/build.sh <project|all>` builds every release environment. A built firmware can be installed from the device's
@@ -63,4 +63,4 @@ This repository is licensed under the [MIT License](LICENSE). `platformio/module
 The libraries listed in the `platformio.ini` files are downloaded at build time and keep their own licenses. The Audio
 Player firmware uses [SevenSegmentTM1637](https://github.com/bremme/arduino-tm1637), licensed under the GPL-2.0, so the
 Audio Player binaries are covered by the GPL-2.0 as well. Their complete source is this repository and the libraries
-listed in `platformio/clock/platformio.ini`.
+listed in `platformio/audio-player/platformio.ini`.

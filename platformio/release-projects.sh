@@ -3,15 +3,15 @@
 PIO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RELEASES_REPO="$(cd "$PIO_DIR/../.." && pwd)/firmware-releases"
 
-ALL_PROJECTS=(clock yeelight-controller)
+ALL_PROJECTS=(audio-player yeelight-controller)
 # Folder in the firmware-releases repository
-declare -A RELEASE_DIR=([clock]=audio-player [yeelight-controller]=button-box)
+declare -A RELEASE_DIR=([audio-player]=audio-player [yeelight-controller]=button-box)
 # Git tag: <tag name>/v<version>
-declare -A TAG_NAME=([clock]=audio-player [yeelight-controller]=control-box)
-declare -A TAG_TITLE=([clock]="Audio player" [yeelight-controller]="Control box")
+declare -A TAG_NAME=([audio-player]=audio-player [yeelight-controller]=control-box)
+declare -A TAG_TITLE=([audio-player]="Audio player" [yeelight-controller]="Control box")
 # Release environments as <PlatformIO environment>:<hardware variant folder>
 declare -A RELEASE_ENVS=(
-  [clock]="esp32_s3_perfboard_prototype:v0 esp32_s3_pcb:v1 esp32_s3_pcb_no_sht40:v1s"
+  [audio-player]="esp32_s3_perfboard_prototype:v0 esp32_s3_pcb:v1 esp32_s3_pcb_no_sht40:v1s"
   [yeelight-controller]="esp32_prod:v1"
 )
 
@@ -27,7 +27,7 @@ select_projects() {
   fi
 }
 
-# Prints a value of the [env] section of the project's platformio.ini, e.g. ini_value clock firmware_version
+# Prints a value of the [env] section of the project's platformio.ini, e.g. ini_value audio-player firmware_version
 ini_value() {
   sed -n -E "s/^$2 *= *//p" "$PIO_DIR/$1/platformio.ini"
 }
