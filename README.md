@@ -55,6 +55,11 @@ dependencies (googletest, ArduinoJson) are downloaded by PlatformIO into `platfo
 
 `documentation/build.sh` builds the English and Hungarian site, `serve-en.sh` and `serve-hu.sh` serve them locally.
 
+## AI guidelines
+
+- The user documentation, the release notes and the unit tests are allowed to be written with AI.
+- In the firmware code every decision must be made by a human. AI may be used only as a tool.
+
 ## License
 
 This repository is licensed under the [MIT License](LICENSE). `platformio/modules/minimp3` is
