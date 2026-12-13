@@ -9,7 +9,7 @@ configured from their own web page.
 | Device | Hardware variants | Firmware project | Features |
 | :--- | :--- | :--- | :--- |
 | **Audio Player** | v0, v1, v1 S | [`platformio/audio-player`](platformio/audio-player) | Plays streams and stored files, synchronized start on several devices, clock display, temperature and humidity sensor, RGB LED |
-| **Button Box** | v1 | [`platformio/yeelight-controller`](platformio/yeelight-controller) | Control desk with 16 buttons, 4 rotary encoders and status LEDs |
+| **Button Box** | v1 | [`platformio/button-box`](platformio/button-box) | Control desk with 16 buttons, 4 rotary encoders and status LEDs |
 
 - **Documentation:** [English](https://andras3189.github.io/v1/en/), [Magyar](https://andras3189.github.io/v1/hu/)
 - **Firmware binaries and release notes:** [firmware-releases](https://github.com/andras3189/firmware-releases)
@@ -19,7 +19,7 @@ configured from their own web page.
 ```
 platformio/
   audio-player/          Audio Player firmware
-  yeelight-controller/   Button Box firmware
+  button-box/            Button Box firmware
   modules/               shared modules, symlinked into each project's lib/
   test/                  native unit tests of the platform independent modules
   *.sh                   build and release scripts

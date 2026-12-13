@@ -1,6 +1,6 @@
 ---
 name: fw-release-notes
-description: Write the release notes of a firmware release (audio-player, yeelight-controller / button box) into the ../firmware-releases repository from the changes since the previous release of the device. Use when the user asks for release notes or a changelog of a firmware release.
+description: Write the release notes of a firmware release (audio-player, button-box) into the ../firmware-releases repository from the changes since the previous release of the device. Use when the user asks for release notes or a changelog of a firmware release.
 argument-hint: "<project|all> [commit|tag|ref]"
 allowed-tools: Read, Grep, Glob, Edit, Bash(git diff:*), Bash(git log:*), Bash(git show:*), Bash(git status:*), Bash(git rev-parse:*), Bash(git describe:*), Bash(git tag --list:*), Bash(ls:*)
 ---
@@ -9,7 +9,7 @@ allowed-tools: Read, Grep, Glob, Edit, Bash(git diff:*), Bash(git log:*), Bash(g
 
 Arguments: `$ARGUMENTS`
 
-- First argument: a project directory under `platformio` (`audio-player`, `yeelight-controller`) or `all`.
+- First argument: a project directory under `platformio` (`audio-player`, `button-box`) or `all`.
 - The project configuration (release folder, tag name, hardware variants and their PlatformIO environments) is in
   `platformio/release-projects.sh`.
 - Base of a project: the second argument if given (only with a single project), otherwise the previous release tag of the
@@ -33,8 +33,8 @@ git log --oneline <base>..HEAD -- platformio/<project> platformio/modules/<modul
 git diff <base> -- platformio/<project> platformio/modules/<module>... ':!**/managed_components/**'
 ```
 
-If the project directory was renamed since the base (`clock` → `audio-player`), add the old path to both commands, so the
-diff shows the renamed files as renames, not as new files.
+If the project directory was renamed since the base (`clock` → `audio-player`, `yeelight-controller` → `button-box`),
+add the old path to both commands, so the diff shows the renamed files as renames, not as new files.
 
 Read the diffs, not only the commit messages. Keep the changes a device user or an MQTT consumer can notice; leave out
 refactorings, tests and changes of code not in this project's firmware. If a change applies only to some hardware variants

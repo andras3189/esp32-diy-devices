@@ -3,16 +3,16 @@
 PIO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RELEASES_REPO="$(cd "$PIO_DIR/../.." && pwd)/firmware-releases"
 
-ALL_PROJECTS=(audio-player yeelight-controller)
+ALL_PROJECTS=(audio-player button-box)
 # Folder in the firmware-releases repository
-declare -A RELEASE_DIR=([audio-player]=audio-player [yeelight-controller]=button-box)
+declare -A RELEASE_DIR=([audio-player]=audio-player [button-box]=button-box)
 # Git tag: <tag name>/v<version>
-declare -A TAG_NAME=([audio-player]=audio-player [yeelight-controller]=control-box)
-declare -A TAG_TITLE=([audio-player]="Audio player" [yeelight-controller]="Control box")
+declare -A TAG_NAME=([audio-player]=audio-player [button-box]=control-box)
+declare -A TAG_TITLE=([audio-player]="Audio player" [button-box]="Button box")
 # Release environments as <PlatformIO environment>:<hardware variant folder>
 declare -A RELEASE_ENVS=(
   [audio-player]="esp32_s3_perfboard_prototype:v0 esp32_s3_pcb:v1 esp32_s3_pcb_no_sht40:v1s"
-  [yeelight-controller]="esp32_prod:v1"
+  [button-box]="esp32_prod:v1"
 )
 
 # Sets PROJECTS from the command line argument: a project name or "all".
